@@ -1,3 +1,4 @@
+import { getQuestWorldPropsForZone } from './osrsQuests.js';
 import {
   getCookingStationTier,
   getSmithingStationMeta,
@@ -683,56 +684,94 @@ export function getResourceNodeColliders(
           ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
           : { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 }
       ];
-    case 'rune_altar':
-      return [{ minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.92 }];
+    case 'rune_altar': {
+      // 44x44 carved stone altar dais (~1.375 tiles wide), plus twin flanking ice crystal spires on Frostpeak Summit
+      const altarBoxes: SolidTileRect[] = [
+        { minX: nx - 0.14, maxX: nx + 1.14, minY: ny + 0.34, maxY: ny + 0.94 }
+      ];
+      if (node.id === 'altar_frostpeak') {
+        altarBoxes.unshift({ minX: nx - 0.42, maxX: nx - 0.12, minY: ny + 0.44, maxY: ny + 0.94 });
+        altarBoxes.push({ minX: nx + 1.12, maxX: nx + 1.42, minY: ny + 0.44, maxY: ny + 0.94 });
+      }
+      return altarBoxes;
+    }
     case 'cauldron':
-      return [{ minX: nx + 0.16, maxX: nx + 0.84, minY: ny + 0.42, maxY: ny + 0.92 }];
+      // Unified 3-workstation Alchemy Cauldron: West Stone Mortar Pedestal (-0.88t), Center Cauldron, East Potion Vial Rack (+0.88t)
+      return [
+        { minX: nx - 0.60, maxX: nx - 0.14, minY: ny + 0.42, maxY: ny + 0.94 },
+        { minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.40, maxY: ny + 0.94 },
+        { minX: nx + 1.14, maxX: nx + 1.62, minY: ny + 0.38, maxY: ny + 0.94 }
+      ];
+    case 'fletching_bench':
+      // 44x38 bowyer & arrowsmith timber workbench (~1.375 tiles wide)
+      return [{ minX: nx - 0.14, maxX: nx + 1.14, minY: ny + 0.36, maxY: ny + 0.94 }];
+    case 'crafting_bench':
+      // 44x38 jeweler & artisan crafting bench (~1.375 tiles wide)
+      return [{ minX: nx - 0.14, maxX: nx + 1.14, minY: ny + 0.36, maxY: ny + 0.94 }];
+    case 'wayfaring_course':
+      // 40x44 Wayfaring trail obstacle post & hurdle frame
+      return [{ minX: nx + 0.04, maxX: nx + 0.96, minY: ny + 0.44, maxY: ny + 0.94 }];
+    case 'farm_plot':
+      // 48x38 raised timber farming planter bed (~1.5 tiles wide)
+      return [{ minX: nx - 0.20, maxX: nx + 1.20, minY: ny + 0.28, maxY: ny + 0.94 }];
+    case 'ranch_pen':
+      // 50x42 fenced pasture livestock pen (~1.56 tiles wide)
+      return [{ minX: nx - 0.24, maxX: nx + 1.24, minY: ny + 0.24, maxY: ny + 0.94 }];
     case 'campfire': {
       const stationTier = getCookingStationTier(node.id, node.tierId);
       if (stationTier <= 1) {
-        return [{ minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.9 }];
+        // Tier 1 Wilderness Campfire: West Chopping Block / Prep Stump (-0.62t) + Center Fire Ring
+        return [
+          { minX: nx - 0.36, maxX: nx + 0.10, minY: ny + 0.48, maxY: ny + 0.92 },
+          { minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.92 }
+        ];
       }
       const isIndoor = isIndoorCookingStation(node.id, node.tierId);
       const isGrand = isGrandKitchenNode(node.id);
       if (isIndoor) {
         // Indoor Grand Tavern / Guild Master Kitchen: West Butcher Prep Island + Central Hearth Kitchen + East Copper Cauldron Range
         return [
-          { minX: nx - 1.6, maxX: nx - 0.55, minY: ny + 0.12, maxY: ny + 0.9 },
-          { minX: nx - 0.58, maxX: nx + 1.58, minY: ny + 0.12, maxY: ny + 0.9 },
-          { minX: nx + 1.65, maxX: nx + 2.7, minY: ny + 0.12, maxY: ny + 0.9 }
+          { minX: nx - 1.62, maxX: nx - 0.53, minY: ny + 0.12, maxY: ny + 0.92 },
+          { minX: nx - 0.60, maxX: nx + 1.60, minY: ny + 0.12, maxY: ny + 0.92 },
+          { minX: nx + 1.63, maxX: nx + 2.72, minY: ny + 0.12, maxY: ny + 0.92 }
         ];
       }
       if (isGrand) {
-        // Grand Outdoor Brick Kitchen (72x48 sprite: wooden prep counter + brick hearth oven, front brick apron stays walkable!)
-        return [{ minX: nx - 0.58, maxX: nx + 1.58, minY: ny + 0.12, maxY: ny + 0.9 }];
+        // Grand Outdoor Brick Kitchen (72x48 prep counter + brick hearth oven + flanking pergola timber posts; front brick apron stays walkable!)
+        return [{ minX: nx - 0.84, maxX: nx + 1.84, minY: ny + 0.12, maxY: ny + 0.92 }];
       }
-      // Compact Field Kitchen (54x44 sprite: prep counter + stone field oven)
-      return [{ minX: nx - 0.32, maxX: nx + 1.32, minY: ny + 0.14, maxY: ny + 0.9 }];
+      // Compact Field Kitchen (54x44 prep counter + stone field oven) + Left Driftwood Pergola Post + East Serving Shelf & Right Post
+      return [
+        { minX: nx - 0.76, maxX: nx - 0.56, minY: ny + 0.14, maxY: ny + 0.78 },
+        { minX: nx - 0.34, maxX: nx + 1.34, minY: ny + 0.14, maxY: ny + 0.92 },
+        { minX: nx + 1.22, maxX: nx + 1.76, minY: ny + 0.18, maxY: ny + 0.92 }
+      ];
     }
     case 'anvil': {
       const smithMeta = getSmithingStationMeta(node.id, node.tierId);
       if (smithMeta.isIndoor) {
-        // Indoor Grand Master Foundry: West Blast Smelter + Center Anvil/Forge + East Armorer's Bench + Far-East Grindstone + Front-East Quench Barrel
+        // Indoor Grand Master Foundry: West Bellows+Blast Smelter + Center Anvil/Forge + East Armorer's Bench + Far-East Grindstone + Front-East Quench Barrel
         return [
-          { minX: nx - 2.12, maxX: nx - 0.24, minY: ny + 0.12, maxY: ny + 0.92 },
-          { minX: nx - 0.2, maxX: nx + 1.2, minY: ny + 0.16, maxY: ny + 0.92 },
-          { minX: nx + 1.25, maxX: nx + 2.25, minY: ny + 0.18, maxY: ny + 0.92 },
-          { minX: nx + 2.38, maxX: nx + 3.12, minY: ny + 0.44, maxY: ny + 0.94 },
-          { minX: nx + 2.46, maxX: nx + 3.16, minY: ny + 0.78, maxY: ny + 1.22 }
+          { minX: nx - 2.34, maxX: nx - 0.18, minY: ny + 0.12, maxY: ny + 0.92 },
+          { minX: nx - 0.22, maxX: nx + 1.22, minY: ny + 0.16, maxY: ny + 0.92 },
+          { minX: nx + 1.23, maxX: nx + 2.27, minY: ny + 0.18, maxY: ny + 0.92 },
+          { minX: nx + 2.36, maxX: nx + 3.16, minY: ny + 0.30, maxY: ny + 0.84 },
+          { minX: nx + 2.52, maxX: nx + 3.32, minY: ny + 1.18, maxY: ny + 1.68 }
         ];
       }
       if (smithMeta.role === 'smelter') {
-        // Outdoor Blast Smelter Kiln & Ingot Mold Table + East Oak Quench Barrel
+        // Outdoor Blast Smelter: Left Pumping Bellows + Blast Smelter Kiln & Ingot Mold Table + East Oak Quench Barrel
         return [
-          { minX: nx - 0.45, maxX: nx + 1.45, minY: ny + 0.12, maxY: ny + 0.92 },
-          { minX: nx + 1.58, maxX: nx + 2.3, minY: ny + 0.44, maxY: ny + 0.94 }
+          { minX: nx - 0.98, maxX: nx - 0.44, minY: ny + 0.40, maxY: ny + 0.92 },
+          { minX: nx - 0.48, maxX: nx + 1.48, minY: ny + 0.12, maxY: ny + 0.92 },
+          { minX: nx + 1.54, maxX: nx + 2.34, minY: ny + 0.40, maxY: ny + 0.94 }
         ];
       }
-      // Outdoor Quarry Forge & Anvil + West Quench Barrel + Cast-Iron Mold Bench + Armor Stake + East Sandstone Grindstone
+      // Outdoor Quarry Forge & Anvil: West Quench Barrel + Cast-Iron Mold Bench + Center Furnace/Anvil + East Armor Stake & Sandstone Grindstone
       return [
-        { minX: nx - 1.48, maxX: nx - 0.62, minY: ny + 0.42, maxY: ny + 0.94 },
+        { minX: nx - 1.50, maxX: nx - 0.20, minY: ny + 0.36, maxY: ny + 0.94 },
         { minX: nx - 0.24, maxX: nx + 1.24, minY: ny + 0.16, maxY: ny + 0.92 },
-        { minX: nx + 1.32, maxX: nx + 2.42, minY: ny + 0.42, maxY: ny + 0.94 }
+        { minX: nx + 1.24, maxX: nx + 2.48, minY: ny + 0.36, maxY: ny + 0.94 }
       ];
     }
     case 'fishing_spot':
@@ -785,13 +824,13 @@ export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
     }
   }
 
-  // Physical skilling & crafting structures (trees, rocks, altars, cauldrons, multi-tile cooking kitchens & smithing foundries)
+  // Physical skilling & crafting structures (trees, rocks, altars, cauldrons + side mortar/rack, benches, farm plots, ranch pens, kitchens & foundries)
   const nodes = map.resourceNodes;
   if (nodes && nodes.length > 0) {
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      const padX = node.kind === 'campfire' || node.kind === 'anvil' ? 3.5 : 1.0;
-      const padY = node.kind === 'anvil' ? 1.5 : 1.0;
+      const padX = node.kind === 'campfire' || node.kind === 'anvil' ? 3.6 : 2.0;
+      const padY = node.kind === 'anvil' ? 2.0 : 1.2;
       if (
         node.x + padX < foot.minX ||
         node.x - padX > foot.maxX ||
@@ -825,6 +864,64 @@ export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
         if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
           return false;
         }
+      }
+    }
+  }
+
+  // Physical Wooden Town Quest Boards (double-posted timber noticeboards mounted on stone plinths)
+  if (map.npcs && map.npcs.length > 0) {
+    for (let i = 0; i < map.npcs.length; i++) {
+      const npc = map.npcs[i];
+      if (npc.role !== 'quest_board') continue;
+      if (npc.x + 1.4 < foot.minX || npc.x - 0.4 > foot.maxX || npc.y + 1.1 < foot.minY || npc.y > foot.maxY) {
+        continue;
+      }
+      if (
+        foot.maxX > npc.x - 0.04 &&
+        foot.minX < npc.x + 1.04 &&
+        foot.maxY > npc.y + 0.54 &&
+        foot.minY < npc.y + 0.95
+      ) {
+        return false;
+      }
+    }
+  }
+
+  // Physical OSRS Interactive Quest World Props (braziers, chests, bells, flour sacks, shelves, mortars — floor loose_board stays walkable!)
+  const questProps = getQuestWorldPropsForZone(map.id);
+  if (questProps.length > 0) {
+    for (let i = 0; i < questProps.length; i++) {
+      const qp = questProps[i];
+      if (qp.visualKind === 'loose_board') continue;
+      if (qp.x + 1.1 < foot.minX || qp.x - 0.2 > foot.maxX || qp.y + 1.1 < foot.minY || qp.y > foot.maxY) {
+        continue;
+      }
+      if (
+        foot.maxX > qp.x + 0.16 &&
+        foot.minX < qp.x + 0.84 &&
+        foot.maxY > qp.y + 0.44 &&
+        foot.minY < qp.y + 0.92
+      ) {
+        return false;
+      }
+    }
+  }
+
+  // Physical Standing Obelisks, Reliquaries, Lanterns, Pylons & Bells (floor weight_plate & star_tile stay walkable!)
+  if (map.obelisks && map.obelisks.length > 0) {
+    for (let i = 0; i < map.obelisks.length; i++) {
+      const ob = map.obelisks[i];
+      if (ob.kind === 'weight_plate' || ob.kind === 'star_tile') continue;
+      if (ob.x + 1.1 < foot.minX || ob.x - 0.2 > foot.maxX || ob.y + 1.1 < foot.minY || ob.y > foot.maxY) {
+        continue;
+      }
+      if (
+        foot.maxX > ob.x + 0.18 &&
+        foot.minX < ob.x + 0.82 &&
+        foot.maxY > ob.y + 0.46 &&
+        foot.minY < ob.y + 0.92
+      ) {
+        return false;
       }
     }
   }
@@ -876,7 +973,19 @@ export function isCloseGatherNodeKind(kind: ResourceNodeState['kind']): boolean 
 
 export function getResourceNodeInteractRange(kind: ResourceNodeState['kind']): number {
   if (kind === 'fishing_spot') return 2.35;
-  if (kind === 'campfire' || kind === 'anvil' || kind === 'cauldron' || kind === 'rune_altar') return 1.85;
+  if (
+    kind === 'campfire' ||
+    kind === 'anvil' ||
+    kind === 'cauldron' ||
+    kind === 'rune_altar' ||
+    kind === 'fletching_bench' ||
+    kind === 'crafting_bench' ||
+    kind === 'farm_plot' ||
+    kind === 'ranch_pen' ||
+    kind === 'wayfaring_course'
+  ) {
+    return 1.85;
+  }
   return 1.22;
 }
 

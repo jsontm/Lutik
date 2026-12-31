@@ -309,6 +309,12 @@ export const QUEST_WORLD_PROP_BY_ID: Record<string, QuestWorldPropDef> = Object.
   QUEST_WORLD_PROPS.map((p) => [p.id, p])
 );
 
-export function getQuestWorldPropsForZone(zoneId: string): QuestWorldPropDef[] {
-  return QUEST_WORLD_PROPS.filter((p) => p.zoneId === zoneId);
+const EMPTY_QUEST_PROPS: readonly QuestWorldPropDef[] = [];
+const QUEST_WORLD_PROPS_BY_ZONE: Record<string, QuestWorldPropDef[]> = {};
+for (const p of QUEST_WORLD_PROPS) {
+  (QUEST_WORLD_PROPS_BY_ZONE[p.zoneId] ??= []).push(p);
+}
+
+export function getQuestWorldPropsForZone(zoneId: string): readonly QuestWorldPropDef[] {
+  return QUEST_WORLD_PROPS_BY_ZONE[zoneId] ?? EMPTY_QUEST_PROPS;
 }

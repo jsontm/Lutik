@@ -8,12 +8,14 @@ import {
   createNewPlayer,
   FARM_PLOT_CATALOG,
   FARM_SEED_DEFS,
+  findBestResourceGatherSpot,
   FLETCHING_RECIPES,
   GameWorld,
   getPlayerMoveSpeedMultiplier,
   getSkillGuide,
   HERBLORE_RECIPES,
   isBoxWalkable,
+  isTileWalkable,
   ITEM_TEMPLATES,
   MAX_TOTAL_LEVEL,
   MemoryCharacterStore,
@@ -85,25 +87,25 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
     hero.zoneId = 'valenhold';
     hero.skills.wayfaring.level = 120;
 
-    // Post 1 -> leaps to (20, 14)
+    // Post 1 (16, 14) -> stand beside solid post at (16, 15) and leap to (20, 14)
     hero.x = 16;
-    hero.y = 14;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_1' }, 10_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_1.destX);
     expect(hero.y).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_1.destY);
     expect(hero.wayfaringCircuitStep).toBe(1);
 
-    // Post 2 -> leaps to (30, 17)
-    hero.x = 23;
-    hero.y = 18;
+    // Post 2 (25, 19) -> stand beside solid post at (24, 19) and leap to (30, 17)
+    hero.x = 24;
+    hero.y = 19;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_2' }, 18_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_2.destX);
     expect(hero.wayfaringCircuitStep).toBe(2);
 
-    // Post 3 -> completes full Valenhold Trail Circuit lap! Guarantees Wayfarer's Mark + Lap Bonus XP!
+    // Post 3 (23, 25) -> stand beside solid post at (23, 26) and complete full Valenhold Trail Circuit lap!
     const xpBeforeLap = hero.skills.wayfaring.xp;
     hero.x = 23;
-    hero.y = 25;
+    hero.y = 26;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_3' }, 26_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_3.destX);
     expect(hero.wayfaringCircuitStep).toBe(0);
@@ -211,27 +213,33 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
       }
       return false;
     };
-    // Verify all 8 Wayfaring obstacles, 6 Farm Plots, and 5 Ranch Pens exist on walkable map tiles with no roof overhang
+    // Verify all 8 Wayfaring obstacles, 6 Farm Plots, and 5 Ranch Pens sit on open ground as solid non-walk-through structures with walkable approaches and no roof overhang
     for (const obs of Object.values(WAYFARING_OBSTACLES)) {
       const bp = OVERWORLD_BLUEPRINTS[obs.zoneId];
       expect(bp, `Missing blueprint ${obs.zoneId}`).toBeDefined();
       const node = bp.map.resourceNodes?.find((n) => n.id === obs.nodeId && n.kind === 'wayfaring_course');
       expect(node, `Missing node ${obs.nodeId}`).toBeDefined();
-      expect(isBoxWalkable(bp.map, node!.x, node!.y), `${obs.nodeId} start walkable`).toBe(true);
+      expect(isTileWalkable(bp.map, node!.x, node!.y), `${obs.nodeId} ground tile open`).toBe(true);
+      expect(isBoxWalkable(bp.map, node!.x, node!.y), `${obs.nodeId} post is solid`).toBe(false);
+      expect(findBestResourceGatherSpot(bp.map, node!, node!.x, node!.y + 1.5), `${obs.nodeId} approach reachable`).not.toBeNull();
       expect(isBoxWalkable(bp.map, obs.destX, obs.destY), `${obs.nodeId} dest walkable`).toBe(true);
     }
     for (const plot of Object.values(FARM_PLOT_CATALOG)) {
       const bp = OVERWORLD_BLUEPRINTS[plot.zoneId];
       const node = bp.map.resourceNodes?.find((n) => n.id === plot.plotId && n.kind === 'farm_plot');
       expect(node, `Missing farm plot ${plot.plotId}`).toBeDefined();
-      expect(isBoxWalkable(bp.map, node!.x, node!.y), `${plot.plotId} walkable`).toBe(true);
+      expect(isTileWalkable(bp.map, node!.x, node!.y), `${plot.plotId} ground tile open`).toBe(true);
+      expect(isBoxWalkable(bp.map, node!.x, node!.y), `${plot.plotId} planter is solid`).toBe(false);
+      expect(findBestResourceGatherSpot(bp.map, node!, node!.x, node!.y + 1.5), `${plot.plotId} approach reachable`).not.toBeNull();
       expect(hasSouthWallOverhang(bp.map.tiles, node!.x, node!.y), `${plot.plotId} roof-free`).toBe(false);
     }
     for (const pen of Object.values(RANCH_PEN_CATALOG)) {
       const bp = OVERWORLD_BLUEPRINTS[pen.zoneId];
       const node = bp.map.resourceNodes?.find((n) => n.id === pen.penId && n.kind === 'ranch_pen');
       expect(node, `Missing ranch pen ${pen.penId}`).toBeDefined();
-      expect(isBoxWalkable(bp.map, node!.x, node!.y), `${pen.penId} walkable`).toBe(true);
+      expect(isTileWalkable(bp.map, node!.x, node!.y), `${pen.penId} ground tile open`).toBe(true);
+      expect(isBoxWalkable(bp.map, node!.x, node!.y), `${pen.penId} fence pen is solid`).toBe(false);
+      expect(findBestResourceGatherSpot(bp.map, node!, node!.x, node!.y + 1.5), `${pen.penId} approach reachable`).not.toBeNull();
       expect(hasSouthWallOverhang(bp.map.tiles, node!.x, node!.y), `${pen.penId} roof-free`).toBe(false);
     }
 

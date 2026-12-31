@@ -1329,7 +1329,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 9.6, y: 3.2 },
     { kind: 'brazier', x: 16.6, y: 3.2 },
     { kind: 'shield_banner', x: 10.0, y: 4.6 },
-    { kind: 'shield_banner', x: 16.4, y: 4.6 },
+    { kind: 'shield_banner', x: 17.2, y: 4.6 },
     { kind: 'supply_crates', x: 9.8, y: 5.6 },
     { kind: 'weapon_rack', x: 17.4, y: 5.6 },
     // Glacial path cairns & frost crystal spires
@@ -1534,7 +1534,6 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'flowers_blue':
     case 'mine_rail_h':
     case 'arcane_circle':
-    case 'shield_banner':
     case 'mine_timber_arch':
     case 'ruin_arch':
     case 'town_stone_arch':
@@ -1557,21 +1556,30 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'fence_post':
     case 'street_lamp':
     case 'waymarker':
-      return { minX: px + 0.28, maxX: px + 0.72, minY: py + 0.54, maxY: py + 0.94 };
+    case 'shield_banner':
+      return { minX: px + 0.26, maxX: px + 0.74, minY: py + 0.54, maxY: py + 0.94 };
     case 'ruin_pillar':
       return { minX: px + 0.22, maxX: px + 0.78, minY: py + 0.48, maxY: py + 0.94 };
     case 'stump':
       return { minX: px + 0.16, maxX: px + 0.84, minY: py + 0.50, maxY: py + 0.94 };
     case 'rock':
-    case 'barrel_cluster':
       return { minX: px + 0.14, maxX: px + 0.86, minY: py + 0.46, maxY: py + 0.94 };
+    case 'barrel_cluster':
+      // 38x32 clustered oak barrels (~1.19 tiles wide)
+      return { minX: px - 0.04, maxX: px + 1.04, minY: py + 0.46, maxY: py + 0.94 };
     case 'flower_planter':
+      // 36x32 sandstone trough (~1.125 tiles wide)
+      return { minX: px - 0.02, maxX: px + 1.02, minY: py + 0.48, maxY: py + 0.94 };
     case 'town_bench':
+      // 42x32 oak bench (~1.31 tiles wide)
+      return { minX: px - 0.10, maxX: px + 1.10, minY: py + 0.48, maxY: py + 0.94 };
     case 'fallen_log':
-      return { minX: px + 0.08, maxX: px + 0.92, minY: py + 0.48, maxY: py + 0.94 };
+      // 48x32 moss-draped timber log (~1.5 tiles wide)
+      return { minX: px - 0.20, maxX: px + 1.20, minY: py + 0.48, maxY: py + 0.94 };
     case 'market_stall':
     case 'hunter_tent':
-      return { minX: px + 0.04, maxX: px + 0.96, minY: py + 0.38, maxY: py + 0.94 };
+      // 54x46 market stall & 54x42 ridge tent (~1.69 tiles wide)
+      return { minX: px - 0.28, maxX: px + 1.28, minY: py + 0.36, maxY: py + 0.94 };
     case 'brazier':
       // Tight pedestal base so heroes cannot walk into open flames while keeping doorway lanes spacious
       return { minX: px + 0.28, maxX: px + 0.72, minY: py + 0.58, maxY: py + 0.94 };
@@ -1592,7 +1600,8 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
       // Tight weighted brass stanchion base
       return { minX: px + 0.32, maxX: px + 0.68, minY: py + 0.58, maxY: py + 0.94 };
     case 'vault_door':
-      return { minX: px + 0.05, maxX: px + 0.95, minY: py + 0.22, maxY: py + 0.88 };
+      // Grand 2.15-tile vault door frame embedded into bank north wall
+      return { minX: px - 0.52, maxX: px + 1.52, minY: py + 0.22, maxY: py + 0.88 };
     case 'banquet_table':
     case 'war_table':
     case 'ledger_desk':

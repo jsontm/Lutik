@@ -548,11 +548,11 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     phaseOffsetMs: 2_000,
     schedule: 'all_day',
     stops: [
-      { x: 12.8, y: 12.1, dwellMs: 3400, dwellFacing: 'N', activity: 'guard_salute' },
-      { x: 23.6, y: 12.1, dwellMs: 2800, dwellFacing: 'E', activity: 'guard_inspect' },
+      { x: 12.8, y: 13.2, dwellMs: 3400, dwellFacing: 'N', activity: 'guard_salute' },
+      { x: 23.6, y: 13.2, dwellMs: 2800, dwellFacing: 'E', activity: 'guard_inspect' },
       { x: 24.4, y: 14.4, dwellMs: 3400, dwellFacing: 'E', activity: 'guard_lantern' },
-      { x: 23.6, y: 12.1, dwellMs: 0 },
-      { x: 12.8, y: 12.1, dwellMs: 0 }
+      { x: 23.6, y: 13.2, dwellMs: 0 },
+      { x: 12.8, y: 13.2, dwellMs: 0 }
     ]
   },
   {
@@ -648,11 +648,9 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     phaseOffsetMs: 2_600,
     stops: [
       { x: 4.0, y: 5.8, dwellMs: 6200, dwellFacing: 'N', activity: 'bank_queue' },
-      { x: 2.9, y: 5.8, dwellMs: 0 },
-      { x: 2.9, y: 7.6, dwellMs: 0 },
-      { x: 2.6, y: 7.6, dwellMs: 3600, dwellFacing: 'W', activity: 'bank_ledger' },
-      { x: 2.9, y: 7.6, dwellMs: 0 },
-      { x: 2.9, y: 5.8, dwellMs: 0 }
+      { x: 2.3, y: 5.8, dwellMs: 0 },
+      { x: 2.3, y: 7.6, dwellMs: 3600, dwellFacing: 'W', activity: 'bank_ledger' },
+      { x: 2.3, y: 5.8, dwellMs: 0 }
     ]
   },
   {
