@@ -2,12 +2,15 @@ import { ITEM_TEMPLATES } from './items.js';
 import { countBoardTasksAccepted, countBoardTasksClaimed } from './questBoard.js';
 import {
   buildQuestAcceptConversation,
+  buildQuestFirstMeetingBridgeLine,
   buildQuestProgressConversation,
   buildQuestStageConversation,
+  buildStageFirstMeetingBridgeLine,
   getNpcAfterIntroGreeting,
   getNpcCasualChatBeats,
   getNpcFirstMeetingBeats,
   getQuestAcceptContinuation,
+  getQuestOfferPromptLabel,
   getQuestStageContinuation
 } from './npcDialogues.js';
 import type {
@@ -4259,7 +4262,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'cook_boar_roast_dish',
-        journalEntry: 'I have boar hunting and herb foraging down! Now cook 1 Hearty Boar Roast (Cooking Lv. 4+) at a Tier 2 Brick Kitchen (Valenhold Plaza, Mirrorlake, or Whisperwood).',
+        journalEntry:
+          "I have boar hunting and herb foraging down! Now cook 1 Hearty Boar Roast (Cooking Lv. 4+) at a Tier 2+ Brick Kitchen (Hilda's Bakery, Valenhold's Tavern Kitchen, Mirrorlake, or Whisperwood).",
         objectiveLabel: 'Cook 1 Hearty Boar Roast (Cooking Lv. 4+) at a Brick Kitchen',
         objective: {
           kind: 'cook_recipe',
@@ -4320,7 +4324,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       greeting:
         'Scouts spotted a glowing fissure called Slime Crack along Whispering Meadows’ southwest cliffs! Crystal Slimes inside drop pure Viscous Slime Gel—perfect for brewing Prospector’s Fortune Tonics that supercharge every gathering skill.',
       acceptLabel: 'Accept: Crystals of Slime Crack',
-      acceptedReply: 'Find Slime Crack in southwest Whispering Meadows, clear 4 Crystal Slimes, and brew 1 Prospector’s Fortune Tonic at my Sanctuary Cauldron!'
+      acceptedReply:
+        'Find Slime Crack in southwest Whispering Meadows, clear 4 Crystal Slimes, and brew 1 Prospector’s Fortune Tonic inside the Sanctuary Apothecary right beside us!'
     },
     stages: [
       {
@@ -6677,7 +6682,7 @@ export function buildNpcDialogue(
     );
     choices.push({
       id: `acc_${quest.id}`,
-      label: quest.acceptDialogue.acceptLabel,
+      label: getQuestOfferPromptLabel(quest, false),
       action: 'accept_quest',
       questId: quest.id,
       tone: 'quest',
@@ -6685,7 +6690,8 @@ export function buildNpcDialogue(
       disabled: false,
       conversation,
       continuationConversation,
-      topicContinuations
+      topicContinuations,
+      isTutorialChoice: Boolean(quest.isTutorialQuest)
     });
   }
 
@@ -6765,31 +6771,42 @@ export function buildNpcDialogue(
     if (readyQuestSteps.length > 0) {
       const firstBeat = { ...introBeats[0] };
       const existingReplies = firstBeat.replies ? [...firstBeat.replies] : [];
-      const questReplies = readyQuestSteps.slice(0, 2).map((ch) => ({
-        id: `intro_chain_${ch.id}`,
-        label: ch.label,
-        playerLine: '',
-        npcReaction: '',
-        followUpChoiceId: ch.id,
-        tone: 'turnin' as const,
-        badge: ch.badge?.startsWith('Starfall')
-          ? 'Starfall Trial'
-          : ch.badge?.startsWith('Main Story')
-            ? 'Main Story'
-            : 'Quest'
-      }));
+      const questReplies = readyQuestSteps.slice(0, 2).map((ch) => {
+        const linkedQuest = ch.questId ? QUEST_DEFINITIONS[ch.questId] : undefined;
+        const firstScriptSpeaker = (ch.continuationConversation ?? ch.conversation)?.[0]?.speaker;
+        const bridgeLine =
+          linkedQuest && firstScriptSpeaker !== 'player'
+            ? buildStageFirstMeetingBridgeLine(heroIdentity, linkedQuest, npc, firstBeat.text)
+            : '';
+        return {
+          id: `intro_chain_${ch.id}`,
+          label: ch.label.replace(/^\[[^\]]+\]\s*/, '').trim() || ch.label,
+          playerLine: bridgeLine,
+          npcReaction: '',
+          followUpChoiceId: ch.id,
+          tone: 'turnin' as const,
+          badge: ch.badge?.startsWith('Starfall')
+            ? 'Starfall Trial'
+            : ch.badge?.startsWith('Main Story')
+              ? 'Main Story'
+              : 'Quest'
+        };
+      });
       // Keep up to 1–2 warm intro replies beneath so the reply stack fits cleanly on phone screens
       const maxCasualReplies = Math.max(1, 3 - questReplies.length);
       firstBeat.replies = [...questReplies, ...existingReplies.slice(0, maxCasualReplies)];
       introBeats = [firstBeat, ...introBeats.slice(1)];
     } else if (availableQuests.length > 0) {
       const primaryOffer = availableQuests[0];
+      const primaryQuest = primaryOffer.questId ? QUEST_DEFINITIONS[primaryOffer.questId] : undefined;
       const firstBeat = { ...introBeats[0] };
       const existingReplies = firstBeat.replies ? [...firstBeat.replies] : [];
       const offerReply = {
         id: `intro_chain_${primaryOffer.id}`,
-        label: primaryOffer.label,
-        playerLine: '',
+        label: primaryQuest ? getQuestOfferPromptLabel(primaryQuest, true) : primaryOffer.label,
+        playerLine: primaryQuest
+          ? buildQuestFirstMeetingBridgeLine(heroIdentity, primaryQuest, npc, firstBeat.text)
+          : '',
         npcReaction: '',
         followUpChoiceId: primaryOffer.id,
         tone: 'quest' as const,
@@ -6819,7 +6836,7 @@ export function buildNpcDialogue(
         .split('(')[0]
         .split(/\s+the\s+/i)[0]
         .replace(
-          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector|Shopkeeper)\s+/i,
+          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Archivist|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector|Shopkeeper|Baker|Miller|Scout|Ranger|Warden|Herbalist|Nomad\s+Sage|Frostwarden)\s+/i,
           ''
         )
         .trim()

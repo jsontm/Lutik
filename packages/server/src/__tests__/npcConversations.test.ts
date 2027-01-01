@@ -13,6 +13,7 @@ import {
   TUTORIAL_GROVE_BLUEPRINT,
   TUTORIAL_ISLAND_BLUEPRINT,
   isBoxWalkable,
+  QUEST_CONTINUATION_OPENERS,
   QUEST_CONVERSATION_SCRIPTS,
   QUEST_LIST,
   type ServerMessage
@@ -455,6 +456,129 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Active Quest D
     expect(ch6Maren).toContain('Sell tab');
     expect(ch6Maren).toContain('Buyback');
   });
+
+  it('keeps first-meeting quest prompts spoiler-free with natural hero bridges, coherent continuations, and zero stale copy across all 38 quests', () => {
+    const allNpcs = [
+      ...Object.values(OVERWORLD_BLUEPRINTS).flatMap((z) => z.map.npcs),
+      ...Object.values(INTERIOR_BLUEPRINTS).flatMap((z) => z.map.npcs),
+      ...TUTORIAL_ISLAND_BLUEPRINT.map.npcs,
+      ...TUTORIAL_GROVE_BLUEPRINT.map.npcs
+    ];
+    const npcById = new Map(allNpcs.map((n) => [n.id, n]));
+
+    // 1. Audit EVERY active quest that starts from a real NPC with a first-meeting script
+    for (const quest of QUEST_LIST) {
+      const startNpcId =
+        quest.startNpcId === 'npc_job_instructor' ? 'npc_instructor_knight' : quest.startNpcId;
+      const npc = npcById.get(startNpcId);
+      if (!npc || !NPC_CHARACTER_SCRIPTS[npc.id]) continue;
+
+      const hero = createNewPlayer('WizzyMindBomb', 'wizard', {
+        startOnTutorial: Boolean(quest.isTutorialQuest),
+        skipTutorial: !quest.isTutorialQuest
+      });
+      hero.level = Math.max(quest.requirements?.minLevel ?? 1, 5);
+      hero.metNpcIds = [];
+      hero.quests = {};
+      for (const reqId of quest.requirements?.completedQuests ?? []) {
+        hero.quests[reqId] = { status: 'completed', stage: 99 };
+      }
+      if (quest.requirements?.minQuestPoints) {
+        for (const other of QUEST_LIST) {
+          if (other.id !== quest.id && !other.isTutorialQuest) {
+            hero.quests[other.id] = { status: 'completed', stage: 99 };
+          }
+        }
+      }
+      if (quest.requirements?.skills) {
+        for (const [sk, lv] of Object.entries(quest.requirements.skills)) {
+          const rec = hero.skills[sk as keyof typeof hero.skills];
+          if (rec && typeof lv === 'number') rec.level = Math.max(rec.level, lv);
+        }
+      }
+
+      const dlg = buildNpcDialogue(hero, npc);
+      if (!dlg || !dlg.introBeats?.length) continue;
+
+      const offerChoice = dlg.choices.find((c) => c.action === 'accept_quest' && c.questId === quest.id);
+      if (!offerChoice) continue;
+
+      if (!quest.isTutorialQuest) {
+        expect(offerChoice.label, `${quest.id} menu label should not prematurely accept`).toBe(
+          `Ask about: ${quest.name}`
+        );
+        expect(offerChoice.isTutorialChoice).toBe(false);
+      } else {
+        expect(offerChoice.isTutorialChoice).toBe(true);
+      }
+
+      const firstOfferReply = dlg.introBeats[0].replies?.find((r) => r.followUpChoiceId === offerChoice.id);
+      if (firstOfferReply) {
+        expect(
+          firstOfferReply.playerLine.trim().length,
+          `${quest.id} first-meeting quest reply must speak a hero bridge line`
+        ).toBeGreaterThan(10);
+        if (!quest.isTutorialQuest) {
+          expect(firstOfferReply.label).toBe(`Ask about: ${quest.name}`);
+          expect(firstOfferReply.label).not.toMatch(/^(Accept|Start Quest|Begin)/i);
+        }
+        const npcAlreadyKnewName = dlg.introBeats[0].text.includes(hero.name);
+        if (!npcAlreadyKnewName) {
+          expect(
+            firstOfferReply.playerLine,
+            `${quest.id} (${npc.id}) hero bridge must introduce ${hero.name} when NPC intro did not know their name`
+          ).toContain(hero.name);
+        }
+      }
+    }
+
+    // 2. Spot-check Sister Elara (IMG_2273 repro) & Baker Hilda OSRS quest first meetings
+    const wiz = createNewPlayer('WizzyMindBomb', 'wizard', { startOnTutorial: true, skipTutorial: true });
+    wiz.level = 5;
+    wiz.metNpcIds = [];
+
+    const elara = npcById.get('npc_healer')!;
+    const elaraDlg = buildNpcDialogue(wiz, elara)!;
+    const elaraOffer = elaraDlg.introBeats![0].replies![0];
+    expect(elaraOffer.label).toBe('Ask about: Crystals of Slime Crack');
+    expect(elaraOffer.playerLine).toContain('WizzyMindBomb');
+    expect(elaraOffer.playerLine).toContain('Sister Elara');
+
+    const hilda = npcById.get('npc_baker_hilda')!;
+    const hildaDlg = buildNpcDialogue(wiz, hilda)!;
+    const hildaOffer = hildaDlg.introBeats![0].replies![0];
+    expect(hildaOffer.label).toBe('Ask about: The Missing Grain Ledger');
+    expect(hildaOffer.label).not.toContain('track down your grain ledger');
+    expect(hildaOffer.playerLine).not.toContain('ledger');
+
+    // 3. Generic QUEST_CONTINUATION_OPENERS must never hallucinate undiscussed topics or repeat cold welcomes
+    for (const [key, opener] of Object.entries(QUEST_CONTINUATION_OPENERS)) {
+      expect(opener, `Generic continuation ${key} should not hallucinate a prior topic`).not.toMatch(
+        /^(Speaking of|Now about those|As for the)\b/i
+      );
+      expect(opener, `Generic continuation ${key} should not repeat a cold welcome`).not.toMatch(
+        /^(Welcome (to|into)|Hello, kind traveler)\b/i
+      );
+    }
+
+    // 4. Zero stale Pass 1A / Pass A / Pass B references anywhere in NPC or quest scripts
+    const allDialogueCorpus = [
+      ...Object.values(NPC_CHARACTER_SCRIPTS).flatMap((s) => [
+        s.afterIntroGreeting ?? '',
+        ...s.firstMeeting.flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])]),
+        ...s.casualChat.flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])])
+      ]),
+      ...Object.values(QUEST_CONVERSATION_SCRIPTS).flatMap((beats) =>
+        beats.flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])])
+      ),
+      ...Object.values(QUEST_CONTINUATION_OPENERS)
+    ].join('\n');
+
+    for (const stale of ['three stations', 'three benches', 'three-bench', 'my herb beds', 'Valenhold Pier', "Torin's ore", 'Runic Altar']) {
+      expect(allDialogueCorpus, `Stale phrase "${stale}" still present in dialogue scripts`).not.toContain(stale);
+    }
+  });
 });
+
 
 

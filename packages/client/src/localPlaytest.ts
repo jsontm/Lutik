@@ -987,6 +987,37 @@ class LocalPlaytestStore implements CharacterStore {
         }
       }
       const preset = params.get('ptPreset');
+      if (preset === 'elara_dialogue' || preset === 'hilda_dialogue') {
+        const rookie = this.entries.get('pt_meadow_rookie');
+        if (rookie) {
+          const p = rookie.state;
+          p.name = 'WizzyMindBomb';
+          p.classId = 'wizard';
+          p.basicAttackId = 'basic_wizard_wand';
+          p.level = 5;
+          p.xpToNext = xpForNextLevel(5);
+          p.zoneId = preset === 'hilda_dialogue' ? 'valenhold_bakery' : 'valenhold';
+          p.x = preset === 'hilda_dialogue' ? 8 : 31;
+          p.y = preset === 'hilda_dialogue' ? 5.4 : 8.4;
+          p.dir = 'up';
+          p.aimX = 0;
+          p.aimY = -1;
+          p.metNpcIds = [];
+          p.quests = {};
+          p.equipment = {
+            ...p.equipment,
+            weapon: makeItem('toy_wand'),
+            armor: makeItem('initiate_robe')
+          };
+          const st = computePlayerStats(p);
+          p.maxHp = st.maxHp;
+          p.hp = st.maxHp;
+          p.maxMp = st.maxMp;
+          p.mp = st.maxMp;
+          rookie.updatedAt = Date.now();
+        }
+        return;
+      }
       if (preset !== 'harbor_ch6' && preset !== 'harbor_depart') return;
       const entry = this.entries.get('pt_starfall_brew');
       if (!entry) return;

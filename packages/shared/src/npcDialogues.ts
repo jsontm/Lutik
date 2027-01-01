@@ -1508,26 +1508,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_smith: {
-    afterIntroGreeting: "Furnace is roaring hot and all three workshop benches are cleared, {playerName}—tell me Taggart's new vein panned out!",
+    afterIntroGreeting: "Furnace is roaring hot and both workshop benches are cleared, {playerName}—tell me Taggart's new vein panned out!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "CLANG! I'm Bramwell, Master Orin's apprentice! Around my furnace sit three stations: an Anvil for steel, a Fletching Bench for bows & arrows, and a Crafting Bench for wooden staves & rings!",
+        text: "CLANG! I'm Bramwell, Master Orin's apprentice! Around my furnace sit two stations: an Anvil for bronze blades and a Fletching & Woodcraft Bench for oak shortbows, arrows, and runed staves!",
         replies: [
           {
             id: 'bramwell_intro_smith',
             topic: 'weapon',
-            label: "How do the three benches work—and which one makes my weapon?",
-            playerLine: "Three whole crafting stations up here! Which bench builds a weapon for a {classTitle}, and what are the others for?",
-            npcReaction: "Smelt 2 Bronze Bars first! Knights forge the Bronze Shortsword at the Anvil, Bowmen string the Cured Oak Shortbow at Fletching, and Wizards bind the wooden Runed Oak Staff at Crafting!"
+            label: "How do your two benches work—and which one makes my weapon?",
+            playerLine: "A forge anvil and a fletching bench right up here! Which station builds a weapon for a {classTitle}, and what does the other do?",
+            npcReaction: "Smelt 2 Bronze Bars first! Knights forge the Bronze Shortsword at the Anvil, while Bowmen string the Cured Oak Shortbow and Wizards shape the Runed Oak Staff at the Fletching & Woodcraft Bench!"
           },
           {
             id: 'bramwell_intro_rocks',
             topic: 'armor',
-            label: "Will my class ever need the other two benches later on?",
-            playerLine: "Once I build my main weapon, do Knights, Bowmen, and Wizards still use the other benches on the mainland?",
-            npcReaction: "Every adventurer does! Crafting makes stat rings, necklaces, and linings for all classes, Smithing forges trim, tools & heavy armor, and Fletching shapes cross-class shafts, staves, and arrows!"
+            label: "Will my class ever need other crafting skills on the mainland?",
+            playerLine: "Once I build my main weapon, do Knights, Bowmen, and Wizards still use the other crafting stations on the mainland?",
+            npcReaction: "Every adventurer does! Smithing forges tools, trim & heavy armor, Fletching shapes cross-class shafts, staves, and arrows—and on Valenhold mainland, Clerk Pippa unlocks Crafting for stat rings and necklaces!"
           }
         ]
       }
@@ -1541,7 +1541,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           {
             id: 'bramwell_chat_orin',
             label: "I'll tell Master Orin you're ready for your journeyman's stamp.",
-            playerLine: "When Voss sails me to Valenhold, I'll show Master Orin what we crafted at your three-bench camp.",
+            playerLine: "When Voss sails me to Valenhold, I'll show Master Orin what we forged and shaped up at your camp.",
             npcReaction: "Hah—wait till he sees the balance on it! Tell him I haven't cracked his spare anvil or splintered his fletching vice once!"
           }
         ]
@@ -1550,7 +1550,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_mystic: {
-    afterIntroGreeting: "The ward-stones are still trembling and those beetles are creeping closer to my herb beds, {playerName}—please tell me you have a moment!",
+    afterIntroGreeting: "The ward-stones are still trembling and those beetles are creeping closer to the northern ward-stones, {playerName}—please tell me you have a moment!",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -1624,9 +1624,9 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'voss_chat_tools',
-            label: "What happens once we land at Valenhold Pier?",
-            playerLine: "Do I keep all my gear when we sail, and where should I go once I step off onto Valenhold Pier?",
-            npcReaction: "All your gear, potions, and coin sail with you—we only rack the loaned island tools! At Valenhold Pier the Heartland is wide open: check the Town Board, browse quests, or roam free!"
+            label: "What happens once we land at Mirrorlake Harbor Pier?",
+            playerLine: "Do I keep all my gear when we sail, and where should I go once we dock at Mirrorlake Harbor Pier?",
+            npcReaction: "All your gear, potions, and coin sail with you—we only rack the loaned island tools! From Mirrorlake Harbor Pier it's an easy walk up the road to Valenhold Haven—check the Town Board, browse quests, or roam free!"
           }
         ]
       }
@@ -2439,7 +2439,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "That Crypt-resonance we pulled out of Torin's ore is already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, {playerName}. Before you step past Whispering Meadows, use those Starlight Stones at my anvil to temper any weapon or armor +1.",
+      text: "A strange violet resonance out of Ironpeak's deeper seams is already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, {playerName}. Before you step past Whispering Meadows, use those Starlight Stones at my anvil to temper any weapon or armor +1.",
       replies: [
         {
           id: 'msq3_accept_go',
@@ -2538,7 +2538,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Bram told me you traced the tremor from Mirrorlake all the way to the Goblin Outpost, {playerName}. The source lies right beneath our boots: the restless dead of Sunken Catacombs and the Abyssal Archlich waking inside the Sunken Sanctum.",
+      text: "Scouts traced the violet tremor behind the Goblin Outpost straight back beneath our own walls, {playerName}. The source lies right beneath our boots: the restless dead of Sunken Catacombs and the Abyssal Archlich waking inside the Sunken Sanctum.",
       replies: [
         {
           id: 'msq5_accept_bold',
@@ -2848,16 +2848,16 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
       text: "Now that you wield both rod and axe, {playerName}, I can share a Valenhold secret: the sealed crossing on Mirrorlake's southern pier leads to Starlight Cove—a twilight sanctuary rich in deep-water pools and Elderwood.",
       replies: [
         {
-          id: 'cove_accept_how',
-          label: 'How do we unseal the Moonlit Crossing?',
-          playerLine: "Starlight Cove sounds amazing—how do I awaken the crossing's lantern?",
-          npcReaction: "Its ward responds only to a warm hearth offering made by your own hands: catch a Raw Silver Perch, chop an Oak Log, grill them into Grilled Silver Perch, and bring it to me!"
-        },
-        {
           id: 'cove_accept_go',
           label: "I'll fish, chop, and cook the offering myself!",
           playerLine: "A home-cooked Silver Perch to unlock a secret cove? I'm on it, Sister Elara!",
           npcReaction: "Catch a Silver Perch at Mirrorlake, chop Oak in Whisperwood, cook Grilled Silver Perch at any kitchen or hearth, and bring it straight back here!"
+        },
+        {
+          id: 'cove_accept_how',
+          label: 'How do we unseal the Moonlit Crossing?',
+          playerLine: "Starlight Cove sounds amazing—how do I awaken the crossing's lantern?",
+          npcReaction: "Its ward responds only to a warm hearth offering made by your own hands: catch a Raw Silver Perch, chop an Oak Log, grill them into Grilled Silver Perch, and bring it to me!"
         }
       ]
     }
@@ -2925,7 +2925,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Welcome to Valenhold General Store, {playerName}! See our polished Jeweler & Crafting Bench over on the east side? Every adventurer needs gem-cut Rings, Necklaces, and stitched Cloaks—want me to teach you Crafting right now?",
+      text: "See our polished Jeweler & Crafting Bench over on the east side, {playerName}? Every adventurer needs gem-cut Rings, Necklaces, and stitched Cloaks—want me to teach you Crafting right now?",
       replies: [
         {
           id: 'craft_unlock_accept',
@@ -2962,13 +2962,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Good timing, {playerName}! We built the Heartland Runner's Trail right outside in Whispering Meadows so scouts can sharpen their footing, unlock regional terrain shortcuts, and earn permanent Movement Speed & shorter Dash cooldowns!",
+      text: "We built the Heartland Runner's Trail right outside in Whispering Meadows, {playerName}, so scouts can sharpen their footing, unlock regional terrain shortcuts, and earn permanent Movement Speed & shorter Dash cooldowns!",
       replies: [
         {
           id: 'wayfare_unlock_accept',
-          label: "How does the Runner's Trail work?",
+          label: "I'll run the Heartland Trail and unlock Wayfaring!",
           playerLine: "Faster movement and shorter dash cooldowns? Tell me how to run the course!",
           npcReaction: "Step east into Whispering Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) for a full lap! Finish one complete lap and report back to me to unlock Wayfaring!"
+        },
+        {
+          id: 'wayfare_unlock_ask',
+          label: 'What perks does Wayfaring unlock?',
+          playerLine: "Besides trail laps, what does training Wayfaring help with across the world?",
+          npcReaction: "Higher Wayfaring opens hidden regional shortcuts—stepping-stones, cliff ropes, and bridges—while permanently boosting your Movement Speed and trimming your Step-Dash cooldown!"
         }
       ]
     }
@@ -3036,7 +3042,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Hello, kind traveler! Just south of my Pet Sanctuary in Valenhold's Homestead Quarter lie our sunny Ranch Pastures. Our cozy animals are never harmed—feed and care for them, and they happily share fresh Eggs, Feathers, Wool, Milk & Honey!",
+      text: "Just south of my Pet Sanctuary in Valenhold's Homestead Quarter lie our sunny Ranch Pastures, {playerName}. Our cozy animals are never harmed—feed and care for them, and they happily share fresh Eggs, Feathers, Wool, Milk & Honey!",
       replies: [
         {
           id: 'ranch_unlock_accept',
@@ -3110,7 +3116,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Congratulations on your 1st Job promotion, {playerName}—and not a moment too soon! That violet tremor Orin found in Ironpeak ore is echoing down from Ironpeak Deep Shafts, twisting Blightwood Glade, and rattling the sealed Fractured Belfry clocktower.",
+      text: "Congratulations on your 1st Job promotion, {playerName}—and not a moment too soon! A strange violet tremor from Ironpeak's deeper seams is echoing down from Ironpeak Deep Shafts, twisting Blightwood Glade, and rattling the sealed Fractured Belfry clocktower.",
       replies: [
         {
           id: 'ch45_accept_ready',
@@ -3514,13 +3520,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'frost_eirik_go',
           label: 'Give me the battle plan, Eirik!',
           playerLine: "Tell me what needs killing and what needs sealing!",
-          npcReaction: "Drive back 3 Frost Yetis and 2 Glacier Wyrms on Frostpeak Summit, attune a fresh rune at any Runic Altar, and bring word straight back to me!"
+          npcReaction: "Drive back 3 Frost Yetis and 2 Glacier Wyrms on Frostpeak Summit, attune a fresh rune at any Arcane Altar, and bring word straight back to me!"
         },
         {
           id: 'frost_eirik_seal',
           label: 'How do I reinforce the mountain rune seal?',
           playerLine: "I can handle the Yetis and Wyrms—what kind of rune does the ward stone need?",
-          npcReaction: "Any freshly attuned rune from a Runic Altar will lock the crack tight once the pack is thinned! Bring down 3 Frost Yetis and 2 Glacier Wyrms, craft a rune, and hurry back here."
+          npcReaction: "Any freshly attuned rune from an Arcane Altar will lock the crack tight once the pack is thinned! Bring down 3 Frost Yetis and 2 Glacier Wyrms, craft a rune, and hurry back here."
         }
       ]
     }
@@ -3929,19 +3935,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "This is the final trial of the Caldera, {playerName}. Infernal Behemoths are tearing open a volcanic rift inside Caldera Core. Slay 3 Infernal Behemoths, attune a sealing rune at any Runic Altar, and return to claim the Caldera Heart Amulet!",
+      text: "This is the final trial of the Caldera, {playerName}. Infernal Behemoths are tearing open a volcanic rift inside Caldera Core. Slay 3 Infernal Behemoths, attune a sealing rune at any Arcane Altar, and return to claim the Caldera Heart Amulet!",
       replies: [
         {
           id: 'ignis_acc_go',
           label: "I'll slay the Behemoths and seal the rift!",
           playerLine: "Valenhold won't burn on my watch, Lyra—I'll defeat 3 Infernal Behemoths and attune the sealing rune!",
-          npcReaction: "All of Valenhold stands behind you, {classTitle}. Bring down 3 Infernal Behemoths in Caldera Core, craft 1 rune at any Runic Altar, and return victorious!"
+          npcReaction: "All of Valenhold stands behind you, {classTitle}. Bring down 3 Infernal Behemoths in Caldera Core, craft 1 rune at any Arcane Altar, and return victorious!"
         },
         {
           id: 'ignis_acc_fate',
           label: 'What happens if the volcanic rift stays open?',
           playerLine: "How bad is this rift inside Caldera Core, Lyra?",
-          npcReaction: "Left unchecked, molten tremors would crack Glacier Ridge and spill ash straight across the Heartland. Fell 3 Infernal Behemoths, bind a sealing rune at a Runic Altar, and close it for good!"
+          npcReaction: "Left unchecked, molten tremors would crack Glacier Ridge and spill ash straight across the Heartland. Fell 3 Infernal Behemoths, bind a sealing rune at an Arcane Altar, and close it for good!"
         }
       ]
     }
@@ -4302,13 +4308,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Smell that woodsmoke drifting off Valenhold Plaza, {playerName}? Ever since the Wild Boars started rooting up the north meadow, I've been dreaming of a proper Hearty Boar Roast—boar haunch, fresh Sunleaf herbs, and oak fire. Think you're up for hunting, foraging, and cooking one?",
+      text: "Smell that woodsmoke drifting out from Valenhold's ovens, {playerName}? Ever since the Wild Boars started rooting up the north meadow, I've been dreaming of a proper Hearty Boar Roast—boar haunch, fresh Sunleaf herbs, and oak fire. Think you're up for hunting, foraging, and cooking one?",
       replies: [
         {
           id: 'hearth_hunt_acc_cook',
           label: "Hunt boars, pick herbs, and roast dinner? Count me in!",
           playerLine: "Hunting, foraging, and cooking all in one run—sounds like my kind of afternoon, Tobias! What do I need?",
-          npcReaction: "Hah, that's the spirit! Bring down 3 Wild Boars here in Whispering Meadows for a Wild Boar Haunch, pick 2 Sunleaf Herbs, and sear a Hearty Boar Roast at any Tier 2 Brick Kitchen (Valenhold Plaza, Mirrorlake, or Whisperwood)!"
+          npcReaction: "Hah, that's the spirit! Bring down 3 Wild Boars here in Whispering Meadows for a Wild Boar Haunch, pick 2 Sunleaf Herbs, and sear a Hearty Boar Roast at any Tier 2+ Brick Kitchen (Hilda's Bakery, Valenhold's Tavern Kitchen, Mirrorlake, or Whisperwood)!"
         },
         {
           id: 'hearth_hunt_acc_why',
@@ -4350,7 +4356,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'slime_delve_acc_go',
           label: "I'll find Slime Crack and brew the tonic!",
           playerLine: "A hidden cavern and a gathering tonic? Tell me where to look, Sister Elara!",
-          npcReaction: "Follow the southwest rock shelf in Whispering Meadows until you spot the glowing crack. Clear 4 Crystal Slimes inside, collect Viscous Slime Gel, then brew 1 Prospector's Fortune Tonic right at my Sanctuary Cauldron!"
+          npcReaction: "Follow the southwest rock shelf in Whispering Meadows until you spot the glowing crack. Clear 4 Crystal Slimes inside, collect Viscous Slime Gel, then brew 1 Prospector's Fortune Tonic inside the Sanctuary Apothecary right beside us!"
         },
         {
           id: 'slime_delve_acc_perk',
@@ -4365,7 +4371,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Found Slime Crack, cleared the Crystal Slimes, and brewed a fresh Prospector's Fortune Tonic at your cauldron, Sister Elara!"
+      text: "Found Slime Crack, cleared the Crystal Slimes, and brewed a fresh Prospector's Fortune Tonic inside the Sanctuary Apothecary, Sister Elara!"
     },
     {
       speaker: 'npc',
@@ -4390,8 +4396,8 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
       replies: [
         {
           id: 'heartwood_mw_acc_forge',
-          label: 'Can Orin forge a Heartwood Masterwork from it?',
-          playerLine: "An Elder Blightwood Heartcore... if I bring one to Forgemaster Orin, what can we forge?",
+          label: "I'll recover a Heartcore and forge a Masterwork!",
+          playerLine: "An Elder Blightwood Heartcore? Tell me what Masterwork Orin and I can forge from it!",
           npcReaction: "Any of the Heartland Sovereign Masterworks—Greatsword, Warbow, Runestaff, or Sovereign Mantle! Uncover the Blighted Root Cavern, bring a Heartcore to Orin inside his Valenhold Grand Smithy, and temper your own Masterwork at his Tier 3 Indoor Foundry!"
         },
         {
@@ -5061,7 +5067,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Every weapon, ring, cloak, herb, potion, and coin you earned sails with you—and when we dock at Valenhold Pier, the whole Heartland is wide open to explore at your own pace!",
+      text: "Every weapon, ring, cloak, herb, potion, and coin you earned sails with you—and when we dock at Mirrorlake Harbor Pier, the whole Heartland is wide open to explore at your own pace!",
       replies: [
         {
           id: 'tut6_done_sail',
@@ -5418,76 +5424,88 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
  * with this NPC during the SAME conversation session—so the NPC picks up smoothly without repeating
  * a cold greeting or re-introducing themselves.
  */
-const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
+export const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   // Valenhold Ch. 1–3 & Forge Bridge
   'accept:quest_msq_01_valenhold_call':
     "Since we've got the hellos out of the way, {playerName}, let me introduce you around the square before you step past the East Gate—Cedric at the Royal Bank, Aurelia at the Grand Exchange, and Orin at his Smithy—then we'll send you into Whispering Meadows.",
   'stage:quest_msq_01_valenhold_call:meet_bram':
     "Now that we're properly acquainted, {playerName}, let's make sure you know who keeps this town turning before you march out the East Gate.",
   'stage:quest_msq_01_valenhold_call:meet_cedric_bank':
-    "Speaking of my vault—Bram actually sent me over so I know where to stash loot before heading into Whispering Meadows.",
+    "Bram actually sent me over so I know where to stash my loot before heading into Whispering Meadows.",
   'stage:quest_msq_01_valenhold_call:meet_aurelia_exchange':
-    "That's actually why Bram and Cedric sent me over—wanted to see how the Grand Exchange works before heading past the East Gate.",
+    "Bram and Cedric sent me over—I wanted to see how the Grand Exchange works before heading past the East Gate.",
   'stage:quest_msq_01_valenhold_call:meet_orin_smithy':
     "Bram, Cedric, and Aurelia all told me to stop by your Smithy next before heading out to Whispering Meadows!",
   'stage:quest_msq_01_valenhold_call:deliver_gel_elara':
-    "Actually, Sister Elara—speaking of the roads outside the gate, I cleared 15 Emerald Slimes in Whispering Meadows and brought you 6 fresh Meadow Slime Cores.",
+    "I actually came straight from Whispering Meadows, Sister Elara—I cleared 15 Emerald Slimes and brought you 6 fresh Meadow Slime Cores.",
   'accept:quest_msq_02_tools_of_trade':
     "Which brings me to the real reason I'm glad you're standing here, {playerName}—I tested those six Meadow Slime Cores in pure sanctuary water, and the violet glow drifted straight to the bottom like cold ash. Something beneath Heartland is stirring.",
   'stage:quest_msq_02_tools_of_trade:meet_barnaby':
-    "Speaking of the lake, Barnaby—Sister Elara sent me over from Valenhold with her field survey. The slime cores outside the East Gate are glowing cold-violet, and she thinks the water's souring.",
+    "Sister Elara sent me over from Valenhold with her field survey, Barnaby—the slime cores outside the East Gate are glowing cold-violet, and she thinks the water's souring.",
   'stage:quest_msq_02_tools_of_trade:visit_finn_boathouse':
     "Barnaby actually sent me inside to look at that jar of cold silt—and to borrow his spare Driftwood Rod so we can test the shallow shoals.",
   'stage:quest_msq_02_tools_of_trade:meet_rowan':
     "Actually, Rowan—Old Barnaby sent me up from Mirrorlake. Freezing ash-silt washed right down your northern stream and coated his deep nets.",
   'stage:quest_msq_02_tools_of_trade:meet_torin':
-    "Speaking of the rock, Torin—I've been tracking a cold violet trail for Sister Elara from the Meadows through Mirrorlake and Whisperwood, and Rowan said your shafts run right under the headwaters.",
+    "I've been tracking a cold violet trail for Sister Elara from the Meadows through Mirrorlake and Whisperwood, Torin—Rowan said your shafts run right under the headwaters.",
   'accept:quest_msq_03_forge_and_fang':
-    "Now—about that Crypt-resonance we pulled out of Torin's ore. It's already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, so let's temper a piece of your gear +1 at my anvil before you cross the brook.",
+    "Actually, {playerName}, a strange violet resonance out of Ironpeak's deeper seams is already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild—let's temper a piece of your gear +1 at my anvil before you cross the brook.",
   'accept:quest_era1_forged_for_briar':
     "While you've got your hands warm by the hearth, {playerName}, let me take a closer look at your kit—if you're gearing up for Briarwood wolves and spiders, let's get you mining Ironpeak copper and forging real mainland steel right here.",
 
-  // Heartland Skilling & Exploration Quests
+  // Heartland Skilling, Skill Unlocks, Lairs & Exploration Quests
   'accept:quest_line_and_lure':
-    "Now, if you're itching to wet a line of your own, {playerName}, I'd rig you a pole right now—only Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons, and my linen line went brittle in the cold.",
+    "If you're itching to wet a line of your own, {playerName}, I'd rig you a pole right now—only Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons, and my linen line went brittle in the cold.",
   'accept:quest_woodsmans_edge':
-    "Now if you want to swing a true Timber Guild hatchet instead of splitting bargain iron on Whisperwood oak, {playerName}, let's build yours properly from head to grip.",
+    "If you want to swing a true Timber Guild hatchet instead of splitting bargain iron on Whisperwood oak, {playerName}, let's build yours properly from head to grip.",
   'accept:quest_pick_and_spark':
     "Since you're ready to put a pick to Ironpeak rock, {playerName}, a stubborn shelf sheared two of my spare picks clean off the haft this week—help me outfit a fresh bronze head and hide-bound grip, and the pickaxe is yours.",
   'accept:quest_herbalist_mortar':
-    "Welcome into the Sanctuary Apothecary, {playerName}! My cauldron is simmering and wild Sunleaf grows just outside—want to unlock Herblore and brew your first battle elixir?",
+    "I'd be glad to teach you, {playerName}! My copper cauldron is simmering and wild Sunleaf grows right outside—ready to unlock Herblore and brew your first battle elixir?",
   'accept:quest_runic_attunement':
-    "Step closer to the Arcane Altar, {playerName}! Every class benefits from Enchanting wards, travel runes, and weapon imbues—want me to teach you how to attune Rune Essence?",
+    "Step right up to my Arcane Altar, {playerName}! Every class benefits from Enchanting wards, travel runes, and weapon imbues—ready for me to show you how to attune raw Rune Essence?",
   'accept:quest_unlock_crafting':
-    "See our Jeweler & Crafting Bench on the east wall, {playerName}? Take an Uncut Sapphire on the house and cut your first gem to unlock Crafting!",
+    "See our polished Jeweler & Crafting Bench on the east wall, {playerName}? Take an Uncut Sapphire on the house and cut your first gem—I'll show you how Crafting unlocks rings and necklaces for every class!",
   'accept:quest_unlock_wayfaring':
-    "Ready to test your stride, {playerName}? Run one full lap of the Heartland Runner's Trail right outside in Whispering Meadows to unlock Wayfaring!",
+    "Glad you asked, {playerName}! We built the Heartland Runner's Trail right outside in Whispering Meadows—finish one full lap and I'll unlock Wayfaring for permanent movement speed and shorter dash cooldowns!",
   'accept:quest_unlock_farming':
-    "Have you checked out Valenhold's SW Homestead Quarter yet, {playerName}? Take 2 Golden Wheat Seeds, grow your first crop in real time, and unlock Farming!",
+    "Glad you asked, {playerName}! Valenhold's sunny SW Homestead Quarter has personal Garden Plots waiting—take 2 Golden Wheat Seeds, grow your first crop in real time, and I'll unlock Farming for you!",
   'accept:quest_unlock_ranching':
-    "Just south of my sanctuary sit Valenhold's sunny Homestead Pastures, {playerName}—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
+    "You'll love it, {playerName}—just south of my sanctuary sit Valenhold's sunny Homestead Pastures! I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
   'accept:quest_unlock_slayer':
-    "Interested in Slayer contracts, {playerName}? Clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!",
+    "Good—I like hunters who don't waste words, {playerName}. Clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!",
   'accept:quest_msq_04b_belfry_echoes':
-    "Glad you're back in full 1st Job colors, {playerName}—the violet tremor Orin pulled out of Torin's ore is echoing straight down from Ironpeak Deep Shafts, Blightwood Glade, and the Fractured Belfry clocktower!",
+    "Glad you're back in full 1st Job colors, {playerName}—a strange violet tremor from Ironpeak's deeper seams is echoing straight down from Ironpeak Deep Shafts, Blightwood Glade, and the Fractured Belfry clocktower!",
   'accept:quest_starlight_cove':
     "Since you carry both rod and axe now, {playerName}, there is a quiet Valenhold secret I can finally share—the sealed crossing on Mirrorlake's southern pier opens onto Starlight Cove.",
   'accept:quest_valenhold_grand_tour':
-    "Since Bram already shows you the Bank, Exchange, and Forge, {playerName}, want a quick loop around the Pet Sanctuary, Grand Library, Quest Board, and your Class Hall for gold and Starlight Stones?",
+    "I'd be happy to show you around, {playerName}! Since Bram already points out the Bank, Exchange, and Forge, want a quick loop around the Pet Sanctuary, Grand Library, Quest Board, and your Class Hall for gold and Starlight Stones?",
   'accept:quest_era1_hearth_and_hunt':
-    "Speaking of those Wild Boars rooting up the north meadow, {playerName}—pair a fresh boar haunch with Sunleaf Herbs over a brick hearth and you've got a Hearty Boar Roast that outshines plain fish every time. Want to try hunting and cooking one?",
+    "Actually, {playerName}, Wild Boars have been rooting up the north meadow—pair a fresh boar haunch with Sunleaf Herbs over a brick hearth and you've got a Hearty Boar Roast that outshines plain fish every time. Want to try hunting and cooking one?",
   'accept:quest_era1_slime_crack_delve':
-    "While I have you here, {playerName}, rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs called Slime Crack—the Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics.",
+    "Actually, {playerName}, yes—rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs called Slime Crack. The Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics.",
+  'accept:quest_era1_heartwood_masterwork':
+    "There is an ancient craft I've been waiting to share with a seasoned adventurer, {playerName}—beneath Blightwood Glade's east ridge lies the Blighted Root Cavern, where guardians guard an Elder Blightwood Heartcore that Orin can forge into a Sovereign Masterwork.",
   'accept:quest_lair_mill_cellar':
-    "Speaking of my mill trouble, {playerName}—those Cellar Gnawers are tearing right through my flour sacks downstairs. Think you could duck down the hatch behind me and clear 6 of 'em?",
+    "Actually, {playerName}, I could really use a hand—Cellar Gnawers crept under my old floorboards and are tearing right through my flour sacks downstairs. Think you could duck down the hatch behind me and clear 6 of 'em?",
   'accept:quest_lair_prospector_shaft':
-    "Speaking of that north drift behind me, {playerName}—drive off 5 Cavern Swoopers and shatter that Quarry Moss Golem inside my Collapsed Mine Pocket, and I'll split my lucky stash with you!",
+    "I sure could use an extra blade, {playerName}—Cavern Swoopers and a Quarry Moss Golem took over the north drift behind me! Drive off 5 Swoopers and shatter that Golem inside my Collapsed Mine Pocket, and I'll split my lucky stash with you!",
   'accept:quest_lair_goblin_hut':
-    "Since you've got steady hands, {playerName}, that band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge—ready to break up their hideout and rout 6 of 'em?",
+    "Since you've got steady hands, {playerName}, a band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge—ready to break up their hideout and rout 6 of 'em?",
   'accept:quest_lair_spider_hollow':
-    "Now about those webs blowing off the north bluff, {playerName}—thin out 5 Briar Spiders inside Spider Hollow and bring down the Broodspinner before her brood blocks the King's Road.",
+    "I could use a steady blade up north, {playerName}—thick webs are spilling out of Spider Hollow off the north bluff. Thin out 5 Briar Spiders inside and bring down the Broodspinner before her brood blocks the King's Road.",
   'accept:quest_lair_blight_burrow':
-    "As for the blight creeping off the east ridge, {playerName}—descend into the Blighted Root Cavern beneath the elderwoods and purge 4 Blight Spore Wardens before the roots choke.",
+    "The elderwoods need your aid, {playerName}—blight is creeping off the east ridge from the Blighted Root Cavern beneath the trees. Descend into the burrow and purge 4 Blight Spore Wardens before the roots choke.",
+
+  // Wave 1 OSRS Adventures
+  'accept:quest_osrs_missing_grain_ledger':
+    "Oh, I'm so glad you asked, {playerName}! Someone pilfered my Royal Grain Ledger last night—yet the bakery bolt wasn't even forced! Only flour-dusted bootprints trailing straight out the East Gate toward the Old Millhouse...",
+  'accept:quest_osrs_whispers_in_stacks':
+    "Actually, {playerName}, a keen pair of eyes is just what I need! I've been restoring Valenhold's First Charter, and its margin notes hint at a hidden Founder's Signet—if only the matching cipher page hadn't slipped behind our Eastern Archive Stacks.",
+  'accept:quest_osrs_silent_bell':
+    "Actually, {playerName}, hear how eerie-quiet the water is outside? Last winter's ice-gale snapped the iron tongue clean out of Mirrorlake's Fog-Bell—when evening mist rolls across the cove, skiffs can't tell which way the pier lies.",
+  'accept:quest_osrs_shadow_of_briar':
+    "I'm grateful you asked, {playerName}—a freezing violet mist has coiled around the old Ruined Chapel in northern Briarwood Thicket. Woodcutters whisper Lord Malrik's wraith has woken, and ordinary steel barely scratches his shadow shroud!",
 
   // Starfall Archipelago Ch. 1–6
   'accept:quest_tut_01_awakening':
@@ -5505,7 +5523,7 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_tut_04_copper_and_anvil':
     "Appreciate the rescue, {playerName}! Equip my Practice Pickaxe to your Tool Belt from Bag (I) and chip 6 Copper Ore from that storm-split seam!",
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell':
-    "Pure Starfall copper from Taggart's cut, {playerName}! I tossed oak blanks into your Pouch—smelt 2 Bronze Bars at my forge and hammer your Bronze Weapon!",
+    "Pure Starfall copper from Taggart's cut, {playerName}! I tossed oak blanks into your Pouch—smelt 2 Bronze Bars at my forge and craft your first real Bronze Weapon!",
   'accept:quest_tut_05_herbs_and_runes':
     "Take my Sapphire Mana Potions and Elixir of Might, {playerName}! Bind a Sapphire Potion to Quickslot (E), drink the Elixir from your Bag (I), and clear 4 Starfall Beetles off the ward-stones!",
   'accept:quest_tut_06_harbor_trial':
@@ -5546,6 +5564,58 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     smith: "Since you were just asking about smelting and forging here, {playerName}, let's put a hammer in your fist right now—haul 6 Copper Ore from Ironpeak Quarry and forge yourself a Bronze Pioneer piece or Lv.5 mainland weapon!",
     upgrade: "Before we even spend Starlight Stones tempering your steel, {playerName}, let's make sure the base metal is worthy of Briarwood—mine 6 Copper Ore in Ironpeak and forge a proper mainland upgrade on my anvil!"
   },
+  'accept:quest_era1_slime_crack_delve': {
+    fountain: "Since you asked about our sanctuary waters, {playerName}, rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs called Slime Crack—the Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics.",
+    roads: "Speaking of the roads outside Valenhold, {playerName}—rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs called Slime Crack. The Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics."
+  },
+  'accept:quest_era1_hearth_and_hunt': {
+    meadows: "Speaking of those Wild Boars rooting up the north meadow, {playerName}—pair a fresh boar haunch with Sunleaf Herbs over a brick hearth and you've got a Hearty Boar Roast that outshines plain fish every time. Want to try hunting and cooking one?",
+    cellar: "And once you're done worrying about my cellar, {playerName}, those Wild Boars rooting up the north meadow make an incredible Hearty Boar Roast with fresh Sunleaf Herbs—want to try hunting and cooking one?"
+  },
+  'accept:quest_lair_mill_cellar': {
+    cellar: "Speaking of my mill trouble, {playerName}—those Cellar Gnawers are tearing right through my flour sacks downstairs. Think you could duck down the hatch behind me and clear 6 of 'em?",
+    meadows: "Before you even march deeper into the meadow, {playerName}, I've got trouble right under my floorboards—Cellar Gnawers are tearing through my flour sacks. Think you could duck down the hatch behind me and clear 6 of 'em?"
+  },
+  'accept:quest_lair_prospector_shaft': {
+    shaft: "Speaking of that north drift behind me, {playerName}—drive off 5 Cavern Swoopers and shatter that Quarry Moss Golem inside my Collapsed Mine Pocket, and I'll split my lucky stash with you!",
+    mining: "If you want to clear out the richest vein in Ironpeak, {playerName}, drive off 5 Cavern Swoopers and shatter that Quarry Moss Golem inside my Collapsed Mine Pocket behind me—and I'll split my lucky stash with you!"
+  },
+  'accept:quest_lair_goblin_hut': {
+    raiders: "Speaking of those raiders, {playerName}—a band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge. Ready to break up their hideout and rout 6 of 'em?",
+    valley: "If you want to help keep Sunbrook Valley safe, {playerName}, a band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge—ready to break up their hideout and rout 6 of 'em?"
+  },
+  'accept:quest_lair_spider_hollow': {
+    hollow: "Now about those webs blowing off the north bluff, {playerName}—thin out 5 Briar Spiders inside Spider Hollow and bring down the Broodspinner before her brood blocks the King's Road.",
+    woods: "Since you're already braving Briarwood's thickets, {playerName}, thin out 5 Briar Spiders inside Spider Hollow off the north bluff and bring down the Broodspinner before her brood blocks the King's Road."
+  },
+  'accept:quest_lair_blight_burrow': {
+    blight: "As for the blight creeping off the east ridge, {playerName}—descend into the Blighted Root Cavern beneath the elderwoods and purge 4 Blight Spore Wardens before the roots choke.",
+    ring: "While our ward-ring keeps the worst spores at bay, {playerName}, the root of the blight lies inside the Blighted Root Cavern off the east ridge—descend and purge 4 Blight Spore Wardens before the elderwoods choke."
+  },
+  'accept:quest_unlock_farming': {
+    town: "Since you're getting to know Valenhold, {playerName}, stop by our SW Homestead Quarter—take 2 Golden Wheat Seeds, grow your first crop in real time, and I'll unlock Farming for you!",
+    work: "Looking for productive work right inside the walls, {playerName}? Take 2 Golden Wheat Seeds over to Valenhold's SW Homestead Garden Plots, grow your first crop, and unlock Farming!"
+  },
+  'accept:quest_unlock_ranching': {
+    pets: "If you love caring for companions, {playerName}, wait till you see our sunny Homestead Pastures right south of here—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
+    mounts: "While you work toward a swift mount, {playerName}, our sunny Homestead Pastures right south of here are open too—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!"
+  },
+  'accept:quest_unlock_slayer': {
+    hunt: "Since you're eager to get started on contracts, {playerName}, prove yourself first—clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!",
+    scale: "Want to start building your Slayer Streak toward those big milestones, {playerName}? Clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!"
+  },
+  'accept:quest_unlock_wayfaring': {
+    pq: "Before you even dive into Party Quests behind my gate, {playerName}, run one full lap of the Heartland Runner's Trail right outside in Whispering Meadows to unlock Wayfaring—faster stride and shorter dashes save lives in dungeons!",
+    ready: "Love that hustle, {playerName}! Put those quick feet to work on the Heartland Runner's Trail right outside in Whispering Meadows—finish one full lap and I'll unlock Wayfaring for you!"
+  },
+  'accept:quest_osrs_whispers_in_stacks': {
+    drops: "Since you appreciate sharp records, {playerName}, I've been restoring Valenhold's First Charter, and its margin notes hint at a hidden Founder's Signet—if only the matching cipher page hadn't slipped behind our Eastern Archive Stacks.",
+    collect: "Speaking of hidden treasures in our archive, {playerName}—Valenhold's First Charter hints at a lost Founder's Signet, if only the matching cipher page hadn't slipped behind our Eastern Archive Stacks!"
+  },
+  'accept:quest_osrs_silent_bell': {
+    cabin: "Speaking of gear hanging quiet around the boathouse, {playerName}—last winter's ice-gale snapped the iron tongue clean out of Mirrorlake's Fog-Bell! When evening mist rolls across the cove, skiffs can't tell which way the pier lies.",
+    silt: "Cold lake mist is already eerie enough without a silent bell, {playerName}—last winter's ice-gale snapped the iron tongue clean out of Mirrorlake's Fog-Bell, and skiffs need its chime to find the pier!"
+  },
   'accept:quest_line_and_lure': {
     fish: "Since you're already eager to learn Mirrorlake's waters, {playerName}, I'd rig you a pole right now—only Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons!",
     cook: "If you want to keep that brick hearth fed with fresh perch and trout like we were just talking about, {playerName}, we'll need to rig you a proper Ash Fishing Pole first—only Emerald Slimes swallowed my spare brass spoons last night!"
@@ -5583,8 +5653,8 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     pick: "Let's clip that Practice Pickaxe straight into your Tool Belt while I brace my busted cart, {playerName}! Equip it straight from Bag (I) → To Tool Belt, chip 6 Copper Ore free, and haul 'em east to Bramwell!"
   },
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell': {
-    weapon: "Let's retire that wet beach stick and put Taggart's fresh copper to proper use, {playerName}! I tossed two seasoned oak blanks into your Pouch—pour 2 Bronze Bars at my forge and hammer your first real Bronze Weapon!",
-    armor: "Before we hammer a full Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon from Taggart's new vein first—pour 2 clean Bronze Bars at my forge right beside me!"
+    weapon: "Let's retire that wet beach stick and put Taggart's fresh copper to proper use, {playerName}! I tossed two seasoned oak blanks into your Pouch—pour 2 Bronze Bars at my forge and craft your first real Bronze Weapon!",
+    armor: "Before we hammer a full Bronze Pioneer set, {playerName}, let's craft your class's Bronze Weapon from Taggart's new vein first—pour 2 clean Bronze Bars at my forge right beside me!"
   },
   'accept:quest_tut_05_herbs_and_runes': {
     ruins: "Ready to test your battle supplies and steady the ward-stones, {playerName}? Bind my Sapphire Mana Potions to Quickslot (E), drink that Elixir of Might from Bag (I), and clear 4 Starfall Beetles off the ruins!",
@@ -5923,13 +5993,13 @@ export function buildQuestAcceptConversation(
           {
             id: `auto_acc_go_${quest.id}`,
             label: "Count me in—I'll handle it!",
-            playerLine: `Leave "${quest.name}" to me! I'll get right on it.`,
+            playerLine: "Count me in—I'll get right on it!",
             npcReaction: quest.acceptDialogue.acceptedReply
           },
           {
             id: `auto_acc_info_${quest.id}`,
             label: 'Walk me through what you need first.',
-            playerLine: `I'm listening—what exactly do you need from a {classTitle} for "${quest.name}"?`,
+            playerLine: "I'm listening—what exactly do you need a {classTitle} to take care of first?",
             npcReaction: detailedReaction,
             npcFollowUp: `Once you've got that handled, come straight back here and we'll take care of the rest.`
           }
@@ -5963,16 +6033,16 @@ export function buildQuestStageConversation(
     .trim();
   const heroLine =
     stage.objective.kind === 'deliver_item'
-      ? `I brought everything you asked for—ready to turn in "${quest.name}"!`
+      ? "I brought everything you asked for—ready to hand it over!"
       : isFinalStage
-        ? `Done and dusted! I'm back to report in on "${quest.name}".`
-        : `Checking in on "${quest.name}"—I'm here to ${cleanAction.charAt(0).toLowerCase()}${cleanAction.slice(1)}.`;
+        ? "All taken care of—I'm back to report in!"
+        : `Checking in—I'm here to ${cleanAction.charAt(0).toLowerCase()}${cleanAction.slice(1)}.`;
 
   const npcReply =
     stage.objective.npcReply ||
     (isFinalStage
-      ? `Outstanding work, {playerName}! You've completed "${quest.name}"—take your hard-earned rewards!`
-      : `Good timing, {playerName}! That keeps "${quest.name}" moving right along.`);
+      ? `Outstanding work, {playerName}! You've wrapped that up cleanly—take your hard-earned rewards!`
+      : `Good timing, {playerName}! That keeps everything moving right along.`);
 
   const beats: DialogueBeat[] = [
     {
@@ -6113,3 +6183,112 @@ export function buildServiceFirstMeetingDialogue(
     ]
   };
 }
+
+const TUTORIAL_QUEST_OFFER_LABELS: Record<string, string> = {
+  quest_tut_01_awakening: 'Speak with Elder Lyra',
+  quest_tut_02_training_yard: 'Begin Combat Training',
+  quest_tut_03_grove_survival: 'Help Old Reed at the pier',
+  quest_tut_04_copper_and_anvil: 'Help Taggart at the copper seam',
+  quest_tut_05_herbs_and_runes: 'Help Talia at the northern ruins',
+  quest_tut_06_harbor_trial: 'Ask Voss about the Harbor Trial'
+};
+
+/**
+ * Returns a natural, non-spoiler prompt label for starting a quest conversation.
+ * Prevents first-meeting and menu buttons from saying "Accept: ..." or referencing
+ * secret plot details before the NPC has actually pitched the quest!
+ */
+export function getQuestOfferPromptLabel(
+  quest: { id: string; name: string; isTutorialQuest?: boolean; acceptDialogue: { acceptLabel: string } },
+  _isFirstMeeting = false
+): string {
+  if (quest.isTutorialQuest) {
+    return TUTORIAL_QUEST_OFFER_LABELS[quest.id] ?? quest.acceptDialogue.acceptLabel;
+  }
+  return `Ask about: ${quest.name}`;
+}
+
+function getNpcSpokenName(npc: { id: string; name: string }): string {
+  const base = npc.name
+    .split('(')[0]
+    .split(/\s+the\s+/i)[0]
+    .trim();
+  if (/^(Sister|Brother|Elder|Archmage|Captain|Harbormaster|Old)\s+/i.test(base)) {
+    return base;
+  }
+  const stripped = base
+    .replace(
+      /^(Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Huntmaster|Slayer\s+Master|Master|Keeper|Stylist|Librarian|Archivist|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Apprentice|Mystic|Dockhand|Prospector|Shopkeeper|Baker|Miller|Scout|Ranger|Warden|Herbalist|Nomad\s+Sage|Frostwarden)\s+/i,
+      ''
+    )
+    .trim();
+  return stripped || base || npc.name;
+}
+
+const QUEST_FIRST_MEETING_BRIDGE_BODY: Record<string, string> = {
+  // Skill unlock quests (natural for a traveler visiting a guild master/trainer)
+  quest_herbalist_mortar: 'I heard you teach Herblore here—could you show me how to brew my first elixir?',
+  quest_runic_attunement: "I'm hoping to learn Enchanting—could you show me how the Arcane Altar works?",
+  quest_unlock_crafting: 'I spotted your Jeweler & Crafting Bench—could you teach me how Crafting works?',
+  quest_unlock_wayfaring: 'I heard you train scouts in Wayfaring—how do I earn my stride?',
+  quest_unlock_farming: "I've heard Valenhold has Homestead Garden plots—could you teach me Farming?",
+  quest_unlock_ranching: 'I heard there are cozy Ranch Pastures south of your sanctuary—could you teach me Ranching?',
+  quest_unlock_slayer: "I'm interested in Slayer contracts—how do I earn my place in the guild?",
+  // Starfall tutorial quests (the mentor's intro already frames the immediate situation)
+  quest_tut_01_awakening: 'I barely made it ashore from that wreck—what should we do first?',
+  quest_tut_02_training_yard: "I'm ready to shake off the salt and get my footing—where do we start?",
+  quest_tut_03_grove_survival: "I'd be happy to lend a hand at the pier—what do you need me to catch?",
+  quest_tut_04_copper_and_anvil: 'Sounds like you could use an extra pickaxe on that copper seam—count me in.',
+  quest_tut_05_herbs_and_runes: "Sounds like the northern ward-stones need help right away—what's the plan?",
+  quest_tut_06_harbor_trial: "I'm eager to sail for Valenhold—what do I need to handle for the Harbor Trial?",
+  // Job trials & town tour
+  quest_first_job_trial: "I'm here to ask about my 1st Job Trial—am I ready to prove myself?",
+  quest_second_job_trial: "I've trained across the realm and I'm ready to hear about the 2nd Job Trial.",
+  quest_valenhold_grand_tour: "I'm still getting my bearings in town—got a moment to point out the local landmarks?",
+  // Gathering guild quests
+  quest_line_and_lure: "I'm hoping to get a proper fishing pole—need a hand around the pier?",
+  quest_woodsmans_edge: "I'm looking to earn a true Timber Guild hatchet—anything I can help you with?",
+  quest_pick_and_spark: "I'm hoping to outfit a real quarry pickaxe—need an extra pair of hands up here?"
+};
+
+/**
+ * Builds a natural hero line spoken when the player picks a quest offer straight off an NPC's
+ * first-meeting introduction—always introducing `{playerName}` if the NPC didn't already know it,
+ * and never spoiling plot details the NPC hasn't shared yet.
+ */
+export function buildQuestFirstMeetingBridgeLine(
+  player: DialoguePlayerContext,
+  quest: { id: string; name: string; isTutorialQuest?: boolean },
+  npc: { id: string; name: string },
+  introText: string
+): string {
+  const npcAddr = getNpcSpokenName(npc);
+  const npcKnowsName = Boolean(player.name && introText.includes(player.name));
+  const greeting = npcKnowsName
+    ? `Good to meet you, ${npcAddr}!`
+    : `Nice to meet you, ${npcAddr}—I'm {playerName}.`;
+  const body =
+    QUEST_FIRST_MEETING_BRIDGE_BODY[quest.id] ??
+    'Looked like you had something on your mind—is there anything I can help you with?';
+  return formatText(`${greeting} ${body}`, player);
+}
+
+/**
+ * Builds a concise hero bridge line when chaining a first-meeting intro directly into a ready
+ * quest stage whose script begins with the NPC speaking (so the hero still greets/introduces
+ * themselves before the NPC responds by name).
+ */
+export function buildStageFirstMeetingBridgeLine(
+  player: DialoguePlayerContext,
+  quest: { id: string; name: string },
+  npc: { id: string; name: string },
+  introText: string
+): string {
+  const npcAddr = getNpcSpokenName(npc);
+  const npcKnowsName = Boolean(player.name && introText.includes(player.name));
+  const greeting = npcKnowsName
+    ? `Good to meet you, ${npcAddr}!`
+    : `Nice to meet you, ${npcAddr}—I'm {playerName}.`;
+  return formatText(`${greeting} I actually came by about "${quest.name}".`, player);
+}
+

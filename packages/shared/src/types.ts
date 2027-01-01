@@ -2019,10 +2019,14 @@ export interface DialogueReplyOption {
   topic?: string;
   /** Optional NpcDialogueChoice.id to seamlessly chain into (skips menu jump when player already has a quest for a new NPC) */
   followUpChoiceId?: string;
-  /** Optional visual highlight for quest-linked replies inside a first-meeting intro */
-  tone?: 'quest' | 'turnin';
-  /** Optional concise tag shown next to a quest-linked reply (e.g. "Main Story", "Quest") */
+  /** Optional visual highlight for quest-linked replies inside a first-meeting intro or quest pitch */
+  tone?: 'quest' | 'turnin' | 'decline';
+  /** Optional concise tag shown next to a quest-linked reply (e.g. "Main Story", "Quest", "Accept") */
   badge?: string;
+  /** If true, picking this reply politely declines a pending accept_quest choice and returns to the NPC menu */
+  declinesChoice?: boolean;
+  /** If true, picking this reply asks an informational question without committing accept_quest yet */
+  askOnly?: boolean;
 }
 
 export interface DialogueBeat {
@@ -2051,6 +2055,8 @@ export interface NpcDialogueChoice {
   topicContinuations?: Record<string, DialogueBeat[]>;
   /** Optional OSRS quest branching choice / riddle answer option ID */
   riddleOptionId?: string;
+  /** True for Starfall tutorial quests that keep their streamlined guided acceptance flow */
+  isTutorialChoice?: boolean;
 }
 
 export interface NpcDialoguePayload {

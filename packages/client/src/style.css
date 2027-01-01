@@ -24607,6 +24607,22 @@ button.clog-tile.is-selected {
   color: #fde047;
 }
 
+.rpg-dlg-reply-btn.tone-decline {
+  flex: 0 1 auto;
+  border-color: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.84), rgba(15, 23, 42, 0.92));
+  color: #cbd5e1;
+}
+
+.rpg-dlg-reply-btn.tone-decline:hover {
+  border-color: rgba(203, 213, 225, 0.75);
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.9), rgba(30, 41, 59, 0.95));
+}
+
+.rpg-dlg-reply-btn.tone-decline .rpg-dlg-reply-glyph {
+  color: #94a3b8;
+}
+
 .rpg-dlg-reply-tag {
   font-family: var(--font-mono);
   font-size: 0.54rem;

@@ -69,7 +69,7 @@ function extractNpcShortTag(npcName: string): string {
       .split('(')[0]
       .split(/\s+the\s+/i)[0]
       .replace(
-        /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector)\s+/i,
+        /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Archivist|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector|Shopkeeper|Baker|Miller|Scout|Ranger|Warden|Herbalist|Nomad\s+Sage|Frostwarden)\s+/i,
         ''
       )
       .trim()
@@ -111,6 +111,7 @@ export class RpgDialogueBar {
   private typingFinishedAtMs = 0;
   private footerShownAtMs = 0;
   private lastFooterSig = '';
+  private acceptOfferConfirmed = false;
 
   constructor(overlayEl: HTMLElement, gameScreenEl: HTMLElement, callbacks: RpgDialogueBarCallbacks) {
     this.overlayEl = overlayEl;
@@ -136,10 +137,6 @@ export class RpgDialogueBar {
     if (this.phase === 'beats') {
       const beat = this.beats[this.beatIdx];
       if (!beat) return { npcId: this.payload.npc.id, speaker: 'npc' };
-      const isDoneTyping = this.revealedChars >= this.fullText.length;
-      if (beat.speaker === 'npc' && beat.replies && beat.replies.length > 0 && isDoneTyping) {
-        return { npcId: this.payload.npc.id, speaker: 'player' };
-      }
       return { npcId: this.payload.npc.id, speaker: beat.speaker };
     }
     return { npcId: this.payload.npc.id, speaker: 'npc' };
@@ -152,6 +149,7 @@ export class RpgDialogueBar {
     this.markedMetThisSession = false;
     this.talkedInSession = false;
     this.lastReplyTopic = null;
+    this.acceptOfferConfirmed = false;
     this.openedAtMs = performance.now();
     this.beatStartedAtMs = this.openedAtMs;
     this.typingFinishedAtMs = 0;
@@ -185,6 +183,7 @@ export class RpgDialogueBar {
     this.lastFooterSig = '';
     this.talkedInSession = false;
     this.lastReplyTopic = null;
+    this.acceptOfferConfirmed = false;
     this.overlayEl.hidden = true;
     this.overlayEl.innerHTML = '';
     this.gameScreenEl.classList.remove('has-rpg-dialogue');
@@ -245,6 +244,76 @@ export class RpgDialogueBar {
     if (npcId) {
       this.callbacks.onAction(npcId, 'close');
     }
+  }
+
+  private isAwaitingMainlandAcceptDecision(): boolean {
+    return (
+      this.pendingAfterBeats.kind === 'execute_choice' &&
+      this.pendingAfterBeats.choice?.action === 'accept_quest' &&
+      !this.pendingAfterBeats.choice.isTutorialChoice &&
+      !this.acceptOfferConfirmed
+    );
+  }
+
+  private makeDeclineReply(): DialogueReplyOption {
+    return {
+      id: 'decline_quest_offer',
+      label: 'Not right now',
+      playerLine: "Sounds important—I'll come back once I'm ready.",
+      npcReaction: 'No rush—stop back by whenever you have a moment.',
+      tone: 'decline',
+      declinesChoice: true
+    };
+  }
+
+  private decorateAcceptQuestBeats(beats: DialogueBeat[]): boolean {
+    const pitchIdx = beats.findIndex((b) => b.replies && b.replies.length > 0);
+    if (pitchIdx === -1) return false;
+
+    const pitchBeat = beats[pitchIdx];
+    const replies = (pitchBeat.replies ?? []).map((r, idx) => {
+      if (idx === 0 && !r.declinesChoice && !r.askOnly) {
+        return {
+          ...r,
+          tone: r.tone ?? ('quest' as const),
+          badge: r.badge ?? 'Accept'
+        };
+      }
+      if (!r.declinesChoice) {
+        return {
+          ...r,
+          askOnly: r.askOnly ?? true
+        };
+      }
+      return r;
+    });
+
+    if (!replies.some((r) => r.declinesChoice)) {
+      replies.push(this.makeDeclineReply());
+    }
+
+    beats[pitchIdx] = { ...pitchBeat, replies };
+    return true;
+  }
+
+  private handleSkipButton(): void {
+    if (this.phase === 'beats' && this.isAwaitingMainlandAcceptDecision()) {
+      const currentBeat = this.beats[this.beatIdx];
+      if (currentBeat?.replies && currentBeat.replies.length > 0) {
+        this.finishTypingImmediately();
+        return;
+      }
+      const nextDecisionIdx = this.beats.findIndex(
+        (b, idx) => idx > this.beatIdx && b.replies && b.replies.length > 0
+      );
+      if (nextDecisionIdx !== -1) {
+        this.beatIdx = nextDecisionIdx;
+        this.beginCurrentBeat();
+        this.finishTypingImmediately();
+        return;
+      }
+    }
+    this.completeBeatSequence();
   }
 
   private mountShell(): void {
@@ -311,7 +380,7 @@ export class RpgDialogueBar {
     skipBtn?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (performance.now() - this.openedAtMs < OPEN_INPUT_GUARD_MS) return;
-      this.completeBeatSequence();
+      this.handleSkipButton();
     });
 
     const cardEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-card');
@@ -340,7 +409,23 @@ export class RpgDialogueBar {
   private startBeats(rawBeats: DialogueBeat[], after: PendingAfterBeats): void {
     this.clearTypeTimer();
     this.phase = 'beats';
-    this.beats = rawBeats.map((b) => ({ ...b }));
+    const clonedBeats = rawBeats.map((b) => ({
+      ...b,
+      replies: b.replies ? b.replies.map((r) => ({ ...r })) : undefined
+    }));
+    const isMainlandQuestOffer =
+      after.kind === 'execute_choice' &&
+      after.choice?.action === 'accept_quest' &&
+      !after.choice.isTutorialChoice;
+
+    if (isMainlandQuestOffer) {
+      const hasDecision = this.decorateAcceptQuestBeats(clonedBeats);
+      this.acceptOfferConfirmed = !hasDecision;
+    } else {
+      this.acceptOfferConfirmed = true;
+    }
+
+    this.beats = clonedBeats;
     this.beatIdx = 0;
     this.pendingAfterBeats = after;
     this.beginCurrentBeat();
@@ -425,8 +510,13 @@ export class RpgDialogueBar {
         this.callbacks.onPlayUiTick?.();
         const script = this.resolveChoiceConversation(targetChoice);
         if (script && script.length > 0) {
+          const bridgeText = reply.playerLine.trim();
+          const chainedBeats: DialogueBeat[] =
+            bridgeText && script[0]?.speaker !== 'player'
+              ? [{ speaker: 'player', mood: 'greet', text: bridgeText }, ...script]
+              : script;
           this.activeBadge = targetChoice.badge ?? this.payload.questBadge ?? '';
-          this.startBeats(script, { kind: 'execute_choice', choice: targetChoice });
+          this.startBeats(chainedBeats, { kind: 'execute_choice', choice: targetChoice });
           return;
         }
         if (targetChoice.action === 'chat') {
@@ -441,6 +531,19 @@ export class RpgDialogueBar {
       }
     }
 
+    const currentBeat = this.beats[this.beatIdx];
+    const isPendingMainlandAccept =
+      this.pendingAfterBeats.kind === 'execute_choice' &&
+      this.pendingAfterBeats.choice?.action === 'accept_quest' &&
+      !this.pendingAfterBeats.choice.isTutorialChoice;
+
+    if (reply.declinesChoice) {
+      this.pendingAfterBeats = { kind: 'to_menu' };
+      this.acceptOfferConfirmed = false;
+    } else if (isPendingMainlandAccept && !reply.askOnly) {
+      this.acceptOfferConfirmed = true;
+    }
+
     const inserted: DialogueBeat[] = [
       { speaker: 'player', mood: 'greet', text: reply.playerLine },
       { speaker: 'npc', mood: 'warm', text: reply.npcReaction }
@@ -448,6 +551,31 @@ export class RpgDialogueBar {
     if (reply.npcFollowUp) {
       inserted.push({ speaker: 'npc', mood: 'warm', text: reply.npcFollowUp });
     }
+
+    // When the player asks an informational question during a mainland quest pitch,
+    // let the NPC answer and then offer Accept / remaining questions / Not right now
+    // instead of trapping the player into accepting!
+    if (reply.askOnly && isPendingMainlandAccept) {
+      const siblingReplies = currentBeat?.replies ?? [];
+      const primaryAccept =
+        siblingReplies.find((r) => !r.askOnly && !r.declinesChoice) ?? {
+          id: 'confirm_quest_accept',
+          label: "Count me in—I'll handle it!",
+          playerLine: "Sounds good—count me in!",
+          npcReaction: "Wonderful—I knew I could count on you!",
+          tone: 'quest' as const,
+          badge: 'Accept'
+        };
+      const otherQuestions = siblingReplies
+        .filter((r) => r.askOnly && r.id !== reply.id)
+        .map((r) => ({ ...r }));
+      const declineReply = siblingReplies.find((r) => r.declinesChoice) ?? this.makeDeclineReply();
+      inserted[inserted.length - 1] = {
+        ...inserted[inserted.length - 1],
+        replies: [{ ...primaryAccept, tone: 'quest', badge: primaryAccept.badge ?? 'Accept' }, ...otherQuestions, { ...declineReply }]
+      };
+    }
+
     this.beats.splice(this.beatIdx + 1, 0, ...inserted);
     this.beatIdx += 1;
     this.callbacks.onPlayUiTick?.();
@@ -537,13 +665,28 @@ export class RpgDialogueBar {
 
       if (beat?.replies && beat.replies.length > 0 && typingDone) {
         isChoosingReply = true;
+        if (this.isAwaitingMainlandAcceptDecision()) {
+          showSkip = false;
+        }
         footerSig = `replies:${this.beatIdx}:${beat.replies.map((r) => r.id).join(',')}`;
         footerHtml = `
           <div class="rpg-dlg-replies is-smooth-in">
             ${beat.replies
               .map((r, idx) => {
-                const toneCls = r.tone === 'turnin' ? ' tone-turnin' : r.tone === 'quest' ? ' tone-quest' : '';
-                const glyph = r.tone === 'turnin' || r.tone === 'quest' ? '★' : '▸';
+                const toneCls =
+                  r.tone === 'turnin'
+                    ? ' tone-turnin'
+                    : r.tone === 'quest'
+                      ? ' tone-quest'
+                      : r.tone === 'decline' || r.declinesChoice
+                        ? ' tone-decline'
+                        : '';
+                const glyph =
+                  r.tone === 'turnin' || r.tone === 'quest'
+                    ? '★'
+                    : r.tone === 'decline' || r.declinesChoice
+                      ? '↩'
+                      : '▸';
                 const badgeHtml = r.badge ? `<span class="rpg-dlg-reply-tag">${esc(r.badge)}</span>` : '';
                 return `
                   <button type="button" class="rpg-dlg-reply-btn${toneCls}" data-rpg-reply-idx="${idx}">
@@ -610,13 +753,9 @@ export class RpgDialogueBar {
         </div>`;
     }
 
-    const npcLit = activeSpeaker === 'npc' && !isChoosingReply;
-    const heroLit = activeSpeaker === 'player' || isChoosingReply;
-    const speakerLabel = isChoosingReply
-      ? `${heroName} — Reply`
-      : activeSpeaker === 'player'
-        ? heroName
-        : npcName;
+    const npcLit = activeSpeaker === 'npc';
+    const heroLit = activeSpeaker === 'player';
+    const speakerLabel = activeSpeaker === 'player' ? heroName : npcName;
 
     const cardEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-card');
     const centerEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-center');
