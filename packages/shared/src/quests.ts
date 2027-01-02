@@ -438,7 +438,7 @@ export const QUEST_UNLOCK_METADATA: Record<string, QuestUnlockMeta> = {
     label: 'Skill Unlocked: Enchanting (Wards, Scrolls, Staves & Imbues)',
     questId: 'quest_runic_attunement',
     questName: 'Sparks of the Leyline',
-    startHint: 'Speak to Archmage Selene inside the Valenhold Wizard Tower.'
+    startHint: 'At Lv. 40+, speak to Vanguard Marshal Kaelen in Ashen Ruins (Era 3), then return to Ironpeak & Valenhold Wizard Tower.'
   },
   skill_crafting: {
     id: 'skill_crafting',
@@ -466,14 +466,14 @@ export const QUEST_UNLOCK_METADATA: Record<string, QuestUnlockMeta> = {
     label: 'Skill Unlocked: Ranching (Non-Violent Pastures, Eggs, Wool & Milk)',
     questId: 'quest_unlock_ranching',
     questName: 'Cozy Pastures',
-    startHint: 'Speak to Keeper Willow inside the Valenhold Pet Sanctuary.'
+    startHint: 'At Lv. 20+, return to Keeper Willow inside the Valenhold Pet Sanctuary to unlock the SW Homestead Pastures.'
   },
   skill_slayer: {
     id: 'skill_slayer',
     label: 'Skill Unlocked: Slayer (Hunting Contracts, Streaks & Slayer Shop)',
     questId: 'quest_unlock_slayer',
     questName: 'Mark of the Hunter',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven (NE Slayer Camp).'
+    startHint: 'At Lv. 20+, speak to Scout Captain Dren in Goblin Outpost (Era 2) and report to Vex the Slayer Master in Valenhold.'
   }
 };
 
@@ -1580,34 +1580,34 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_runic_attunement: {
     id: 'quest_runic_attunement',
-    order: 5.1,
+    order: 11.2,
     name: 'Sparks of the Leyline',
-    difficulty: 'novice',
+    difficulty: 'intermediate',
     length: 'short',
     category: 'skilling',
     storyLine: 'side',
-    questPoints: 1,
+    questPoints: 2,
     shortSummary:
-      'Harvest raw Rune Essence from glowing monoliths in Ironpeak Quarry and complete your first enchantment at the Wizard Tower Arcane Altar with Archmage Selene to unlock Enchanting.',
-    startNpcId: 'npc_instructor_wizard',
-    startNpcName: 'Archmage Selene',
-    startZoneId: 'valenhold_wizard_tower',
-    startLocationHint: 'Valenhold Wizard Tower (NE Valenhold)',
-    startHint: 'Speak to Archmage Selene inside the Valenhold Wizard Tower to unlock Enchanting.',
-    requirements: {},
+      'At Level 40+, answer Vanguard Marshal Kaelen’s call in Ashen Ruins, return to Era 1 Ironpeak Foothills to harvest 3 raw Rune Essence from glowing monoliths, and attune your first enchantment at the Valenhold Wizard Tower with Archmage Selene to unlock Enchanting.',
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins (Era 3 · Returns to Ironpeak & Valenhold)',
+    startHint: 'At Lv. 40+, speak to Vanguard Marshal Kaelen in Ashen Ruins to unlock Enchanting.',
+    requirements: { minLevel: 40 },
     acceptDialogue: {
       greeting:
-        'Our Arcane Altar is humming with leyline resonance! Every hero—Knight, Bowman, and Wizard—uses Enchanting to craft Hearth Ward shields, Waystone runes, imbued staves, and weapon sigils. Ready to unlock Enchanting?',
+        'Ashen Citadel’s molten strikes shred plain steel, hero! Every class—Knight, Bowman, and Wizard—needs Enchanting for shielding Hearth Wards, Waystone travel runes, imbued staves, and weapon sigils. Ready to learn the leyline craft?',
       acceptLabel: 'Start Quest: Sparks of the Leyline',
       acceptedReply:
-        'Harvest 3 Rune Essence from the glowing monoliths in Ironpeak Quarry (north of Valenhold), enchant any rune at my Arcane Altar right here, and report back to me!'
+        'Return north to Heartland’s Ironpeak Foothills and harvest 3 raw Rune Essence from the glowing Rune Essence Monoliths—the purest leyline veins in the realm still hum there! Then bring them to Archmage Selene’s Arcane Altar inside the Valenhold Wizard Tower to attune your first enchantment.'
     },
     stages: [
       {
         id: 'gather_rune_essence_intro',
         journalEntry:
-          'Archmage Selene asked me to harvest 3 raw Rune Essence from the glowing Rune Essence Monoliths in Ironpeak Quarry (north of Valenhold).',
-        objectiveLabel: 'Harvest 3 Rune Essence from Rune Essence Monoliths',
+          'Vanguard Marshal Kaelen sent me back to Era 1 Ironpeak Foothills to harvest 3 raw Rune Essence from the glowing Rune Essence Monoliths.',
+        objectiveLabel: 'Harvest 3 Rune Essence from Rune Essence Monoliths (Ironpeak)',
         objective: {
           kind: 'gather_essence',
           essenceTemplateId: 'rune_essence',
@@ -1618,8 +1618,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'craft_first_rune_intro',
         journalEntry:
-          'I gathered raw Rune Essence! Step up to the Arcane Altar inside the Valenhold Wizard Tower and complete 1 enchantment.',
-        objectiveLabel: 'Enchant 1 Rune at an Arcane Altar',
+          'I gathered raw Rune Essence from Ironpeak! Return to the Arcane Altar inside the Valenhold Wizard Tower and complete 1 enchantment.',
+        objectiveLabel: 'Enchant 1 Rune at Valenhold Wizard Tower Arcane Altar',
         objective: {
           kind: 'craft_rune',
           count: 1,
@@ -1629,36 +1629,36 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'report_elara_runes',
         journalEntry:
-          'My first enchantment resonates with steady starlight! Return to Archmage Selene inside the Valenhold Wizard Tower.',
-        objectiveLabel: 'Return to Archmage Selene in the Wizard Tower',
+          'My first enchantment resonates with steady starlight! Report to Archmage Selene inside the Valenhold Wizard Tower.',
+        objectiveLabel: 'Speak to Archmage Selene in Valenhold Wizard Tower',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_instructor_wizard',
-          buttonLabel: '[Sparks of the Leyline] Present your first enchantment',
+          buttonLabel: '[Sparks of the Leyline] Present Kaelen’s dispatch & your enchantment',
           npcReply:
-            'Pure starlight resonance! Enchanting is now unlocked—keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for your expeditions!'
+            'Marshal Kaelen knew right where to send you—Ironpeak’s monoliths still hold the clearest resonance in Lutik! Enchanting is now unlocked—keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for the Ashen warfront!'
         }
       }
     ],
     rewards: {
-      questPoints: 1,
-      gold: 160,
-      xp: 900,
-      skillXp: { runecrafting: 120 },
+      questPoints: 2,
+      gold: 420,
+      xp: 4200,
+      skillXp: { runecrafting: 220 },
       items: [
         { templateId: 'hearth_ward_rune', quantity: 2 },
         { templateId: 'waystone_rune', quantity: 2 }
       ],
       unlocks: ['skill_runecrafting'],
       summaryLines: [
-        'Unlocks Skill: Enchanting (Wards, Scrolls, Staves & Imbues)',
-        '1 Quest Point & 900 Hero XP',
-        '+120 Enchanting XP & 160 Gold',
+        'Unlocks Skill: Enchanting (Era 3 · Wards, Scrolls, Staves & Imbues)',
+        '2 Quest Points & 4,200 Hero XP',
+        '+220 Enchanting XP & 420 Gold',
         '2× Hearth Ward Rune (+8 DEF & 55 Shield!) & 2× Waystone Rune'
       ]
     },
     completionSummary:
-      'You harvested Rune Essence in Ironpeak Quarry and completed your first enchantment at the Wizard Tower Arcane Altar, unlocking Enchanting!'
+      'You answered Marshal Kaelen’s call in Ashen Ruins, returned to Ironpeak Foothills for Rune Essence, and completed your first enchantment at the Valenhold Wizard Tower, unlocking Enchanting!'
   },
 
   quest_unlock_crafting: {
@@ -1745,7 +1745,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     questPoints: 1,
     shortSummary:
-      "Complete one 3-post lap of the Heartland Runner's Trail in Whispering Meadows for Lyra the Gatekeeper to unlock Wayfaring.",
+      "Complete one 3-post lap of the Heartland Runner's Trail in West Meadows for Lyra the Gatekeeper to unlock Wayfaring.",
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
@@ -1754,17 +1754,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        "We set up the Heartland Runner's Trail just outside in Whispering Meadows so adventurers can master regional shortcuts and earn permanent Movement Speed & Dash Cooldown Reduction. Ready to unlock Wayfaring?",
+        "We set up the Heartland Runner's Trail just outside in West Meadows so adventurers can master regional shortcuts and earn permanent Movement Speed & Dash Cooldown Reduction. Ready to unlock Wayfaring?",
       acceptLabel: 'Start Quest: Stride of the Heartland',
       acceptedReply:
-        "Step east into Whispering Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) to finish a full lap, then report back to me!"
+        "Step east into West Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) to finish a full lap, then report back to me!"
     },
     stages: [
       {
         id: 'run_heartland_lap',
         journalEntry:
-          "Lyra the Gatekeeper challenged me to run 1 full lap of the Heartland Runner's Trail (Trail Posts I → II → III) in Whispering Meadows.",
-        objectiveLabel: "Complete 1 lap of the Heartland Runner's Trail (Meadows)",
+          "Lyra the Gatekeeper challenged me to run 1 full lap of the Heartland Runner's Trail (Trail Posts I → II → III) in West Meadows.",
+        objectiveLabel: "Complete 1 lap of the Heartland Runner's Trail (West Meadows)",
         objective: {
           kind: 'wayfaring_lap',
           zoneId: 'meadows',
@@ -1801,7 +1801,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      "You completed a full lap of the Heartland Runner's Trail in Whispering Meadows for Lyra the Gatekeeper, unlocking Wayfaring!"
+      "You completed a full lap of the Heartland Runner's Trail in West Meadows for Lyra the Gatekeeper, unlocking Wayfaring!"
   },
 
   quest_unlock_farming: {
@@ -1891,25 +1891,25 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_unlock_ranching: {
     id: 'quest_unlock_ranching',
-    order: 5.5,
+    order: 9.2,
     name: 'Cozy Pastures',
-    difficulty: 'novice',
+    difficulty: 'intermediate',
     length: 'short',
     category: 'skilling',
     storyLine: 'side',
-    questPoints: 1,
+    questPoints: 2,
     shortSummary:
-      "Adopt and feed a Meadow Hen Flock in Valenhold's Southwest Homestead Quarter for Keeper Willow to unlock non-violent Ranching.",
+      "At Level 20+, return to Keeper Willow inside Valenhold's Pet Sanctuary to unlock Valenhold's Southwest Homestead Pastures and adopt & feed a Meadow Hen Flock.",
     startNpcId: 'npc_pet_keeper',
     startNpcName: 'Keeper Willow',
     startZoneId: 'valenhold_pet_sanctuary',
-    startLocationHint: 'Valenhold Pet Sanctuary (West Plaza)',
-    startHint: 'Speak to Keeper Willow inside the Valenhold Pet Sanctuary to unlock Ranching.',
-    requirements: {},
+    startLocationHint: 'Valenhold Pet Sanctuary (Return at Lv. 20+)',
+    startHint: 'At Lv. 20+, return to Keeper Willow inside the Valenhold Pet Sanctuary to unlock Ranching.',
+    requirements: { minLevel: 20 },
     onAcceptItems: [{ templateId: 'ranch_feed', quantity: 2 }],
     acceptDialogue: {
       greeting:
-        "Just south of my Pet Sanctuary lie Valenhold's sunny Homestead Pastures! Our cozy ranch animals are never harmed—care for them and they gladly share Farmfresh Eggs, Feathers, Wool, Milk & Honey. Ready to unlock Ranching?",
+        "Welcome back from the frontier, seasoned adventurer! Now that you've earned your spurs at Level 20+, Valenhold's sunny Southwest Homestead Pastures are ready for your own flock—never harmed, and they gladly share Farmfresh Eggs, Feathers, Wool, Milk & Honey. Ready to unlock Ranching?",
       acceptLabel: 'Start Quest: Cozy Pastures',
       acceptedReply:
         "Take 2 bags of Ranch Feed—and I've waived the 45g adoption fee for your first Meadow Hen Flock! Step down to a Homestead Pasture in SW Valenhold, adopt a Meadow Hen Flock, feed them, and come back to tell me!"
@@ -1949,96 +1949,96 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_pet_keeper',
           buttonLabel: '[Cozy Pastures] Tell Keeper Willow about your happy flock',
           npcReply:
-            'They already adore you! Ranching is officially unlocked—take these extra bags of Ranch Feed and check back on your pasture whenever they have fresh eggs and feathers ready!'
+            'They already adore you! Ranching is officially unlocked—take these extra bags of Ranch Feed and check back on your Valenhold pasture whenever you return from frontier expeditions!'
         }
       }
     ],
     rewards: {
-      questPoints: 1,
-      gold: 100,
-      xp: 650,
-      skillXp: { ranching: 105 },
+      questPoints: 2,
+      gold: 260,
+      xp: 2200,
+      skillXp: { ranching: 150 },
       items: [{ templateId: 'ranch_feed', quantity: 3 }],
       unlocks: ['skill_ranching'],
       summaryLines: [
-        'Unlocks Skill: Ranching (Non-Violent Pastures, Eggs, Wool & Milk)',
-        '1 Quest Point & 650 Hero XP',
-        '+105 Ranching XP & 100 Gold',
+        'Unlocks Skill: Ranching (Era 2 · Non-Violent Pastures, Eggs, Wool & Milk)',
+        '2 Quest Points & 2,200 Hero XP',
+        '+150 Ranching XP & 260 Gold',
         '3× Ranch Feed'
       ]
     },
     completionSummary:
-      "You adopted and cared for a cheerful Meadow Hen Flock in Valenhold's Homestead Quarter for Keeper Willow, unlocking Ranching!"
+      "You returned to Valenhold at Lv. 20+ and adopted a cheerful Meadow Hen Flock in the SW Homestead Quarter for Keeper Willow, unlocking Ranching!"
   },
 
   quest_unlock_slayer: {
     id: 'quest_unlock_slayer',
-    order: 5.6,
+    order: 9.1,
     name: 'Mark of the Hunter',
-    difficulty: 'novice',
+    difficulty: 'intermediate',
     length: 'short',
     category: 'combat',
     storyLine: 'side',
-    questPoints: 1,
+    questPoints: 2,
     shortSummary:
-      'Prove your tracking instincts by clearing 5 Emerald Slimes in Whispering Meadows for Vex the Slayer Master to unlock Slayer contracts.',
-    startNpcId: 'npc_slayer',
-    startNpcName: 'Vex the Slayer Master',
-    startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven (NE Slayer Camp)',
-    startHint: 'Speak to Vex the Slayer Master in northeast Valenhold Haven to unlock Slayer.',
-    requirements: {},
+      'At Level 20+, prove your frontier mettle for Scout Captain Dren in Goblin Outpost by clearing 5 Goblin Cutthroats, then bring his recommendation back to Vex the Slayer Master in Valenhold Haven to unlock Slayer.',
+    startNpcId: 'npc_dren',
+    startNpcName: 'Scout Captain Dren',
+    startZoneId: 'goblin_outpost',
+    startLocationHint: 'Goblin Outpost (Era 2 · Reports to Vex in Valenhold)',
+    startHint: 'At Lv. 20+, speak to Scout Captain Dren in Goblin Outpost (Era 2) to unlock Slayer.',
+    requirements: { minLevel: 20 },
     acceptDialogue: {
       greeting:
-        "Want to join the Slayer Guild? My contracts reward Slayer XP, Streak Points, Superior Boss spawns, and permanent +Boss Damage milestones—prove your footing with a quick initiation hunt first.",
+        "You made it past the Guarded Frontier Gate at Level 20+—good! Vex the Slayer Master back in Valenhold only inducts proven frontier hunters into the Slayer Guild. Clear 5 Goblin Cutthroats around my stockade and I'll sign your Slayer writ straight to Vex!",
       acceptLabel: 'Start Quest: Mark of the Hunter',
       acceptedReply:
-        'Head east into Whispering Meadows and clear 5 Emerald Slimes cleanly. Return here once they are down and I will induct you into the Slayer Guild!'
+        'Cut down 5 Goblin Cutthroats right here in Goblin Outpost, then carry my frontier mark back north to Vex the Slayer Master in Valenhold Haven!'
     },
     stages: [
       {
         id: 'hunt_meadow_slimes',
         journalEntry:
-          'Vex the Slayer Master gave me an initiation hunt: defeat 5 Emerald Slimes in Whispering Meadows.',
-        objectiveLabel: 'Defeat 5 Emerald Slimes in Whispering Meadows',
+          'Scout Captain Dren in Goblin Outpost gave me my Slayer Guild initiation hunt: defeat 5 Goblin Cutthroats inside Goblin Outpost.',
+        objectiveLabel: 'Defeat 5 Goblin Cutthroats in Goblin Outpost',
         objective: {
           kind: 'kill_monster',
-          monsterTemplateId: 'emerald_slime',
-          zoneId: 'meadows',
+          monsterTemplateId: 'goblin_cutthroat',
+          zoneId: 'goblin_outpost',
           count: 5,
-          targetName: 'Emerald Slimes'
+          targetName: 'Goblin Cutthroats'
         }
       },
       {
         id: 'report_vex_slayer',
         journalEntry:
-          'I cleared 5 Emerald Slimes in Whispering Meadows! Return to Vex the Slayer Master in Valenhold Haven.',
-        objectiveLabel: 'Return to Vex the Slayer Master in Valenhold Haven',
+          'I cleared 5 Goblin Cutthroats in Goblin Outpost and earned Captain Dren’s writ! Return north to Vex the Slayer Master in Valenhold Haven.',
+        objectiveLabel: 'Bring Dren’s writ to Vex the Slayer Master in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_slayer',
-          buttonLabel: '[Mark of the Hunter] Report your initiation hunt complete',
+          buttonLabel: '[Mark of the Hunter] Present Captain Dren’s Frontier Writ',
           npcReply:
-            'Sharp tracking and clean strikes. Welcome to the Slayer Guild—Slayer is officially unlocked! Speak with me anytime to draw your first official contract.'
+            'Captain Dren’s seal and fresh cutthroat notches—that is the grit I wait for! Welcome to the Slayer Guild—Slayer is officially unlocked across Heartland and every frontier beyond!'
         }
       }
     ],
     rewards: {
-      questPoints: 1,
-      gold: 120,
-      xp: 750,
-      skillXp: { slayer: 120 },
+      questPoints: 2,
+      gold: 280,
+      xp: 2400,
+      skillXp: { slayer: 160 },
       items: [{ templateId: 'health_potion', quantity: 3 }],
       unlocks: ['skill_slayer'],
       summaryLines: [
-        'Unlocks Skill: Slayer (Hunting Contracts, Streaks & Slayer Shop)',
-        '1 Quest Point & 750 Hero XP',
-        '+120 Slayer XP & 120 Gold',
+        'Unlocks Skill: Slayer (Era 2 · Hunting Contracts, Streaks & Slayer Shop)',
+        '2 Quest Points & 2,400 Hero XP',
+        '+160 Slayer XP & 280 Gold',
         '3× Crimson Potion'
       ]
     },
     completionSummary:
-      'You completed Vex the Slayer Master’s initiation hunt in Whispering Meadows, unlocking Slayer contracts and the Slayer Reward Shop!'
+      'You proved your mettle for Scout Captain Dren in Goblin Outpost and brought his writ back to Vex in Valenhold, unlocking Slayer contracts!'
   },
 
   quest_msq_ashen_vanguard: {
@@ -3649,21 +3649,22 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcId: 'npc_ranger_kaelen',
     startNpcName: 'Ranger Kaelen',
     startZoneId: 'briarwood_thicket',
-    startLocationHint: 'Briarwood Thicket — Central Watch Clearing',
-    startHint: 'Speak to Ranger Kaelen in the central clearing of Briarwood Thicket (Lv. 11+).',
+    startLocationHint: "Briarwood Gate & King's Road — Central Watch Clearing",
+    startHint: 'Speak to Ranger Kaelen in the central clearing of Briarwood Gate (Lv. 11+).',
     shortSummary:
-      'Step into Spider Hollow just north of Kaelen’s camp, thin out 5 Briar Spiders, and defeat the Broodspinner weaving webs across the hollow.',
+      'Follow the east King’s Road into Briarwood Chapel & Hollow, step inside Spider Hollow, thin out 5 Briar Spiders, and defeat the Broodspinner weaving webs across the hollow.',
     requirements: { minLevel: 11 },
     acceptDialogue: {
       greeting:
-        'See those silver webs trailing north off the clearing? A massive Broodspinner claimed Spider Hollow and her clutch is spilling onto the King’s Road. Clear 5 Briar Spiders inside the hollow and take down the Broodspinner!',
+        'See those silver webs drifting down the road from Briarwood Chapel & Hollow to the east? A massive Broodspinner claimed Spider Hollow past the ruined chapel and her clutch is spilling onto the King’s Road. Clear 5 Briar Spiders inside the hollow and take down the Broodspinner!',
       acceptLabel: 'Accept: Queen of the Silk Hollow',
       acceptedReply: 'Keep moving inside the hollow so her venom never corners you—I will watch the road from here!'
     },
     stages: [
       {
         id: 'cull_hollow_spiders',
-        journalEntry: 'Ranger Kaelen asked me to enter Spider Hollow in Briarwood Thicket and defeat 5 Briar Spiders.',
+        journalEntry:
+          'Ranger Kaelen asked me to travel east to Briarwood Chapel & Hollow, enter Spider Hollow, and defeat 5 Briar Spiders.',
         objectiveLabel: 'Defeat 5 Briar Spiders in Spider Hollow',
         objective: {
           kind: 'kill_monster',
@@ -3687,13 +3688,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_ranger_kaelen',
-        journalEntry: 'The Broodspinner has fallen! I should report back to Ranger Kaelen in Briarwood Thicket.',
-        objectiveLabel: 'Return to Ranger Kaelen in Briarwood Thicket',
+        journalEntry: 'The Broodspinner has fallen! I should report back to Ranger Kaelen in Briarwood Gate.',
+        objectiveLabel: 'Return to Ranger Kaelen in Briarwood Gate',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_ranger_kaelen',
           buttonLabel: '[Side Quest] Claim Silk Hollow Bounty',
-          npcReply: 'You took down the Broodspinner single-handed! Briarwood breathes easier tonight—take these Starlight Stones, a Warding Charm, and your full ranger bounty!'
+          npcReply:
+            'You took down the Broodspinner single-handed! Briarwood breathes easier tonight—take these Starlight Stones, a Warding Charm, and your full ranger bounty!'
         }
       }
     ],
@@ -3720,22 +3722,23 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     questPoints: 2,
     startNpcId: 'npc_warden_sylvi',
     startNpcName: 'Warden Sylvi',
-    startZoneId: 'blightwood_glade',
-    startLocationHint: 'Blightwood Glade — North Ring Trail',
-    startHint: 'Speak to Warden Sylvi along the north trail of Blightwood Glade (Lv. 14+).',
+    startZoneId: 'blightwood_outskirts',
+    startLocationHint: 'Blightwood Outskirts — Warden Sylvi’s Ward Camp',
+    startHint: 'Speak to Warden Sylvi at her lantern ward-camp in Blightwood Outskirts (Lv. 14+).',
     shortSummary:
-      'Descend into the glowing Blighted Root Cavern on Blightwood Glade’s east ridge and purge 4 Blight Spore Wardens choking the ancient elderwoods.',
+      'Press east into Blightwood Heart, descend into the glowing Blighted Root Cavern on the east ridge, and purge 4 Blight Spore Wardens choking the ancient elderwoods.',
     requirements: { minLevel: 14 },
     acceptDialogue: {
       greeting:
-        'Look at the violet glow seeping from the east ridge—the Blighted Root Cavern is pulsing with fungal magic. Descend beneath the roots and purge 4 Blight Spore Wardens before their spores ruin the entire glade!',
+        'Look at the violet glow seeping east out of Blightwood Heart—the Blighted Root Cavern is pulsing with fungal magic. Press past my ward-ring, descend beneath the roots, and purge 4 Blight Spore Wardens before their spores ruin the entire valley!',
       acceptLabel: 'Accept: Roots of the Blight (4 Spore Wardens)',
       acceptedReply: 'May the grove shield you! Bring fire or radiant strikes—their fungal bark fears clean flame.'
     },
     stages: [
       {
         id: 'purge_spore_wardens',
-        journalEntry: 'Warden Sylvi asked me to descend into the Blighted Root Cavern in Blightwood Glade and defeat 4 Blight Spore Wardens.',
+        journalEntry:
+          'Warden Sylvi asked me to travel east from Blightwood Outskirts into Blightwood Heart, descend into the Blighted Root Cavern, and defeat 4 Blight Spore Wardens.',
         objectiveLabel: 'Defeat 4 Blight Spore Wardens in Blighted Root Cavern',
         objective: {
           kind: 'kill_monster',
@@ -3747,13 +3750,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_warden_sylvi',
-        journalEntry: 'I purged 4 Blight Spore Wardens inside the Blighted Root Cavern! I should return to Warden Sylvi.',
-        objectiveLabel: 'Return to Warden Sylvi in Blightwood Glade',
+        journalEntry:
+          'I purged 4 Blight Spore Wardens inside the Blighted Root Cavern! I should return to Warden Sylvi in Blightwood Outskirts.',
+        objectiveLabel: 'Return to Warden Sylvi in Blightwood Outskirts',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_warden_sylvi',
           buttonLabel: '[Side Quest] Report Blight Purged',
-          npcReply: 'Already the air around the moat feels lighter! Accept these Starlight Stones, Waystone Runes, and my gratitude—the elderwoods will remember your name.'
+          npcReply:
+            'Already the air around the moat feels lighter! Accept these Starlight Stones, Waystone Runes, and my gratitude—the elderwoods will remember your name.'
         }
       }
     ],

@@ -288,8 +288,9 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Active Quest D
     world.handleMessage(player.id, { type: 'buy_item', templateId: 'wooden_fishing_pole' }, 1450);
     expect(player.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
 
-    player.x = 19;
-    player.y = 10;
+    const rodSpot = mirrorlake.resourceNodes!.find((n) => n.id === 'fish_mirror_shallow_1')!;
+    player.x = rodSpot.x - 1;
+    player.y = rodSpot.y + 1;
     msgs.length = 0;
     world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1500);
     const fishStart = msgs.find((m) => m.type === 'fishing_start');

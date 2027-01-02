@@ -53,6 +53,8 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   }
   if (
     z === 'briarwood_thicket' ||
+    z === 'briarwood_chapel_grounds' ||
+    z === 'blightwood_outskirts' ||
     z === 'blightwood_glade' ||
     z === 'goblin_outpost' ||
     z.includes('briar') ||
@@ -60,6 +62,9 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     z.includes('outpost')
   ) {
     return 'briarwood';
+  }
+  if (z === 'meadows_quarry' || z.includes('quarry')) {
+    return 'ironpeak';
   }
   if (
     z === 'meadows' ||
@@ -83,7 +88,14 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'starlight_cove';
   }
-  if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) {
+  if (
+    z === 'whisperwood' ||
+    z === 'highland_watch' ||
+    z.includes('wood') ||
+    z.includes('forest') ||
+    z.includes('grove') ||
+    z.includes('highland')
+  ) {
     return 'whisperwood';
   }
   if (

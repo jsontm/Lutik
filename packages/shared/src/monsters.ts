@@ -349,7 +349,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'slime_gel_ring', chance: 0.045, luckBoost: 0.1 },
       { templateId: 'slime_spongy_boots', chance: 0.045, luckBoost: 0.1 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['meadows', 'meadows_quarry', 'sunbrook_crossing']
   },
   meadow_boarlet: {
     id: 'meadow_boarlet',
@@ -460,7 +460,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'boar_tusk_amulet', chance: 0.045, luckBoost: 0.12 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['meadows', 'sunbrook_crossing', 'highland_watch']
   },
   briar_spider: {
     id: 'briar_spider',
@@ -504,7 +504,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'apprentice_tome', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
-    zoneTags: ['briarwood_thicket']
+    zoneTags: ['briarwood_thicket', 'briarwood_chapel_grounds', 'sunbrook_crossing']
   },
   timber_wolf: {
     id: 'timber_wolf',
@@ -546,7 +546,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'hunting_quiver', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
-    zoneTags: ['briarwood_thicket']
+    zoneTags: ['briarwood_thicket', 'briarwood_chapel_grounds', 'blightwood_outskirts', 'highland_watch']
   },
   goblin_cutthroat: {
     id: 'goblin_cutthroat',
@@ -619,7 +619,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
-    zoneTags: ['briarwood_thicket', 'blightwood_glade']
+    zoneTags: ['briarwood_thicket', 'briarwood_chapel_grounds', 'blightwood_outskirts', 'blightwood_glade']
   },
   goblin_scout: {
     id: 'goblin_scout',
@@ -2003,7 +2003,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'slime_gel_ring', chance: 0.05, luckBoost: 0.1 },
       { templateId: 'slime_spongy_boots', chance: 0.05, luckBoost: 0.1 }
     ],
-    zoneTags: ['lair_slime_crack', 'meadows']
+    zoneTags: ['lair_slime_crack', 'meadows', 'meadows_quarry']
   },
   timber_beetle: {
     id: 'timber_beetle',
@@ -2037,7 +2037,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'iron_coif', chance: 0.04, luckBoost: 0.1 },
       { templateId: 'strider_boots', chance: 0.04, luckBoost: 0.1 }
     ],
-    zoneTags: ['lair_whisper_hollow', 'whisperwood']
+    zoneTags: ['lair_whisper_hollow', 'whisperwood', 'meadows_quarry', 'highland_watch']
   },
   quarry_bat: {
     id: 'quarry_bat',
@@ -2074,7 +2074,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'catacomb_slingshot', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'boar_tusk_amulet', chance: 0.045, luckBoost: 0.1 }
     ],
-    zoneTags: ['lair_prospector_shaft', 'ironpeak', 'ironpeak_depths']
+    zoneTags: ['lair_prospector_shaft', 'ironpeak', 'ironpeak_depths', 'highland_watch']
   },
   goblin_looter: {
     id: 'goblin_looter',
@@ -2224,7 +2224,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'slime_gel_ring', chance: 0.05, luckBoost: 0.14 },
       { templateId: 'strider_boots', chance: 0.05, luckBoost: 0.14 }
     ],
-    zoneTags: ['lair_spider_hollow', 'briarwood_thicket']
+    zoneTags: ['lair_spider_hollow', 'briarwood_chapel_grounds']
   },
   spore_warden: {
     id: 'spore_warden',
@@ -2270,7 +2270,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'boarhide_vest', chance: 0.05, luckBoost: 0.16 },
       { templateId: 'boar_tusk_amulet', chance: 0.05, luckBoost: 0.16 }
     ],
-    zoneTags: ['lair_blight_burrow', 'blightwood_glade']
+    zoneTags: ['lair_blight_burrow', 'blightwood_outskirts', 'blightwood_glade']
   },
   elderwood_sentinel: {
     id: 'elderwood_sentinel',
@@ -3006,7 +3006,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'health_potion', chance: 0.35 },
       { templateId: 'mana_potion', chance: 0.35 }
     ],
-    zoneTags: ['briarwood_chapel', 'briarwood_thicket']
+    zoneTags: ['briarwood_chapel', 'briarwood_chapel_grounds']
   }
 };
 

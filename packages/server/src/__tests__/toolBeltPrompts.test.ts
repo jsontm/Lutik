@@ -60,14 +60,16 @@ describe('Tool Belt Missing-Tool Prompts', () => {
     expect(wcToast!.text).toContain('Tool Belt');
     expect(wcToast!.text).not.toMatch(/in your bag/i);
 
-    const woodBack = OVERWORLD_BLUEPRINTS.whisperwood.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
-    hero.x = woodBack.x;
-    hero.y = woodBack.y;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: woodBack.id }, 4500);
-    const toIron = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'ironpeak')!;
+    const toHighland = OVERWORLD_BLUEPRINTS.whisperwood.map.portals.find((p) => p.targetZoneId === 'highland_watch')!;
+    hero.x = toHighland.x;
+    hero.y = toHighland.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toHighland.id }, 4500);
+    expect(hero.zoneId).toBe('highland_watch');
+
+    const toIron = OVERWORLD_BLUEPRINTS.highland_watch.map.portals.find((p) => p.targetZoneId === 'ironpeak')!;
     hero.x = toIron.x;
     hero.y = toIron.y;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: toIron.id }, 4600);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toIron.id }, 6000);
     expect(hero.zoneId).toBe('ironpeak');
 
     const copperVein = OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes!.find((n) => n.kind === 'ore_vein')!;

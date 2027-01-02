@@ -87,15 +87,30 @@ export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
 ];
 
 export const MIRRORLAKE_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_boathouse', x: 24, y: 5, w: 3, h: 2, hasChimneySmoke: true }
+  { kind: 'cottage_boathouse', x: 39, y: 10, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_thatch', x: 46, y: 24, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
 export const MEADOWS_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_thatch', x: 24, y: 18, w: 3, h: 2, hasChimneySmoke: true }
+  { kind: 'cottage_thatch', x: 30, y: 23, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
-export const BRIARWOOD_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_sanctuary', x: 22, y: 7, w: 3, h: 2 }
+export const MEADOWS_QUARRY_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_forge', x: 28, y: 12, w: 3, h: 2, hasChimneySmoke: true }
+];
+
+export const SUNBROOK_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_thatch', x: 16, y: 19, w: 3, h: 2, hasChimneySmoke: true }
+];
+
+export const HIGHLAND_WATCH_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_watchhouse', x: 27, y: 18, w: 3, h: 2, hasChimneySmoke: true }
+];
+
+export const BRIARWOOD_BUILDINGS: WorldBuildingPlacement[] = [];
+
+export const BRIARWOOD_CHAPEL_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_sanctuary', x: 32, y: 12, w: 3, h: 2 }
 ];
 
 export const STARFALL_LANDING_BUILDINGS: WorldBuildingPlacement[] = [
@@ -107,6 +122,33 @@ export const STARFALL_HARBOR_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_shop', x: 7, y: 15, w: 3, h: 2, hasChimneySmoke: true },
   { kind: 'cottage_thatch', x: 19, y: 16, w: 3, h: 2, hasChimneySmoke: true }
 ];
+
+export function getZoneBuildings(zoneId: string): WorldBuildingPlacement[] {
+  switch (zoneId) {
+    case 'valenhold':
+      return VALENHOLD_BUILDINGS;
+    case 'mirrorlake':
+      return MIRRORLAKE_BUILDINGS;
+    case 'meadows':
+      return MEADOWS_BUILDINGS;
+    case 'meadows_quarry':
+      return MEADOWS_QUARRY_BUILDINGS;
+    case 'sunbrook_crossing':
+      return SUNBROOK_BUILDINGS;
+    case 'highland_watch':
+      return HIGHLAND_WATCH_BUILDINGS;
+    case 'briarwood_thicket':
+      return BRIARWOOD_BUILDINGS;
+    case 'briarwood_chapel_grounds':
+      return BRIARWOOD_CHAPEL_BUILDINGS;
+    case 'tutorial_island':
+      return STARFALL_LANDING_BUILDINGS;
+    case 'tutorial_harbor':
+      return STARFALL_HARBOR_BUILDINGS;
+    default:
+      return [];
+  }
+}
 
 function drawCottageWindow(
   ctx: CanvasRenderingContext2D,

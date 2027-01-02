@@ -79,12 +79,17 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
     expect(isBoxWalkable(forge, foundry.x + 1.25, foundry.y - 0.15)).toBe(false);
     expect(isBoxWalkable(forge, foundry.x, foundry.y + 1.18)).toBe(true);
 
-    // 4. Ironpeak Quarry: ore minecarts, coal bins & ingot stacks solid, minecart rails walkable!
+    // 4. Ironpeak Foothills: ore minecarts, coal bins & ingot stacks solid, minecart rails walkable!
     const ironpeak = OVERWORLD_BLUEPRINTS.ironpeak.map;
     const ironProps = getZoneWorldProps('ironpeak')!;
     const cart = ironProps.find((p) => p.kind === 'ore_minecart')!;
     expect(isBoxWalkable(ironpeak, cart.x, cart.y - 0.1)).toBe(false);
-    const openRail = ironProps.find((p) => p.kind === 'mine_rail_h' && p.x === 7.0)!;
+    const openRail = ironProps.find(
+      (p) =>
+        p.kind === 'mine_rail_h' &&
+        !ironProps.some((c) => c.kind === 'ore_minecart' && Math.hypot(c.x - p.x, c.y - p.y) < 1.5)
+    )!;
+    expect(openRail).toBeDefined();
     expect(getWorldPropCollider(openRail)).toBeNull();
     expect(isBoxWalkable(ironpeak, openRail.x, openRail.y)).toBe(true);
   });

@@ -1051,6 +1051,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           <div class="skill-guide-unlock-banner${unlockInProgress ? ' is-in-progress' : ''}">
             <div class="skill-guide-unlock-title">
               ${unlockInProgress ? '⏳' : '🔒'} ${unlockInProgress ? `Unlock Quest In Progress — ${esc(lockMeta.displayName)}` : `How to Unlock ${esc(lockMeta.displayName)}`}
+              <span class="skill-lvl-pill" style="margin-left:6px; font-size:0.68rem;">${esc(lockMeta.eraLabel)}</span>
             </div>
             <div class="skill-guide-unlock-body">
               Complete <strong>“${esc(lockMeta.questTitle)}”</strong> with <strong>${esc(lockMeta.npcName)}</strong> (${esc(lockMeta.locationLabel)}) — ${esc(lockMeta.summary)}
@@ -1072,7 +1073,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
               <div class="equip-tooltip-badges">
                 ${
                   lockMeta
-                    ? `<span class="skill-lock-badge${unlockInProgress ? ' is-in-progress' : ''}">${unlockInProgress ? '⏳ Unlocking...' : '🔒 Locked'}</span>`
+                    ? `<span class="skill-lock-badge${unlockInProgress ? ' is-in-progress' : ''}">${unlockInProgress ? '⏳ Unlocking...' : `🔒 Era ${lockMeta.unlockEra}${lockMeta.minLevel ? ` · Lv.${lockMeta.minLevel}+` : ''}`}</span>`
                     : `<span class="skill-lvl-pill">Lv.${curLv} / ${MAX_SKILL_LEVEL} • ${curLv >= MAX_SKILL_LEVEL ? 'MAX' : `${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)`}</span>`
                 }
                 <span class="skill-lvl-pill" style="border-color:${getSkillEra(curLv).color}66; color:${getSkillEra(curLv).color};">Era ${getSkillEra(curLv).era} · ${getSkillEra(curLv).name}</span>
@@ -1134,7 +1135,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           const baseBorder = lockMeta ? 'rgba(148,163,184,0.34)' : `${s.color}66`;
           const era = getSkillEra(s.skill.level);
           const tileTitle = lockMeta
-            ? `${s.name} (Locked) — Complete "${lockMeta.questTitle}" (${lockMeta.npcName}) to unlock`
+            ? `${s.name} (Locked · ${lockMeta.eraLabel}) — Complete "${lockMeta.questTitle}" (${lockMeta.npcName}) to unlock`
             : `${s.name} Lv.${s.skill.level}/${MAX_SKILL_LEVEL} (Era ${era.era} ${era.name}) — Tap for unlocks`;
           return `
             <button
@@ -1152,7 +1153,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                 <img src="${getItemSpriteDataUrl(s.icon)}" alt="" class="compact-skill-img" draggable="false" />
                 ${
                   lockMeta
-                    ? `<strong class="compact-skill-lvl" style="color:${unlockInProgress ? '#fde68a' : '#94a3b8'}; font-size:0.74rem;">${unlockInProgress ? '⏳' : '🔒'}</strong>`
+                    ? `<strong class="compact-skill-lvl" style="color:${unlockInProgress ? '#fde68a' : '#94a3b8'}; font-size:0.74rem;">${unlockInProgress ? '⏳' : `E${lockMeta.unlockEra}🔒`}</strong>`
                     : `<strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}<span style="font-size:0.56rem; opacity:0.65;">/${MAX_SKILL_LEVEL}</span></strong>`
                 }
               </div>
@@ -1204,7 +1205,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                 <div class="skill-card-head-right">
                   ${
                     lockMeta
-                      ? `<span class="skill-lock-badge${unlockInProgress ? ' is-in-progress' : ''}">${unlockInProgress ? '⏳ Unlocking...' : '🔒 Locked'}</span>
+                      ? `<span class="skill-lock-badge${unlockInProgress ? ' is-in-progress' : ''}">${unlockInProgress ? '⏳ Unlocking...' : `🔒 Era ${lockMeta.unlockEra}${lockMeta.minLevel ? ` · Lv.${lockMeta.minLevel}+` : ''}`}</span>
                          <span class="skill-guide-open-pill">How to Unlock ▸</span>`
                       : `<span class="skill-lvl-pill">Lv.${sk.level}/${MAX_SKILL_LEVEL} • ${sk.level >= MAX_SKILL_LEVEL ? 'MAX' : `${sk.xp}/${sk.xpToNext} XP (${pct}%)`}</span>
                          <span class="skill-guide-open-pill">Unlocks ▸</span>`

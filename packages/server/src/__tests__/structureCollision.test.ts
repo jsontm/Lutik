@@ -340,15 +340,15 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
   });
 
   it('enforces 4-tier cooking station progression, lets higher tiers cook lower-tier dishes, clears Mirrorlake walkway, and scales dish durations', async () => {
-    // 1. Mirrorlake Shores walkway clearance: kitchen sits east at (27, 14) on the brick terrace leaving the lakeside path wide open!
+    // 1. Mirrorlake Harbor walkway clearance: kitchen sits east at (42, 26) on the hearth clearing leaving the lakeside path wide open!
     const mirrorlake = getZoneBlueprintById('mirrorlake')!.map;
     const mlKitchen = (mirrorlake.resourceNodes ?? []).find((n) => n.id === 'campfire_mirrorlake')!;
     expect(mlKitchen).toBeDefined();
-    expect(mlKitchen.x).toBe(27);
-    expect(mlKitchen.y).toBe(14);
+    expect(mlKitchen.x).toBe(42);
+    expect(mlKitchen.y).toBe(26);
     expect(mlKitchen.tierId).toBe('campfire_t2');
-    expect(isBoxWalkable(mirrorlake, 23, 14)).toBe(true);
-    expect(isBoxWalkable(mirrorlake, 27, 15.12)).toBe(true);
+    expect(isBoxWalkable(mirrorlake, 38, 26)).toBe(true);
+    expect(isBoxWalkable(mirrorlake, 42, 27.12)).toBe(true);
 
     // 2. Valenhold Adventurers' Hall indoor Tier 3 Grand Tavern Kitchen exists on walkable tiled wing!
     const vhHall = getZoneBlueprintById('valenhold_hall')!.map;
@@ -445,11 +445,11 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect((chef.skillAnimUntil ?? 0) - 30500).toBeGreaterThanOrEqual(9200);
   });
 
-  it('expands Ironpeak Quarry & Valenhold Grand Smithy with Blast Smelter vs Foundry station roles and 7.8s-12s real-life smithing durations', async () => {
-    // 1. Expanded Ironpeak Quarry (38x18) has BOTH Quarry Forge & Anvil + dedicated East Blast Smelter + 16+ ore seams!
+  it('expands Ironpeak Foothills & Valenhold Grand Smithy with Blast Smelter vs Foundry station roles and 7.8s-12s real-life smithing durations', async () => {
+    // 1. Expanded Ironpeak Foothills (74x50) has BOTH Quarry Forge & Anvil + dedicated East Blast Smelter + 16+ ore seams!
     const quarry = getZoneBlueprintById('ironpeak')!.map;
-    expect(quarry.width).toBe(38);
-    expect(quarry.height).toBe(18);
+    expect(quarry.width).toBe(74);
+    expect(quarry.height).toBe(50);
     const smelter = (quarry.resourceNodes ?? []).find((n) => n.id === 'smelter_ironpeak')!;
     const quarryAnvil = (quarry.resourceNodes ?? []).find((n) => n.id === 'anvil_ironpeak')!;
     const oreVeins = (quarry.resourceNodes ?? []).filter((n) => n.kind === 'ore_vein');

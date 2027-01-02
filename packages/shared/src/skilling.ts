@@ -5028,10 +5028,10 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     reqLevel: 1,
     xp: 36,
     markChance: 0.25,
-    destX: 18,
-    destY: 16,
+    destX: 20,
+    destY: 20,
     circuitIndex: 1,
-    location: 'Whispering Meadows • Runner’s Trail (Circuit 1/3)',
+    location: 'West Meadows • Heartland Agility Park (Circuit 1/3)',
     summary: 'Start of the Heartland Runner’s Trail just east of Valenhold — vault east along the grassy sprint lane.'
   },
   wayfare_valenhold_2: {
@@ -5042,10 +5042,10 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     reqLevel: 1,
     xp: 42,
     markChance: 0.3,
-    destX: 20,
-    destY: 13,
+    destX: 22,
+    destY: 16,
     circuitIndex: 2,
-    location: 'Whispering Meadows • Runner’s Trail (Circuit 2/3)',
+    location: 'West Meadows • Heartland Agility Park (Circuit 2/3)',
     summary: 'Second post of the Heartland Runner’s Trail — spring north up the clover ridge.'
   },
   wayfare_valenhold_3: {
@@ -5058,9 +5058,9 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     lapBonusXp: 95,
     markChance: 0.45,
     destX: 14,
-    destY: 15,
+    destY: 19,
     circuitIndex: 3,
-    location: 'Whispering Meadows • Runner’s Trail (Circuit 3/3)',
+    location: 'West Meadows • Heartland Agility Park (Circuit 3/3)',
     summary: 'Finish the 3-post Heartland Runner’s Trail in order for +95 Lap Bonus XP & guaranteed Wayfarer Mark!'
   },
   wayfare_meadows_brook: {
@@ -5071,10 +5071,10 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     reqLevel: 8,
     xp: 84,
     markChance: 0.4,
-    destX: 25,
-    destY: 11,
-    location: 'Whispering Meadows',
-    summary: 'Agile stepping-stone crossing speeding travel east toward the Old Mill & Briarwood.'
+    destX: 51,
+    destY: 14,
+    location: 'West Meadows & Old Mill',
+    summary: 'Agile stepping-stone crossing speeding travel east across Sunlit Brook toward Sunbrook Crossing.'
   },
   wayfare_whisperwood_canopy: {
     nodeId: 'wayfare_whisperwood_canopy',
@@ -5084,9 +5084,9 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     reqLevel: 18,
     xp: 145,
     markChance: 0.5,
-    destX: 26,
-    destY: 11,
-    location: 'Whisperwood Glade',
+    destX: 31,
+    destY: 17,
+    location: 'Whisperwood Edge',
     summary: 'Forest canopy rope-line launching scouts north into the Birch & Elderwood groves.'
   },
   wayfare_ironpeak_ridge: {
@@ -5097,10 +5097,10 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     reqLevel: 32,
     xp: 225,
     markChance: 0.58,
-    destX: 14,
-    destY: 5,
-    location: 'Ironpeak Mines',
-    summary: 'Iron piton & rope hoist vaulting miners straight up toward Prospector Shaft & Frostpeak.'
+    destX: 32,
+    destY: 10,
+    location: 'Ironpeak Foothills',
+    summary: 'Iron piton & rope hoist vaulting miners straight up toward Collapsed Mine Pocket & Mountain Lift.'
   },
   wayfare_dunes_glider: {
     nodeId: 'wayfare_dunes_glider',
@@ -5521,6 +5521,9 @@ export type QuestLockedSkillKey =
 export interface SkillUnlockMeta {
   skill: QuestLockedSkillKey;
   displayName: string;
+  unlockEra: 1 | 2 | 3;
+  eraLabel: string;
+  minLevel?: number;
   questId: string;
   questTitle: string;
   npcId: string;
@@ -5547,6 +5550,8 @@ export const QUEST_LOCKED_SKILL_META: Record<QuestLockedSkillKey, SkillUnlockMet
   herblore: {
     skill: 'herblore',
     displayName: 'Herblore',
+    unlockEra: 1,
+    eraLabel: 'Era 1 · Heartland Valleys',
     questId: 'quest_herbalist_mortar',
     questTitle: "Apothecary's Mortar",
     npcId: 'npc_herbalist_maren',
@@ -5558,17 +5563,23 @@ export const QUEST_LOCKED_SKILL_META: Record<QuestLockedSkillKey, SkillUnlockMet
   runecrafting: {
     skill: 'runecrafting',
     displayName: 'Enchanting',
+    unlockEra: 3,
+    eraLabel: 'Era 3 · Ashen Borderlands (Lv. 40+)',
+    minLevel: 40,
     questId: 'quest_runic_attunement',
     questTitle: 'Sparks of the Leyline',
-    npcId: 'npc_instructor_wizard',
-    npcName: 'Archmage Selene',
-    zoneId: 'valenhold_wizard_tower',
-    locationLabel: 'Valenhold Wizard Tower',
-    summary: 'Speak to Archmage Selene inside the Wizard Tower to attune Rune Essence into wards, staves & imbues.'
+    npcId: 'npc_kaelen',
+    npcName: 'Vanguard Marshal Kaelen',
+    zoneId: 'ruins',
+    locationLabel: 'Ashen Ruins (Era 3 · Returns to Ironpeak & Valenhold)',
+    summary:
+      'At Lv. 40+, speak to Vanguard Marshal Kaelen in Ashen Ruins, harvest Rune Essence from Era 1 Ironpeak Monoliths, and attune at Valenhold Wizard Tower with Archmage Selene.'
   },
   crafting: {
     skill: 'crafting',
     displayName: 'Crafting',
+    unlockEra: 1,
+    eraLabel: 'Era 1 · Heartland Valleys',
     questId: 'quest_unlock_crafting',
     questTitle: 'A Cut Above',
     npcId: 'npc_shop_pippa',
@@ -5580,17 +5591,21 @@ export const QUEST_LOCKED_SKILL_META: Record<QuestLockedSkillKey, SkillUnlockMet
   wayfaring: {
     skill: 'wayfaring',
     displayName: 'Wayfaring',
+    unlockEra: 1,
+    eraLabel: 'Era 1 · Heartland Valleys',
     questId: 'quest_unlock_wayfaring',
     questTitle: 'Stride of the Heartland',
     npcId: 'npc_pq',
     npcName: 'Lyra the Gatekeeper',
     zoneId: 'valenhold',
     locationLabel: 'Valenhold Haven Plaza',
-    summary: 'Speak to Lyra the Gatekeeper in Valenhold Haven to complete a lap of the Heartland Runner’s Trail.'
+    summary: 'Speak to Lyra the Gatekeeper in Valenhold Haven to complete a lap of the Heartland Runner’s Trail in West Meadows.'
   },
   farming: {
     skill: 'farming',
     displayName: 'Farming',
+    unlockEra: 1,
+    eraLabel: 'Era 1 · Heartland Valleys',
     questId: 'quest_unlock_farming',
     questTitle: 'First Furrow',
     npcId: 'npc_merchant',
@@ -5602,24 +5617,32 @@ export const QUEST_LOCKED_SKILL_META: Record<QuestLockedSkillKey, SkillUnlockMet
   ranching: {
     skill: 'ranching',
     displayName: 'Ranching',
+    unlockEra: 2,
+    eraLabel: 'Era 2 · Frontier & Crypts (Lv. 20+)',
+    minLevel: 20,
     questId: 'quest_unlock_ranching',
     questTitle: 'Cozy Pastures',
     npcId: 'npc_pet_keeper',
     npcName: 'Keeper Willow',
     zoneId: 'valenhold_pet_sanctuary',
-    locationLabel: 'Valenhold Pet Sanctuary',
-    summary: 'Speak to Keeper Willow inside the Pet Sanctuary to adopt & care for a Meadow Hen Flock.'
+    locationLabel: 'Valenhold Pet Sanctuary (Return at Lv. 20+)',
+    summary:
+      'At Lv. 20+, return to Keeper Willow inside Valenhold Pet Sanctuary to unlock the SW Homestead Pastures & care for a Meadow Hen Flock.'
   },
   slayer: {
     skill: 'slayer',
     displayName: 'Slayer',
+    unlockEra: 2,
+    eraLabel: 'Era 2 · Frontier & Crypts (Lv. 20+)',
+    minLevel: 20,
     questId: 'quest_unlock_slayer',
     questTitle: 'Mark of the Hunter',
-    npcId: 'npc_slayer',
-    npcName: 'Vex the Slayer Master',
-    zoneId: 'valenhold',
-    locationLabel: 'Valenhold Haven — Slayer Camp',
-    summary: 'Speak to Vex the Slayer Master in Valenhold Haven to complete your initiation hunt in Whispering Meadows.'
+    npcId: 'npc_dren',
+    npcName: 'Scout Captain Dren',
+    zoneId: 'goblin_outpost',
+    locationLabel: 'Goblin Outpost (Era 2 · Reports to Vex in Valenhold)',
+    summary:
+      'At Lv. 20+, speak to Scout Captain Dren in Goblin Outpost to clear 5 Goblin Cutthroats, then report to Vex in Valenhold to unlock Slayer contracts.'
   }
 };
 

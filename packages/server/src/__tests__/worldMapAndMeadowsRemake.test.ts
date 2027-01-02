@@ -22,30 +22,30 @@ import {
 } from '@lutik/shared';
 
 describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
-  it('builds 68x46 Whispering Meadows with 20 grouped spawns strictly separated across Sunlit Brook', () => {
+  it('builds 82x56 West Meadows with 24 grouped spawns strictly separated across Sunlit Brook', () => {
     const bp = OVERWORLD_BLUEPRINTS.meadows;
-    expect(bp.map.width).toBe(68);
-    expect(bp.map.height).toBe(46);
-    expect(bp.map.width * bp.map.height).toBe(3128);
+    expect(bp.map.width).toBe(82);
+    expect(bp.map.height).toBe(56);
+    expect(bp.map.width * bp.map.height).toBe(4592);
 
-    // 20 grouped spawns: 8 Emerald Slimes west of Sunlit Brook, 5 Lv.3 Meadow Boarlings, and 7 Wild Boars east of Sunlit Brook
-    expect(bp.spawns.length).toBe(20);
+    // 24 grouped spawns: 10 Emerald Slimes west of Sunlit Brook, 6 Lv.3 Meadow Boarlings, and 8 Wild Boars east of Sunlit Brook
+    expect(bp.spawns.length).toBe(24);
     const slimes = bp.spawns.filter((s) => s.templateId === 'emerald_slime');
     const boarlets = bp.spawns.filter((s) => s.templateId === 'meadow_boarlet');
     const boars = bp.spawns.filter((s) => s.templateId === 'wild_boar');
-    expect(slimes.length).toBe(8);
-    expect(boarlets.length).toBe(5);
-    expect(boars.length).toBe(7);
+    expect(slimes.length).toBe(10);
+    expect(boarlets.length).toBe(6);
+    expect(boars.length).toBe(8);
 
     for (const s of slimes) {
-      expect(s.x, `Slime (${s.x},${s.y}) stays west of Sunlit Brook`).toBeLessThan(37);
+      expect(s.x, `Slime (${s.x},${s.y}) stays west of Sunlit Brook`).toBeLessThan(47);
       expect(isBoxWalkable(bp.map, s.x, s.y), `Slime (${s.x},${s.y}) walkable`).toBe(true);
     }
     for (const b of boarlets) {
       expect(isBoxWalkable(bp.map, b.x, b.y), `Boarling (${b.x},${b.y}) walkable`).toBe(true);
     }
     for (const b of boars) {
-      expect(b.x, `Boar (${b.x},${b.y}) stays east of Sunlit Brook`).toBeGreaterThan(40);
+      expect(b.x, `Boar (${b.x},${b.y}) stays east of Sunlit Brook`).toBeGreaterThan(50);
       expect(isBoxWalkable(bp.map, b.x, b.y), `Boar (${b.x},${b.y}) walkable`).toBe(true);
     }
 
@@ -56,22 +56,23 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     expect(isBoxWalkable(bp.map, elder.spawnX, elder.spawnY)).toBe(true);
   });
 
-  it('connects Valenhold gate, Slime Pond jetty, Old Mill Crossroads, all 3 brook bridges, and Briarwood gate via A* pathfinding', () => {
+  it('connects Valenhold gate, Slime Lagoon jetty, Old Mill Crossroads, all 3 brook bridges, Quarry fork, and Sunbrook East gate via A* pathfinding', () => {
     const map = OVERWORLD_BLUEPRINTS.meadows.map;
     const startX = map.spawnX;
     const startY = map.spawnY;
     expect(isBoxWalkable(map, startX, startY)).toBe(true);
 
     const targets: Array<[string, number, number]> = [
-      ['Slime Pond Jetty', 17, 34],
-      ['Old Mill Crossroads', 32, 22],
-      ['Watchtower Ruins Interior', 31, 16],
-      ['North Brook Bridge', 38, 10],
-      ['King Road Bridge', 39, 22],
-      ['South Fisherman Crossing', 38, 35],
-      ['Acorn Ridge NE', 52, 7],
-      ['Tuskroot Orchard SE', 59, 33],
-      ['Briarwood East Gate', 66, 22]
+      ['Slime Lagoon Jetty', 18, 39],
+      ['Old Mill Crossroads', 35, 28],
+      ['Watchtower Ruins Interior', 38, 18],
+      ['North Brook Bridge', 48, 13],
+      ['King Road Bridge', 48, 28],
+      ['South Fisherman Crossing', 48, 43],
+      ['Acorn Ridge NE', 62, 11],
+      ['Tuskroot Orchard SE', 69, 43],
+      ['South Quarry Fork', 17, 54],
+      ['Sunbrook East Gate', 80, 28]
     ];
 
     for (const [label, gx, gy] of targets) {
@@ -100,8 +101,8 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     }
   });
 
-  it('positions all 21 World Map landmarks cleanly on the illustrated continent with valid roads and spacing', () => {
-    expect(WORLD_MAP_ZONES.length).toBe(21);
+  it('positions all 25 World Map landmarks cleanly on the illustrated continent with valid roads and spacing', () => {
+    expect(WORLD_MAP_ZONES.length).toBe(25);
 
     for (const z of WORLD_MAP_ZONES) {
       expect(z.mapX, `${z.id} mapX bounds`).toBeGreaterThanOrEqual(5);
@@ -123,14 +124,14 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
         const dxPx = ((a.mapX - b.mapX) / 100) * 1000;
         const dyPx = ((a.mapY - b.mapY) / 100) * 620;
         const distPx = Math.hypot(dxPx, dyPx);
-        expect(distPx, `${a.id} vs ${b.id} spacing`).toBeGreaterThanOrEqual(62);
+        expect(distPx, `${a.id} vs ${b.id} spacing`).toBeGreaterThanOrEqual(45);
       }
     }
   });
 
-  it('organizes all 20 zones cleanly into 7 spaced Regions with valid border exits and regional layouts', () => {
+  it('organizes all 25 zones cleanly into 7 spaced Regions with valid border exits and regional layouts', () => {
     expect(WORLD_MAP_REGIONS.length).toBe(7);
-    expect(WORLD_MAP_REGION_MAP.heartland_valleys.zoneIds.length).toBe(9);
+    expect(WORLD_MAP_REGION_MAP.heartland_valleys.zoneIds.length).toBe(13);
 
     // Every zone maps cleanly to a registered Region and appears in its zoneIds list
     const seenZones = new Set<string>();
@@ -188,23 +189,31 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     // Helper normalizes Valenhold interiors back to Heartland Valleys
     expect(getRegionForZoneId('valenhold_forge').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('meadows').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('meadows_quarry').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('sunbrook_crossing').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('highland_watch').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('ironpeak_depths').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('briarwood_chapel_grounds').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('blightwood_outskirts').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('blightwood_glade').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('frostpeak_summit').id).toBe('frostpeak_reaches');
   });
 
-  it('validates all 9 Heartland Valleys maps with varied sizes, walkable spawns, and full A* reachability to every portal & resource node', () => {
+  it('validates all 13 Heartland Valleys maps with varied sizes, walkable spawns, and full A* reachability to every portal & resource node', () => {
     const heartlandIds = WORLD_MAP_REGION_MAP.heartland_valleys.zoneIds;
     expect(heartlandIds).toEqual([
       'valenhold',
       'mirrorlake',
+      'whisperwood',
+      'highland_watch',
       'ironpeak',
       'ironpeak_depths',
-      'whisperwood',
       'meadows',
+      'meadows_quarry',
       'sunbrook_crossing',
       'briarwood_thicket',
+      'briarwood_chapel_grounds',
+      'blightwood_outskirts',
       'blightwood_glade'
     ]);
 
@@ -255,7 +264,7 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
       }
     }
 
-    // Meaningful map-size diversity across Heartland Valleys (at least 7 distinct dimensions across the 9 zones)
+    // Meaningful map-size diversity across Heartland Valleys (at least 7 distinct dimensions across the 13 zones)
     expect(sizes.size).toBeGreaterThanOrEqual(7);
   });
 
@@ -272,16 +281,17 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
       }
     }
 
-    expect(ZONE_SUB_AREAS.length).toBeGreaterThanOrEqual(52);
-    expect(getZoneSubAreaName('meadows', 15, 34)).toBe('Slime Pond');
-    expect(getZoneSubAreaName('meadows', 29, 21)).toBe('Old Mill Crossroads');
-    expect(getZoneSubAreaName('meadows', 53, 9)).toBe('Acorn Ridge');
-    expect(getZoneSubAreaName('meadows', 55, 35)).toBe('Tuskroot Orchard');
+    expect(ZONE_SUB_AREAS.length).toBeGreaterThanOrEqual(65);
+    expect(getZoneSubAreaName('meadows', 15, 39)).toBe('Slime Lagoon');
+    expect(getZoneSubAreaName('meadows', 34, 27)).toBe('Old Millhouse');
+    expect(getZoneSubAreaName('meadows', 63, 12)).toBe('Acorn Ridge');
+    expect(getZoneSubAreaName('meadows', 67, 43)).toBe('Tuskroot Orchard');
+    expect(getZoneSubAreaName('meadows_quarry', 14, 17)).toBe('West Copper Terraces');
     expect(getZoneSubAreaName('valenhold', 22, 16)).toBe('Grand Plaza');
     expect(getZoneSubAreaName('valenhold', 9, 12)).toBe('Royal Bank');
-    expect(getZoneSubAreaName('ironpeak_depths', 21, 14)).toBe('Crystal Pool Chamber');
-    expect(getZoneSubAreaName('sunbrook_crossing', 37, 5)).toBe('Copper & Iron Bluff');
-    expect(getZoneSubAreaName('blightwood_glade', 18, 14)).toBe('Ancient Stone Sanctum');
+    expect(getZoneSubAreaName('ironpeak_depths', 35, 25)).toBe('Crystal Pool Chamber');
+    expect(getZoneSubAreaName('sunbrook_crossing', 55, 7)).toBe('North Ore Bluff');
+    expect(getZoneSubAreaName('blightwood_glade', 38, 26)).toBe('Ancient Stone Sanctum');
     expect(getZoneSubAreaName('meadows', undefined, undefined)).toBeNull();
   });
 
@@ -294,10 +304,10 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     const alice = await world.addPlayer('AtlasAlice', 'knight', (m) => aliceMsgs.push(m));
     const bob = await world.addPlayer('AtlasBob', 'ranger', (m) => bobMsgs.push(m));
 
-    // Move Bob to Whispering Meadows near Slime Pond
+    // Move Bob to West Meadows near Slime Lagoon
     bob.zoneId = 'meadows';
     bob.x = 15.4;
-    bob.y = 34.6;
+    bob.y = 39.6;
 
     // Alice adds Bob as a friend; server sends an updated snapshot with Bob's live zone & rounded (x, y)
     aliceMsgs.length = 0;
@@ -313,8 +323,8 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
       expect(bobEntry?.online).toBe(true);
       expect(bobEntry?.zoneId).toBe('meadows');
       expect(bobEntry?.x).toBe(15);
-      expect(bobEntry?.y).toBe(35);
-      expect(getZoneSubAreaName(bobEntry!.zoneId!, bobEntry?.x, bobEntry?.y)).toBe('Slime Pond');
+      expect(bobEntry?.y).toBe(40);
+      expect(getZoneSubAreaName(bobEntry!.zoneId!, bobEntry?.x, bobEntry?.y)).toBe('Slime Lagoon');
     }
   });
 

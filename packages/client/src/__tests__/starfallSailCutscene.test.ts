@@ -87,23 +87,23 @@ describe('Starfall → Valenhold Interactive Voyage Sequence & Moored Harbor Ber
     expect(starfallMap.tiles[boatPortal.y][boatPortal.x]).toBe('bridge');
 
     const mirrorlakeMap = OVERWORLD_BLUEPRINTS.mirrorlake.map;
-    // Mirrorlake ship berth north of pier (x=14..19, y=7..9) must be 100% open blue water
-    for (let y = 7; y <= 9; y++) {
-      for (let x = 14; x <= 19; x++) {
+    // Mirrorlake ship berth north of pier (x=22..27, y=15..17) must be 100% open blue water
+    for (let y = 15; y <= 17; y++) {
+      for (let x = 22; x <= 27; x++) {
         expect(mirrorlakeMap.tiles[y][x], `Mirrorlake ship berth (${x},${y}) must be water`).toBe('water');
       }
     }
-    // Mirrorlake wooden harbor pier runs cleanly south of the moored ship (x=15..22, y=10..11) meeting east harbor road at x=23
-    for (let y = 10; y <= 11; y++) {
-      for (let x = 15; x <= 22; x++) {
+    // Mirrorlake wooden harbor pier runs cleanly south of the moored ship (x=23..33, y=18..19) meeting east harbor road at x=34
+    for (let y = 18; y <= 19; y++) {
+      for (let x = 23; x <= 33; x++) {
         expect(mirrorlakeMap.tiles[y][x], `Mirrorlake Harbor Pier (${x},${y}) must be bridge`).toBe('bridge');
       }
-      expect(mirrorlakeMap.tiles[y][23], `Mirrorlake Harbor Road (${23},${y}) must be path`).toBe('path');
+      expect(mirrorlakeMap.tiles[y][34], `Mirrorlake Harbor Road (${34},${y}) must be path`).toBe('path');
     }
     expect(mirrorlakeMap.tiles[VALENHOLD_HARBOR_SPAWN.y][VALENHOLD_HARBOR_SPAWN.x]).toBe('bridge');
     // Mirrorlake western sea channel opens cleanly out to Sapphire Strait
-    expect(mirrorlakeMap.tiles[14][0]).toBe('water');
-    expect(mirrorlakeMap.tiles[14][2]).toBe('water');
+    expect(mirrorlakeMap.tiles[22][0]).toBe('water');
+    expect(mirrorlakeMap.tiles[22][2]).toBe('water');
 
     // Valenhold Haven is landlocked — SW corner hosts the Homestead Quarter (grass/path, zero ocean harbor!)
     const valenholdMap = OVERWORLD_BLUEPRINTS.valenhold.map;

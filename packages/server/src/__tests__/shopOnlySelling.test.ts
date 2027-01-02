@@ -60,8 +60,8 @@ describe('Town Shop & Grand Exchange Only Selling (No Backpack Quick-Sell)', () 
 
     // 3. Standing beside Old Barnaby (skilling_vendor) at Mirrorlake -> selling pouch fish & bag items succeeds!
     hero.zoneId = 'mirrorlake';
-    hero.x = 24;
-    hero.y = 9;
+    hero.x = 39;
+    hero.y = 14;
     const goldBeforeFish = hero.gold;
     world.handleMessage(hero.id, { type: 'pouch_sell_item', pouch: 'fish', templateId: 'raw_perch', quantity: 2 }, 1200);
     expect(getResourcePouchItemQty(hero.resourcePouches, 'raw_perch')).toBe(1);

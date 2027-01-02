@@ -119,7 +119,7 @@ describe('Pass B — Combined Enchanting, Rune-Free Wizard Spells, 7 Quest-Locke
     expect(fresh.activeSkill).toBeNull();
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Herbalist Maren'))).toBe(true);
 
-    // 2. Enchanting blocked at Arcane Altar
+    // 2. Enchanting blocked at Arcane Altar (Era 3 • Lv.40+ Scout Kaelen -> Ironpeak -> Archmage Selene)
     const altar = (INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
     fresh.zoneId = 'valenhold_wizard_tower';
     fresh.x = altar.x;
@@ -127,7 +127,7 @@ describe('Pass B — Combined Enchanting, Rune-Free Wizard Spells, 7 Quest-Locke
     msgs.length = 0;
     world.handleMessage(fresh.id, { type: 'interact_node', nodeId: altar.id }, 1100);
     expect(msgs.some((m) => m.type === 'runecrafting_open')).toBe(false);
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Archmage Selene'))).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Vanguard Marshal Kaelen'))).toBe(true);
 
     // 3. Crafting blocked at Crafting Bench
     const bench = (INTERIOR_BLUEPRINTS.valenhold_shop.map.resourceNodes ?? []).find((n) => n.kind === 'crafting_bench')!;
@@ -211,7 +211,7 @@ describe('Pass B — Combined Enchanting, Rune-Free Wizard Spells, 7 Quest-Locke
     expect(isSkillUnlocked(learner, 'herblore')).toBe(false);
   });
 
-  it('completes all 7 Novice skill-unlock quests end-to-end and formally unlocks each mainland skill on turn-in', async () => {
+  it('completes all 7 Era 1–3 skill-unlock quests end-to-end and formally unlocks each mainland skill on turn-in', async () => {
     const world = new GameWorld(new MemoryCharacterStore(), () => 0.9);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('UnlockChampion', 'wizard', (m) => msgs.push(m), { skipTutorial: true });
@@ -229,7 +229,7 @@ describe('Pass B — Combined Enchanting, Rune-Free Wizard Spells, 7 Quest-Locke
       world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId, action, questId }, t);
     };
 
-    // --- 1. HERBLORE: Apothecary's Mortar (Herbalist Maren, valenhold_sanctuary) ---
+    // --- 1. HERBLORE (Era 1): Apothecary's Mortar (Herbalist Maren, valenhold_sanctuary) ---
     talkQuest('valenhold_sanctuary', 'npc_herbalist_maren', 'accept_quest', 'quest_herbalist_mortar');
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
     expect(hero.toolBelt?.shears?.templateId).toBe('bronze_shears');
@@ -261,8 +261,106 @@ describe('Pass B — Combined Enchanting, Rune-Free Wizard Spells, 7 Quest-Locke
     expect(isSkillUnlocked(hero, 'herblore')).toBe(true);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Skill Unlocked: Herblore'))).toBe(true);
 
-    // --- 2. ENCHANTING: Sparks of the Leyline (Archmage Selene, valenhold_wizard_tower) ---
-    talkQuest('valenhold_wizard_tower', 'npc_instructor_wizard', 'accept_quest', 'quest_runic_attunement');
+    // --- 2. CRAFTING (Era 1): A Cut Above (Clerk Pippa, valenhold_shop) ---
+    talkQuest('valenhold_shop', 'npc_shop_pippa', 'accept_quest', 'quest_unlock_crafting');
+    expect(getQuestStatus(hero, 'quest_unlock_crafting')).toBe('in_progress');
+    expect(getConsumableQuantity(hero, 'uncut_sapphire')).toBeGreaterThanOrEqual(1);
+    const bench = (INTERIOR_BLUEPRINTS.valenhold_shop.map.resourceNodes ?? []).find((n) => n.kind === 'crafting_bench')!;
+    hero.x = bench.x;
+    hero.y = bench.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'craft_item_recipe', recipeId: 'craft_cut_sapphire', count: 1 }, t);
+    t = (hero.skillAnimUntil ?? t + 10_000) + 20;
+    world.tick(t);
+    expect(getConsumableQuantity(hero, 'cut_sapphire')).toBeGreaterThanOrEqual(1);
+    talkQuest('valenhold_shop', 'npc_shop_pippa', 'advance_quest', 'quest_unlock_crafting');
+    expect(getQuestStatus(hero, 'quest_unlock_crafting')).toBe('completed');
+    expect(isSkillUnlocked(hero, 'crafting')).toBe(true);
+
+    // --- 3. WAYFARING (Era 1): Stride of the Heartland (Lyra the Gatekeeper, valenhold -> meadows 3-post lap) ---
+    talkQuest('valenhold', 'npc_pq', 'accept_quest', 'quest_unlock_wayfaring');
+    expect(getQuestStatus(hero, 'quest_unlock_wayfaring')).toBe('in_progress');
+    hero.zoneId = 'meadows';
+    const posts = ['wayfare_valenhold_1', 'wayfare_valenhold_2', 'wayfare_valenhold_3'].map(
+      (id) => (OVERWORLD_BLUEPRINTS.meadows.map.resourceNodes ?? []).find((n) => n.id === id)!
+    );
+    expect(posts.every(Boolean)).toBe(true);
+    for (const p of posts) {
+      hero.x = p.x;
+      hero.y = p.y + 1;
+      t += 2500;
+      world.handleMessage(hero.id, { type: 'interact_node', nodeId: p.id }, t);
+    }
+    talkQuest('valenhold', 'npc_pq', 'advance_quest', 'quest_unlock_wayfaring');
+    expect(getQuestStatus(hero, 'quest_unlock_wayfaring')).toBe('completed');
+    expect(isSkillUnlocked(hero, 'wayfaring')).toBe(true);
+
+    // --- 4. FARMING (Era 1): First Furrow (Bram the Quartermaster, valenhold -> SW Homestead Quarter) ---
+    talkQuest('valenhold', 'npc_merchant', 'accept_quest', 'quest_unlock_farming');
+    expect(getQuestStatus(hero, 'quest_unlock_farming')).toBe('in_progress');
+    expect(getConsumableQuantity(hero, 'wheat_seed')).toBeGreaterThanOrEqual(2);
+    const farmPlot = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'farm_valenhold_garden')!;
+    hero.x = farmPlot.x;
+    hero.y = farmPlot.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'farm_plant', plotId: farmPlot.id, seedTemplateId: 'wheat_seed' }, t);
+    expect(hero.quests?.quest_unlock_farming?.stage).toBe(1);
+    t += FARM_SEED_DEFS.wheat_seed.growDurationMs + 500;
+    world.handleMessage(hero.id, { type: 'farm_harvest', plotId: farmPlot.id }, t);
+    expect(hero.quests?.quest_unlock_farming?.stage).toBe(2);
+    talkQuest('valenhold', 'npc_merchant', 'advance_quest', 'quest_unlock_farming');
+    expect(getQuestStatus(hero, 'quest_unlock_farming')).toBe('completed');
+    expect(isSkillUnlocked(hero, 'farming')).toBe(true);
+
+    // --- 5. RANCHING (Era 2 • Lv.20+): Cozy Pastures (Keeper Willow, valenhold_pet_sanctuary -> SW Homestead Quarter, 0g fee waived!) ---
+    hero.level = 20;
+    hero.gold = 0;
+    talkQuest('valenhold_pet_sanctuary', 'npc_pet_keeper', 'accept_quest', 'quest_unlock_ranching');
+    expect(getQuestStatus(hero, 'quest_unlock_ranching')).toBe('in_progress');
+    expect(getConsumableQuantity(hero, 'ranch_feed')).toBeGreaterThanOrEqual(2);
+    const ranchPen = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'ranch_valenhold_west')!;
+    hero.zoneId = 'valenhold';
+    hero.x = ranchPen.x;
+    hero.y = ranchPen.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'ranch_adopt', penId: ranchPen.id, animalId: 'meadow_hen' }, t);
+    expect(hero.ranchPens?.[ranchPen.id]?.animalId).toBe('meadow_hen');
+    expect(hero.quests?.quest_unlock_ranching?.stage).toBe(1);
+    t += 200;
+    world.handleMessage(hero.id, { type: 'ranch_feed', penId: ranchPen.id, feedTemplateId: 'ranch_feed' }, t);
+    expect(hero.quests?.quest_unlock_ranching?.stage).toBe(2);
+    talkQuest('valenhold_pet_sanctuary', 'npc_pet_keeper', 'advance_quest', 'quest_unlock_ranching');
+    expect(getQuestStatus(hero, 'quest_unlock_ranching')).toBe('completed');
+    expect(isSkillUnlocked(hero, 'ranching')).toBe(true);
+
+    // --- 6. SLAYER (Era 2 • Lv.20+): Mark of the Hunter (Captain Dren in goblin_outpost -> 5 goblin_cutthroat -> report Vex in valenhold) ---
+    talkQuest('goblin_outpost', 'npc_dren', 'accept_quest', 'quest_unlock_slayer');
+    expect(getQuestStatus(hero, 'quest_unlock_slayer')).toBe('in_progress');
+    const outpostZone = (world as unknown as { zones: Map<string, any> }).zones.get('goblin_outpost');
+    const sp = (world as unknown as { players: Map<string, any> }).players.get(hero.id);
+    const goblins = Array.from(outpostZone.monsters.values()).filter((m: any) => m.templateId === 'goblin_cutthroat');
+    for (let i = 0; i < 5; i++) {
+      t += 100;
+      (world as unknown as { handleMonsterDeath: (k: unknown, z: unknown, m: unknown, now: number) => void }).handleMonsterDeath(
+        sp,
+        outpostZone,
+        goblins[i % goblins.length],
+        t
+      );
+    }
+    expect(hero.quests?.quest_unlock_slayer?.stage).toBe(1);
+    talkQuest('valenhold', 'npc_slayer', 'advance_quest', 'quest_unlock_slayer');
+    expect(getQuestStatus(hero, 'quest_unlock_slayer')).toBe('completed');
+    expect(isSkillUnlocked(hero, 'slayer')).toBe(true);
+
+    // Now Vex immediately assigns real Slayer tasks!
+    t += 100;
+    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, t);
+    expect(hero.slayerTask).toBeTruthy();
+
+    // --- 7. ENCHANTING (Era 3 • Lv.40+): Sparks of the Leyline (Scout Kaelen in ruins -> Era 1 Ironpeak monoliths -> Archmage Selene in valenhold_wizard_tower) ---
+    hero.level = 40;
+    talkQuest('ruins', 'npc_kaelen', 'accept_quest', 'quest_runic_attunement');
     expect(getQuestStatus(hero, 'quest_runic_attunement')).toBe('in_progress');
     hero.zoneId = 'ironpeak';
     const essNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find((n) => n.kind === 'rune_essence_rock')!;
@@ -288,103 +386,6 @@ describe('Pass B — Combined Enchanting, Rune-Free Wizard Spells, 7 Quest-Locke
     expect(getQuestStatus(hero, 'quest_runic_attunement')).toBe('completed');
     expect(isSkillUnlocked(hero, 'runecrafting')).toBe(true);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Skill Unlocked: Enchanting'))).toBe(true);
-
-    // --- 3. CRAFTING: A Cut Above (Clerk Pippa, valenhold_shop) ---
-    talkQuest('valenhold_shop', 'npc_shop_pippa', 'accept_quest', 'quest_unlock_crafting');
-    expect(getQuestStatus(hero, 'quest_unlock_crafting')).toBe('in_progress');
-    expect(getConsumableQuantity(hero, 'uncut_sapphire')).toBeGreaterThanOrEqual(1);
-    const bench = (INTERIOR_BLUEPRINTS.valenhold_shop.map.resourceNodes ?? []).find((n) => n.kind === 'crafting_bench')!;
-    hero.x = bench.x;
-    hero.y = bench.y + 1;
-    t += 200;
-    world.handleMessage(hero.id, { type: 'craft_item_recipe', recipeId: 'craft_cut_sapphire', count: 1 }, t);
-    t = (hero.skillAnimUntil ?? t + 10_000) + 20;
-    world.tick(t);
-    expect(getConsumableQuantity(hero, 'cut_sapphire')).toBeGreaterThanOrEqual(1);
-    talkQuest('valenhold_shop', 'npc_shop_pippa', 'advance_quest', 'quest_unlock_crafting');
-    expect(getQuestStatus(hero, 'quest_unlock_crafting')).toBe('completed');
-    expect(isSkillUnlocked(hero, 'crafting')).toBe(true);
-
-    // --- 4. WAYFARING: Stride of the Heartland (Lyra the Gatekeeper, valenhold -> meadows 3-post lap) ---
-    talkQuest('valenhold', 'npc_pq', 'accept_quest', 'quest_unlock_wayfaring');
-    expect(getQuestStatus(hero, 'quest_unlock_wayfaring')).toBe('in_progress');
-    hero.zoneId = 'meadows';
-    const posts = ['wayfare_valenhold_1', 'wayfare_valenhold_2', 'wayfare_valenhold_3'].map(
-      (id) => (OVERWORLD_BLUEPRINTS.meadows.map.resourceNodes ?? []).find((n) => n.id === id)!
-    );
-    expect(posts.every(Boolean)).toBe(true);
-    for (const p of posts) {
-      hero.x = p.x;
-      hero.y = p.y + 1;
-      t += 2500;
-      world.handleMessage(hero.id, { type: 'interact_node', nodeId: p.id }, t);
-    }
-    talkQuest('valenhold', 'npc_pq', 'advance_quest', 'quest_unlock_wayfaring');
-    expect(getQuestStatus(hero, 'quest_unlock_wayfaring')).toBe('completed');
-    expect(isSkillUnlocked(hero, 'wayfaring')).toBe(true);
-
-    // --- 5. FARMING: First Furrow (Bram the Quartermaster, valenhold -> SW Homestead Quarter) ---
-    talkQuest('valenhold', 'npc_merchant', 'accept_quest', 'quest_unlock_farming');
-    expect(getQuestStatus(hero, 'quest_unlock_farming')).toBe('in_progress');
-    expect(getConsumableQuantity(hero, 'wheat_seed')).toBeGreaterThanOrEqual(2);
-    const farmPlot = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'farm_valenhold_garden')!;
-    hero.x = farmPlot.x;
-    hero.y = farmPlot.y + 1;
-    t += 200;
-    world.handleMessage(hero.id, { type: 'farm_plant', plotId: farmPlot.id, seedTemplateId: 'wheat_seed' }, t);
-    expect(hero.quests?.quest_unlock_farming?.stage).toBe(1);
-    t += FARM_SEED_DEFS.wheat_seed.growDurationMs + 500;
-    world.handleMessage(hero.id, { type: 'farm_harvest', plotId: farmPlot.id }, t);
-    expect(hero.quests?.quest_unlock_farming?.stage).toBe(2);
-    talkQuest('valenhold', 'npc_merchant', 'advance_quest', 'quest_unlock_farming');
-    expect(getQuestStatus(hero, 'quest_unlock_farming')).toBe('completed');
-    expect(isSkillUnlocked(hero, 'farming')).toBe(true);
-
-    // --- 6. RANCHING: Cozy Pastures (Keeper Willow, valenhold_pet_sanctuary -> SW Homestead Quarter, 0g fee waived!) ---
-    hero.gold = 0;
-    talkQuest('valenhold_pet_sanctuary', 'npc_pet_keeper', 'accept_quest', 'quest_unlock_ranching');
-    expect(getQuestStatus(hero, 'quest_unlock_ranching')).toBe('in_progress');
-    expect(getConsumableQuantity(hero, 'ranch_feed')).toBeGreaterThanOrEqual(2);
-    const ranchPen = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'ranch_valenhold_west')!;
-    hero.zoneId = 'valenhold';
-    hero.x = ranchPen.x;
-    hero.y = ranchPen.y + 1;
-    t += 200;
-    world.handleMessage(hero.id, { type: 'ranch_adopt', penId: ranchPen.id, animalId: 'meadow_hen' }, t);
-    expect(hero.ranchPens?.[ranchPen.id]?.animalId).toBe('meadow_hen');
-    expect(hero.quests?.quest_unlock_ranching?.stage).toBe(1);
-    t += 200;
-    world.handleMessage(hero.id, { type: 'ranch_feed', penId: ranchPen.id, feedTemplateId: 'ranch_feed' }, t);
-    expect(hero.quests?.quest_unlock_ranching?.stage).toBe(2);
-    talkQuest('valenhold_pet_sanctuary', 'npc_pet_keeper', 'advance_quest', 'quest_unlock_ranching');
-    expect(getQuestStatus(hero, 'quest_unlock_ranching')).toBe('completed');
-    expect(isSkillUnlocked(hero, 'ranching')).toBe(true);
-
-    // --- 7. SLAYER: Mark of the Hunter (Vex the Slayer Master, valenhold -> 5 emerald_slime in meadows) ---
-    talkQuest('valenhold', 'npc_slayer', 'accept_quest', 'quest_unlock_slayer');
-    expect(getQuestStatus(hero, 'quest_unlock_slayer')).toBe('in_progress');
-    hero.zoneId = 'meadows';
-    const meadowsZone = (world as unknown as { zones: Map<string, any> }).zones.get('meadows');
-    const sp = (world as unknown as { players: Map<string, any> }).players.get(hero.id);
-    const slimes = Array.from(meadowsZone.monsters.values()).filter((m: any) => m.templateId === 'emerald_slime');
-    for (let i = 0; i < 5; i++) {
-      t += 100;
-      (world as unknown as { handleMonsterDeath: (k: unknown, z: unknown, m: unknown, now: number) => void }).handleMonsterDeath(
-        sp,
-        meadowsZone,
-        slimes[i % slimes.length],
-        t
-      );
-    }
-    expect(hero.quests?.quest_unlock_slayer?.stage).toBe(1);
-    talkQuest('valenhold', 'npc_slayer', 'advance_quest', 'quest_unlock_slayer');
-    expect(getQuestStatus(hero, 'quest_unlock_slayer')).toBe('completed');
-    expect(isSkillUnlocked(hero, 'slayer')).toBe(true);
-
-    // Now Vex immediately assigns real Slayer tasks!
-    t += 100;
-    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, t);
-    expect(hero.slayerTask).toBeTruthy();
 
     // Sanity check: every skill unlock metadata points to a real, non-retired quest definition
     for (const meta of Object.values(QUEST_LOCKED_SKILL_META)) {

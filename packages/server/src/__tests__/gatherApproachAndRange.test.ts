@@ -142,15 +142,16 @@ describe('Flush Gathering Node Approach & Range (No Harvesting Air)', () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const hero = await world.addPlayer('FlankWalker', 'knight', () => {});
-    hero.discoveredZones = ['valenhold', 'ironpeak'];
+    hero.discoveredZones = ['valenhold', 'whisperwood', 'ironpeak'];
     hero.inventory.push(
       createItemInstance('bronze_pickaxe', { id: 'flank_pick', quantity: 1 }),
       createItemInstance('iron_hatchet', { id: 'flank_axe', quantity: 1 })
     );
 
-    // 1. Standing ABOVE a Valenhold Oak Tree (node.y - 1): must walk around onto a flush left/right flank!
-    const vhMap = getZoneBlueprintById('valenhold')!.map;
-    const oak = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
+    // 1. Standing ABOVE a Whisperwood Oak Tree (node.y - 1): must walk around onto a flush left/right flank!
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'whisperwood' }, 500);
+    const wwMap = getZoneBlueprintById('whisperwood')!.map;
+    const oak = (wwMap.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
     hero.x = oak.x;
     hero.y = oak.y - 1;
     let t = 1000;

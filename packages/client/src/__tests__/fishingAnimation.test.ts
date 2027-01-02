@@ -841,11 +841,11 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(outdoorAnvil.y).toBeGreaterThanOrEqual(0.08);
     expect(outdoorAnvil.y).toBeLessThanOrEqual(0.2);
 
-    // 6. ForgeSmith showcase hero hydrates cleanly in Ironpeak Quarry with ores, bars & pickaxes
+    // 6. ForgeSmith showcase hero hydrates cleanly in Ironpeak Foothills with ores, bars & pickaxes
     const session = getLocalPlaytestSession();
     const forgeSmith = session.characters.find((c) => c.name === 'ForgeSmith');
     expect(forgeSmith).toBeDefined();
-    expect(forgeSmith?.zoneName).toBe('Ironpeak Quarry');
+    expect(forgeSmith?.zoneName).toBe('Ironpeak Foothills');
   });
 
   it('hides fishing spot world nameplates throughout active fishing (including brief recast pauses) and restores them when idle', () => {

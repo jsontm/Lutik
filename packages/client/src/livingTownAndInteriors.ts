@@ -583,10 +583,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     phaseOffsetMs: 3_000,
     schedule: 'day_and_dusk',
     stops: [
-      { x: 24.8, y: 8.6, dwellMs: 3800, dwellFacing: 'N', activity: 'dock_work' },
-      { x: 24.8, y: 12.4, dwellMs: 3400, dwellFacing: 'E', activity: 'chat_fountain' },
-      { x: 27.6, y: 12.4, dwellMs: 3200, dwellFacing: 'S', activity: 'carry_cargo' },
-      { x: 24.8, y: 12.4, dwellMs: 0 }
+      { x: 38.6, y: 13.4, dwellMs: 3800, dwellFacing: 'N', activity: 'dock_work' },
+      { x: 38.6, y: 18.4, dwellMs: 3400, dwellFacing: 'E', activity: 'chat_fountain' },
+      { x: 43.2, y: 18.4, dwellMs: 3200, dwellFacing: 'S', activity: 'carry_cargo' },
+      { x: 38.6, y: 18.4, dwellMs: 0 }
     ]
   },
   {
@@ -600,10 +600,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     phaseOffsetMs: 6_200,
     schedule: 'all_day',
     stops: [
-      { x: 15.8, y: 10.6, dwellMs: 4200, dwellFacing: 'N', activity: 'dock_work' },
-      { x: 19.6, y: 10.6, dwellMs: 3000, dwellFacing: 'N', activity: 'dock_work' },
-      { x: 21.8, y: 10.6, dwellMs: 2800, dwellFacing: 'E', activity: 'carry_cargo' },
-      { x: 19.6, y: 10.6, dwellMs: 0 }
+      { x: 24.4, y: 18.8, dwellMs: 4200, dwellFacing: 'N', activity: 'dock_work' },
+      { x: 28.8, y: 18.8, dwellMs: 3000, dwellFacing: 'N', activity: 'dock_work' },
+      { x: 32.2, y: 18.8, dwellMs: 2800, dwellFacing: 'E', activity: 'carry_cargo' },
+      { x: 28.8, y: 18.8, dwellMs: 0 }
     ]
   },
 

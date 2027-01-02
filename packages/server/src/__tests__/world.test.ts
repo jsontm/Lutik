@@ -749,13 +749,9 @@ describe('Lutik MMORPG Core Systems', () => {
       return st && st.type === 'state' ? st.snapshot : null;
     };
 
-    // Enter Whispering Meadows -> Briarwood Thicket for Briar Spider 2-shot venom V-spread dodge test
-    ranger.x = 42;
-    ranger.y = 15;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
-    ranger.x = 66;
-    ranger.y = 22;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
+    // Enter Briarwood Gate for Briar Spider 2-shot venom V-spread dodge test
+    ranger.discoveredZones = ['valenhold', 'meadows', 'sunbrook_crossing', 'briarwood_thicket'];
+    world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: 'briarwood_thicket' }, 1000);
     world.tick(1050);
 
     const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
@@ -1371,9 +1367,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(dodger.hp).toBe(hpBeforeDodge); // Completely sidestepped the Wild Boar charge!
 
     // 3. Enter Briarwood Thicket: Briar Spider shoots themed 'web' balls and sets ranged attack animation fields
-    knight.x = 66;
-    knight.y = 22;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 4900);
+    knight.discoveredZones = ['valenhold', 'meadows', 'sunbrook_crossing', 'briarwood_thicket'];
+    knight.fastTravelReadyAt = 0;
+    world.handleMessage(knight.id, { type: 'fast_travel', targetZoneId: 'briarwood_thicket' }, 4900);
     world.tick(4950);
 
     const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
@@ -1426,21 +1422,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(sawWolfSlashFx).toBe(true);
     expect(knight.hp).toBeLessThan(hpBeforeWolf);
 
-    // 5. Enter Ashen Citadel via Briarwood -> Meadows -> Valenhold -> Ruins -> Ashen Citadel: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!)
+    // 5. Enter Ashen Citadel: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!)
     knight.level = 58;
-    knight.x = 1;
-    knight.y = 20;
     knight.hp = 400;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 9250);
-    knight.x = 1;
-    knight.y = 22;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 9265);
-    knight.x = 21;
-    knight.y = 30;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 9280);
-    knight.x = 11;
-    knight.y = 18;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_citadel' }, 9300);
+    knight.gold = 200;
+    knight.fastTravelReadyAt = 0;
+    knight.discoveredZones = [...new Set([...(knight.discoveredZones ?? []), 'ashen_citadel'])];
+    world.handleMessage(knight.id, { type: 'fast_travel', targetZoneId: 'ashen_citadel' }, 9300);
     world.tick(9350);
 
     const golem = getSnap()!.monsters.find((m) => m.templateId === 'iron_golem')!;
@@ -1656,11 +1644,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'fish_mirror_shallow_1')).toBe(true);
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'campfire_mirrorlake')).toBe(true);
 
-    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on East Pier (19, 10), and cast!
+    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on Harbor Pier, and cast!
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_pole' }, 1080);
     expect(hero.equipment.weapon?.templateId).toBe('wooden_fishing_pole');
-    hero.x = 19;
-    hero.y = 10;
+    const rodSpot = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.id === 'fish_mirror_shallow_1')!;
+    hero.x = rodSpot.x - 1;
+    hero.y = rodSpot.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1100);
     expect(hero.activeSkill).toBe('fishing');
@@ -1691,14 +1680,16 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Buying an upgraded tool from Old Barnaby (skilling_vendor) works cleanly
     hero.gold = 300;
-    hero.x = 24;
-    hero.y = 10;
+    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
+    hero.x = barnaby.x;
+    hero.y = barnaby.y + 1;
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, 3600);
     expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
 
     // 4. Travel to Whisperwood Grove via Valenhold Haven (0 monsters, 10+ trees, campfire)
-    hero.x = 30;
-    hero.y = 10;
+    const mlToTown = OVERWORLD_BLUEPRINTS.mirrorlake.map.portals.find((p) => p.id === 'portal_mirrorlake_town')!;
+    hero.x = mlToTown.x;
+    hero.y = mlToTown.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 3650);
     expect(hero.zoneId).toBe('valenhold');
     hero.x = 34;
@@ -1710,11 +1701,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(woodSnap.monsters.length).toBe(0);
     expect(woodSnap.resourceNodes.filter((n) => n.kind === 'tree').length).toBeGreaterThanOrEqual(10);
 
-    // 5. Woodcutting: equip Iron Hatchet into weapon slot, chop tree_oak_1 (6, 14) from adjacent tile (6, 15)!
+    // 5. Woodcutting: equip Iron Hatchet into weapon slot, chop tree_oak_1 from adjacent tile!
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_axe' }, 3950);
     expect(hero.equipment.weapon?.templateId).toBe('iron_hatchet');
-    hero.x = 5;
-    hero.y = 14;
+    const oak1 = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.id === 'tree_oak_1')!;
+    hero.x = oak1.x - 1;
+    hero.y = oak1.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 4000);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -1736,8 +1728,9 @@ describe('Lutik MMORPG Core Systems', () => {
     // Stronger trees scale up log yield: Silver Birch (Lv.12) holds 2–3 logs, stays standing after swing 1,
     // and yields 1 log per swing until felled by subsequent chill AFK auto-chops!
     hero.skills.woodcutting.level = 30;
-    hero.x = 6;
-    hero.y = 21;
+    const birch1 = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.id === 'tree_birch_1')!;
+    hero.x = birch1.x - 1;
+    hero.y = birch1.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_birch_1' }, 4500);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -1773,9 +1766,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(regrownBirch.hp).toBe(regrownBirch.maxHp);
     expect(regrownBirch.maxHp).toBeGreaterThanOrEqual(2);
 
-    // 6. Campfire Cooking: interact with Woodcutter Hearth (24, 15) and cook Grilled Silver Perch
-    hero.x = 24;
-    hero.y = 16;
+    // 6. Campfire Cooking: interact with Woodcutter Hearth and cook Grilled Silver Perch
+    const wwFire = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.id === 'campfire_whisperwood')!;
+    hero.x = wwFire.x;
+    hero.y = wwFire.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 65_100);
     expect(msgs.some((m) => m.type === 'cooking_open')).toBe(true);
@@ -1946,8 +1940,9 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 1100);
     expect(hero.zoneId).toBe('mirrorlake');
 
-    hero.x = 8;
-    hero.y = 15;
+    const starPortal = OVERWORLD_BLUEPRINTS.mirrorlake.map.portals.find((p) => p.id === 'portal_mirrorlake_starlight')!;
+    hero.x = starPortal.x;
+    hero.y = starPortal.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, 1150);
     expect(hero.zoneId).toBe('mirrorlake');
@@ -1961,8 +1956,9 @@ describe('Lutik MMORPG Core Systems', () => {
       quest_osrs_silent_bell: { status: 'completed', stage: 4 }
     };
     let now = 1300;
-    hero.x = 30;
-    hero.y = 10;
+    const mlTownPortal = OVERWORLD_BLUEPRINTS.mirrorlake.map.portals.find((p) => p.id === 'portal_mirrorlake_town')!;
+    hero.x = mlTownPortal.x;
+    hero.y = mlTownPortal.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, now);
     expect(hero.zoneId).toBe('valenhold');
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('available');
@@ -1998,8 +1994,9 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 1;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
-    hero.x = 5;
-    hero.y = 14;
+    const starOak = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.id === 'tree_oak_1')!;
+    hero.x = starOak.x - 1;
+    hero.y = starOak.y;
     now += 100;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, now);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, now + 100);
@@ -2009,8 +2006,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(2);
 
     // Stage 2: Cook Grilled Silver Perch at Woodcutter Hearth (Skilled Cooking Lv.10 -> clean cook at rng=0.25)
-    hero.x = 24;
-    hero.y = 16;
+    const starFire = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.id === 'campfire_whisperwood')!;
+    hero.x = starFire.x;
+    hero.y = starFire.y + 1;
     hero.skills.cooking.level = 10;
     now += 8600;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, now);
@@ -2020,8 +2018,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('turnin');
 
     // Stage 3: Deliver Grilled Silver Perch to Sister Elara -> unlocks Starlight Cove & awards +2 Quest Points (3 total with Silent Bell)!
-    hero.x = 26;
-    hero.y = 30;
+    const wwToTown = OVERWORLD_BLUEPRINTS.whisperwood.map.portals.find((p) => p.id === 'portal_whisperwood_town')!;
+    hero.x = wwToTown.x;
+    hero.y = wwToTown.y;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
     hero.x = 31;
@@ -2045,8 +2044,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 15;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
-    hero.x = 8;
-    hero.y = 15;
+    hero.x = starPortal.x;
+    hero.y = starPortal.y;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, now);
     expect(hero.zoneId).toBe('starlight_cove');
@@ -2597,12 +2596,22 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'bronze_pickaxe' }, 1000);
     expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(true);
 
-    // 3. Travel to Ironpeak Quarry
-    const toIronpeak = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_ironpeak')!;
+    // 3. Travel north via Whisperwood -> Highland Watch -> Ironpeak Foothills
+    const toWoods = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'whisperwood')!;
+    hero.x = toWoods.x;
+    hero.y = toWoods.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toWoods.id }, 1100);
+    expect(hero.zoneId).toBe('whisperwood');
+    const toHighland = OVERWORLD_BLUEPRINTS.whisperwood.map.portals.find((p) => p.targetZoneId === 'highland_watch')!;
+    hero.x = toHighland.x;
+    hero.y = toHighland.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toHighland.id }, 2500);
+    expect(hero.zoneId).toBe('highland_watch');
+    const toIronpeak = OVERWORLD_BLUEPRINTS.highland_watch.map.portals.find((p) => p.targetZoneId === 'ironpeak')!;
     expect(toIronpeak).toBeTruthy();
     hero.x = toIronpeak.x;
     hero.y = toIronpeak.y;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: toIronpeak.id }, 1100);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toIronpeak.id }, 4000);
     expect(hero.zoneId).toBe('ironpeak');
 
     // 4. Equip Bronze Pickaxe and mine a Copper Seam with sweet-spot strike -> yields Copper Ore, Mining XP, diaryStats & Collection Log!
@@ -3933,14 +3942,14 @@ describe('Lutik MMORPG Core Systems', () => {
     const hero = await world.addPlayer('Runemaster', 'wizard', (m) => msgs.push(m));
     hero.quests = { ...(hero.quests ?? {}), quest_runic_attunement: { status: 'completed', stage: 2 } };
 
-    // Travel to Ironpeak Quarry & siphon Rune Essence Monolith (multi-step arcane channeling)
-    hero.x = 4;
-    hero.y = 1;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
+    // Travel to Ironpeak Foothills & siphon Rune Essence Monolith (multi-step arcane channeling)
+    hero.discoveredZones = ['valenhold', 'ironpeak'];
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1000);
     expect(hero.zoneId).toBe('ironpeak');
 
-    hero.x = 14;
-    hero.y = 14;
+    const ess1 = OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes!.find((n) => n.id === 'essence_ironpeak_1')!;
+    hero.x = ess1.x - 1;
+    hero.y = ess1.y;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'essence_ironpeak_1' }, 1200);
     expect(hero.activeSkill).toBe('runecrafting');
     for (let t = 1700; t <= 12_000 && hero.activeSkill === 'runecrafting'; t += 500) {
@@ -3951,9 +3960,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.runecrafting.xp + (hero.skills.runecrafting.level - 1) * 50).toBeGreaterThan(0);
 
     // Return to Valenhold and step inside Archmage's Arcane Tower -> receives runecrafting_open, crafts 2x Waystone Rune
-    hero.x = 12;
-    hero.y = 16;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 12_400);
+    hero.fastTravelReadyAt = 0;
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'valenhold' }, 12_400);
     expect(hero.zoneId).toBe('valenhold');
 
     const altar = (INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map.resourceNodes ?? []).find((n) => n.id === 'altar_valenhold')!;
@@ -4020,10 +4028,9 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_sands_of_compass')).toBe('in_progress');
 
-    // 2. Traverse Valenhold -> Ashen Ruins -> Ashen Citadel -> Sunscorched Dunes
-    hero.x = 21;
-    hero.y = 30;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 1100);
+    // 2. Traverse Ashen Ruins -> Ashen Citadel -> Sunscorched Dunes
+    hero.discoveredZones = ['valenhold', 'ruins', 'ironpeak'];
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'ruins' }, 1100);
     expect(hero.zoneId).toBe('ruins');
     hero.x = 11;
     hero.y = 18;
@@ -4093,12 +4100,12 @@ describe('Lutik MMORPG Core Systems', () => {
 
     world.handleMessage(hero.id, { type: 'home_teleport' }, 1920);
     expect(hero.zoneId).toBe('valenhold');
-    hero.x = 4;
-    hero.y = 1;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1960);
+    hero.fastTravelReadyAt = 0;
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1960);
     expect(hero.zoneId).toBe('ironpeak');
-    hero.x = 13;
-    hero.y = 1;
+    const frostLift = OVERWORLD_BLUEPRINTS.ironpeak.map.portals.find((p) => p.id === 'portal_ironpeak_frostpeak')!;
+    hero.x = frostLift.x;
+    hero.y = frostLift.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_frostpeak' }, 2000);
     expect(hero.zoneId).toBe('frostpeak_summit');
 
@@ -4997,12 +5004,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.level = 40;
     hero.hp = 500;
     hero.maxHp = 500;
-    hero.x = 21;
-    hero.y = 30;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
-    hero.x = 24;
-    hero.y = 9;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    hero.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     world.tick(1050);
 
     type MonMob = { id: string; templateId: string; x: number; y: number };
@@ -5056,18 +5059,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(allBound).toContain('knight_mystic_taunt');
 
     // Move both into Sunken Catacombs and isolate one Skeleton Swordsman
-    knight.x = 21;
-    knight.y = 30;
-    wizard.x = 21;
-    wizard.y = 30;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
-    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
-    knight.x = 24;
-    knight.y = 9;
-    wizard.x = 24;
-    wizard.y = 9;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
-    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    knight.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    wizard.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    world.handleMessage(knight.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
+    world.handleMessage(wizard.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     world.tick(1050);
 
     type MonAggro = {
@@ -5375,17 +5370,19 @@ describe('Lutik MMORPG Core Systems', () => {
     const starterSwordId = hero.equipment.weapon!.id;
 
     // 1. Having NO skilling tool in weapon, Tool Belt, or Bag blocks fishing, woodcutting, and mining!
+    const rodNode = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.id === 'fish_mirror_shallow_1')!;
+    const oakNode = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.id === 'tree_oak_1')!;
     hero.zoneId = 'mirrorlake';
-    hero.x = 19;
-    hero.y = 10;
+    hero.x = rodNode.x - 1;
+    hero.y = rodNode.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 800);
     expect(hero.activeSkill).toBeNull();
     expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('rod'))).toBe(true);
 
     hero.zoneId = 'whisperwood';
-    hero.x = 5;
-    hero.y = 14;
+    hero.x = oakNode.x - 1;
+    hero.y = oakNode.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 850);
     expect(hero.activeSkill).toBeNull();
@@ -5417,8 +5414,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 2b. Carrying tools in Bag (sword still equipped) auto-uses the right tool without swapping out the sword!
     hero.zoneId = 'mirrorlake';
-    hero.x = 19;
-    hero.y = 10;
+    hero.x = rodNode.x - 1;
+    hero.y = rodNode.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1000);
     expect(hero.activeSkill).toBe('fishing');
@@ -5426,8 +5423,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'fishing_cancel' }, 1050);
 
     hero.zoneId = 'whisperwood';
-    hero.x = 5;
-    hero.y = 14;
+    hero.x = oakNode.x - 1;
+    hero.y = oakNode.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 1100);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -5451,8 +5448,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 4. Equipping Wooden Fishing Pole swaps starter sword to bag -> Fishing works! Swapping back cancels active skilling!
     hero.zoneId = 'mirrorlake';
-    hero.x = 19;
-    hero.y = 10;
+    hero.x = rodNode.x - 1;
+    hero.y = rodNode.y + 1;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'legacy_pole' }, 1400);
     expect(hero.equipment.weapon?.id).toBe('legacy_pole');
     expect(getEquippedSkillingTool(hero)?.toolKind).toBe('fishing_pole');
@@ -5563,14 +5560,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const idleMsgs: ServerMessage[] = [];
     const observer = await idleWorld.addPlayer('CalmWatcher', 'ranger', (m) => idleMsgs.push(m));
     observer.level = 40;
-    observer.x = 22;
-    observer.y = 8;
-    observer.x = 21;
-    observer.y = 30;
-    idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
-    observer.x = 24;
-    observer.y = 9;
-    idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    observer.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    idleWorld.handleMessage(observer.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     idleWorld.tick(1050);
 
     type MonDebug = {
@@ -5623,12 +5614,8 @@ describe('Lutik MMORPG Core Systems', () => {
     runner.level = 40;
     runner.hp = 500;
     runner.maxHp = 500;
-    runner.x = 21;
-    runner.y = 30;
-    chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
-    runner.x = 24;
-    runner.y = 9;
-    chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    runner.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    chaseWorld.handleMessage(runner.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     chaseWorld.tick(1050);
 
     const chaseZone = (chaseWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('sunken_catacombs')!;
@@ -5748,12 +5735,8 @@ describe('Lutik MMORPG Core Systems', () => {
     ranger.level = 40;
     ranger.hp = 400;
     ranger.maxHp = 400;
-    ranger.x = 21;
-    ranger.y = 30;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
-    ranger.x = 24;
-    ranger.y = 9;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    ranger.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     world.tick(1050);
 
     type MobDebug = {
@@ -5852,12 +5835,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // 2. Briar Spider with rng < rangedHoldChance decides NOT to approach; with rng >= rangedHoldChance stops at preferredRange (4.6)
     const holdSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.1);
     const holdHero = await holdSpiderWorld.addPlayer('SpiderHold', 'ranger', () => {});
-    holdHero.x = 42;
-    holdHero.y = 15;
-    holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
-    holdHero.x = 66;
-    holdHero.y = 22;
-    holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
+    holdHero.discoveredZones = ['valenhold', 'briarwood_thicket'];
+    holdSpiderWorld.handleMessage(holdHero.id, { type: 'fast_travel', targetZoneId: 'briarwood_thicket' }, 1000);
     holdSpiderWorld.tick(1050);
     const hZone = (holdSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('briarwood_thicket')!;
     const holdSpider = Array.from(hZone.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
@@ -5879,12 +5858,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const advanceSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.9);
     const advHero = await advanceSpiderWorld.addPlayer('SpiderAdv', 'ranger', () => {});
-    advHero.x = 42;
-    advHero.y = 15;
-    advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
-    advHero.x = 66;
-    advHero.y = 22;
-    advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
+    advHero.discoveredZones = ['valenhold', 'briarwood_thicket'];
+    advanceSpiderWorld.handleMessage(advHero.id, { type: 'fast_travel', targetZoneId: 'briarwood_thicket' }, 1000);
     advanceSpiderWorld.tick(1050);
     const aZone = (advanceSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('briarwood_thicket')!;
     const advSpider = Array.from(aZone.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
@@ -6013,7 +5988,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);
-    expect(areas.some((a) => a.location?.includes('Mirrorlake Shores'))).toBe(true);
+    expect(areas.some((a) => a.location?.includes('Mirrorlake'))).toBe(true);
     expect(areas.some((a) => a.location?.includes('Starlight Cove'))).toBe(true);
 
     const catches = fishing.entries.filter((e) => e.category === 'catches');
@@ -6085,15 +6060,15 @@ describe('Lutik MMORPG Core Systems', () => {
       if (m.id !== skel.id && m.id !== boar.id) meadows.monsters.delete(m.id);
     }
 
-    // 1. Simulate both monsters having chased the hero all the way to the west entrance portal (x=3, y=22)
+    // 1. Simulate both monsters having chased the hero all the way to the west entrance portal (x=3, y=28)
     skel.x = 3.2;
-    skel.y = 22.0;
+    skel.y = 28.0;
     skel.targetPlayerId = hero.id;
     skel.tauntedById = hero.id;
     skel.threatTable.set(hero.id, 120);
 
     boar.x = 3.8;
-    boar.y = 22.4;
+    boar.y = 28.4;
     boar.targetPlayerId = hero.id;
     boar.chargeState = 'charging';
     boar.threatTable.set(hero.id, 90);
@@ -6101,13 +6076,13 @@ describe('Lutik MMORPG Core Systems', () => {
     // Advance server tick clock to 2000ms right before exiting so subsequent 100ms ticks measure real 100ms walk steps
     world.tick(2000);
     skel.x = 3.2;
-    skel.y = 22.0;
+    skel.y = 28.0;
     boar.x = 3.8;
-    boar.y = 22.4;
+    boar.y = 28.4;
 
-    // Hero exits Whispering Meadows back to Valenhold via west portal
+    // Hero exits West Meadows back to Valenhold via west portal
     hero.x = 1.5;
-    hero.y = 22.0;
+    hero.y = 28.0;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 2000);
     expect(hero.zoneId).toBe('valenhold');
 
@@ -6146,13 +6121,13 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 49_000);
     expect(hero.zoneId).toBe('meadows');
     skel.x = 3.2;
-    skel.y = 22.0;
+    skel.y = 28.0;
     skel.targetPlayerId = hero.id;
     skel.threatTable.set(hero.id, 60);
 
     // Leave to Valenhold, wait only 800ms (still near entrance while walking back), then step right back in!
     hero.x = 1.5;
-    hero.y = 22.0;
+    hero.y = 28.0;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 50_000);
     for (let t = 50_100; t <= 50_800; t += 100) world.tick(t);
     expect(skel.returningToSpawn).toBe(true);
@@ -6167,7 +6142,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
       expect(skel.targetPlayerId).toBeNull();
     }
-    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThan(Math.hypot(3.2 - skel.homeX, 22.0 - skel.homeY));
+    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThan(Math.hypot(3.2 - skel.homeX, 28.0 - skel.homeY));
 
     // Deliberately attacking a returning monster still re-pulls its attention cleanly!
     hero.x = skel.x - 1.0;
@@ -6191,7 +6166,7 @@ describe('Lutik MMORPG Core Systems', () => {
     skel.targetPlayerId = hero.id;
 
     hero.x = 1.5;
-    hero.y = 22.0;
+    hero.y = 28.0;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 54_000);
     expect(skel.threatTable.has(hero.id)).toBe(false);
     expect(skel.targetPlayerId).toBe(ally.id);
@@ -6209,12 +6184,8 @@ describe('Lutik MMORPG Core Systems', () => {
     runner.hp = runner.maxHp = 900;
     tank.hp = tank.maxHp = 900;
 
-    runner.x = 21;
-    runner.y = 30;
-    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
-    runner.x = 24;
-    runner.y = 9;
-    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    runner.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    world.handleMessage(runner.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     expect(runner.zoneId).toBe('sunken_catacombs');
     world.tick(1050);
 
@@ -6256,12 +6227,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.threatTable.has(runner.id)).toBe(true);
 
     // 2. Another player enters the zone and pulls aggro via Knight Provoking Taunt -> switches cleanly!
-    tank.x = 21;
-    tank.y = 30;
-    world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 4180);
-    tank.x = 24;
-    tank.y = 9;
-    world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 4200);
+    tank.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    world.handleMessage(tank.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 4200);
     tank.x = skel.x - 1.5;
     tank.y = skel.y;
     world.handleMessage(tank.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 4250);
@@ -6522,18 +6489,10 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.hp = knight.maxHp = 500;
     wizard.hp = wizard.maxHp = 500;
 
-    knight.x = 21;
-    knight.y = 30;
-    wizard.x = 21;
-    wizard.y = 30;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
-    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
-    knight.x = 24;
-    knight.y = 9;
-    wizard.x = 24;
-    wizard.y = 9;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
-    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    knight.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    wizard.discoveredZones = ['valenhold', 'sunken_catacombs'];
+    world.handleMessage(knight.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
+    world.handleMessage(wizard.id, { type: 'fast_travel', targetZoneId: 'sunken_catacombs' }, 1000);
     world.tick(1050);
 
     type MonRef = { id: string; templateId: string; x: number; y: number };
@@ -7126,9 +7085,9 @@ describe('Lutik MMORPG Core Systems', () => {
       expect(species.size, `${zoneId} species variety`).toBeLessThanOrEqual(3);
     }
 
-    // 2. Whispering Meadows (exploration-scale 68x46 starter zone) has ZERO skeletons and 20 grouped mobs (10 Slimes + 10 Boars)
+    // 2. West Meadows (exploration-scale 82x56 starter zone) has ZERO skeletons and 24 grouped mobs
     const meadowSpecies = new Set(OVERWORLD_BLUEPRINTS.meadows.spawns.map((s) => s.templateId));
-    expect(OVERWORLD_BLUEPRINTS.meadows.spawns.length).toBe(20);
+    expect(OVERWORLD_BLUEPRINTS.meadows.spawns.length).toBe(24);
     expect(meadowSpecies.has('meadow_skeleton')).toBe(false);
     expect(meadowSpecies.has('crypt_skeleton')).toBe(false);
     expect(meadowSpecies.has('bone_archer')).toBe(false);
@@ -7140,9 +7099,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const catacombSpecies = new Set(OVERWORLD_BLUEPRINTS.sunken_catacombs.spawns.map((s) => s.templateId));
     expect(catacombSpecies).toEqual(new Set(['meadow_skeleton', 'crypt_skeleton', 'bone_archer']));
 
-    // 4. All 21 overworld zones exist on the World Map with non-overlapping coordinates
-    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(21);
-    expect(WORLD_MAP_ZONES.length).toBe(21);
+    // 4. All 25 overworld zones exist on the World Map with non-overlapping coordinates
+    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(25);
+    expect(WORLD_MAP_ZONES.length).toBe(25);
 
     // 5. Cooperative Party Quest Dungeons retain higher enemy density (>= 8 Stage 1 spawns) for multi-player groups
     for (const pq of Object.values(PQ_DEFINITIONS)) {
@@ -7171,9 +7130,12 @@ describe('Lutik MMORPG Core Systems', () => {
     });
     expect(legacyLoaded.xpToNext).toBe(xpForNextLevel(4));
 
+    explorer.level = 80;
     const desertBranch: Array<{ portalId: string; expectedZone: string }> = [
       { portalId: 'portal_to_meadows', expectedZone: 'meadows' },
-      { portalId: 'portal_meadows_briarwood', expectedZone: 'briarwood_thicket' },
+      { portalId: 'portal_meadows_sunbrook', expectedZone: 'sunbrook_crossing' },
+      { portalId: 'portal_sunbrook_briarwood', expectedZone: 'briarwood_thicket' },
+      { portalId: 'portal_briarwood_chapel_grounds', expectedZone: 'briarwood_chapel_grounds' },
       { portalId: 'portal_briarwood_goblin', expectedZone: 'goblin_outpost' },
       { portalId: 'portal_goblin_catacombs', expectedZone: 'sunken_catacombs' },
       { portalId: 'portal_catacombs_ruins', expectedZone: 'ruins' },
@@ -7199,7 +7161,9 @@ describe('Lutik MMORPG Core Systems', () => {
     t += 200;
     expect(explorer.zoneId).toBe('valenhold');
     const alpineBranch: Array<{ portalId: string; expectedZone: string }> = [
-      { portalId: 'portal_to_ironpeak', expectedZone: 'ironpeak' },
+      { portalId: 'portal_to_whisperwood', expectedZone: 'whisperwood' },
+      { portalId: 'portal_whisperwood_highland', expectedZone: 'highland_watch' },
+      { portalId: 'portal_highland_ironpeak', expectedZone: 'ironpeak' },
       { portalId: 'portal_ironpeak_frostpeak', expectedZone: 'frostpeak_summit' },
       { portalId: 'portal_frostpeak_glacier', expectedZone: 'glacier_ridge' },
       { portalId: 'portal_glacier_caldera', expectedZone: 'obsidian_caldera' },
@@ -7238,9 +7202,15 @@ describe('Lutik MMORPG Core Systems', () => {
           (rp) => rp.style !== 'door' && rp.style !== 'boat' && rp.style !== 'lair' && rp.targetZoneId === zoneId
         );
         expect(rev, `${zoneId} -> ${p.targetZoneId} must have a reciprocal return portal`).toBeTruthy();
-        expect(rev!.edge, `${zoneId} (${p.edge}) <-> ${p.targetZoneId} (${rev!.edge}) must use opposite cardinal edges`).toBe(
-          oppositeEdge[p.edge ?? '']
-        );
+        // Two scenic Heartland loop crossroads intentionally curve 90° (Whisperwood E <-> Sunbrook N, Quarry E <-> Sunbrook S)
+        const edgePairKey = [zoneId, p.targetZoneId].sort().join('::');
+        const isScenicHeartlandBend =
+          edgePairKey === 'sunbrook_crossing::whisperwood' || edgePairKey === 'meadows_quarry::sunbrook_crossing';
+        if (!isScenicHeartlandBend) {
+          expect(rev!.edge, `${zoneId} (${p.edge}) <-> ${p.targetZoneId} (${rev!.edge}) must use opposite cardinal edges`).toBe(
+            oppositeEdge[p.edge ?? '']
+          );
+        }
         adj.get(zoneId)!.add(p.targetZoneId);
         portalEdgeKeys.add([zoneId, p.targetZoneId].sort().join('::'));
       }
@@ -10008,9 +9978,10 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 900);
     expect(hero.zoneId).toBe('mirrorlake');
 
-    // Stand beside fish_mirror_shallow_2 (Net Shoal, requiredToolStyle: 'net') on East Main Pier at (20, 11)
-    hero.x = 20;
-    hero.y = 11;
+    // Stand beside fish_mirror_shallow_2 (Net Shoal, requiredToolStyle: 'net') on Mirrorlake Harbor Pier
+    const netSpot = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.id === 'fish_mirror_shallow_2')!;
+    hero.x = netSpot.x;
+    hero.y = netSpot.y - 1;
     hero.equipment.weapon = createItemInstance('riverwood_rod', { id: 'rod_equipped', quantity: 1 });
     hero.inventory = [];
 
@@ -10086,8 +10057,9 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('oak_log', { id: 'cook_oak2', quantity: 1 }),
       createItemInstance('oak_log', { id: 'cook_oak3', quantity: 1 })
     ];
-    hero.x = 27;
-    hero.y = 15; // Next to Mirrorlake Lakeside Hearth (27, 14)
+    const lakeFire = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.id === 'campfire_mirrorlake')!;
+    hero.x = lakeFire.x;
+    hero.y = lakeFire.y + 1;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, 7000);
     let cookT = 7000;
     for (let step = 0; step < 6 && hero.activeSkill === 'cooking' && typeof hero.skillAnimUntil === 'number'; step++) {
@@ -10098,8 +10070,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch' && i.quantity === 2)).toBe(true);
 
     // 6. Bank Vault stacks OSRS non-stackable raw fish into 1 bank slot & unpacks back to individual bag slots on withdraw!
-    hero.x = 30;
-    hero.y = 10;
+    const mlToTown = OVERWORLD_BLUEPRINTS.mirrorlake.map.portals.find((p) => p.id === 'portal_mirrorlake_town')!;
+    hero.x = mlToTown.x;
+    hero.y = mlToTown.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, cookT + 200);
     expect(hero.zoneId).toBe('valenhold');
     hero.x = 9;
@@ -10175,9 +10148,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(rookie.xp).toBe(340);
 
     // Verify 4x Fishing Skill XP scales cleanly on test server (1 Raw Silver Perch = 25 * 4 = 100 Fishing XP -> Lv.2 in 1 catch!)
+    const rodSpot = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.id === 'fish_mirror_shallow_1')!;
     rookie.zoneId = 'mirrorlake';
-    rookie.x = 19;
-    rookie.y = 10;
+    rookie.x = rodSpot.x - 1;
+    rookie.y = rodSpot.y + 1;
     rookie.equipment.weapon = createItemInstance('wooden_fishing_pole', { id: 'fast_pole', quantity: 1 });
     msgs.length = 0;
     testWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 3000);

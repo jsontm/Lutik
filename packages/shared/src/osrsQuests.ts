@@ -138,8 +138,8 @@ export const QUEST_WORLD_PROPS: ReadonlyArray<QuestWorldPropDef> = [
   {
     id: 'prop_whisperwood_hollow_stump',
     zoneId: 'whisperwood',
-    x: 37,
-    y: 19,
+    x: 48,
+    y: 28,
     name: 'Mossy Carved Stump',
     visualKind: 'hollow_stump',
     examineText: 'An ancient oak stump etched with the faded crest of Valenhold’s founders. Its center is hollowed out beneath thick moss.',
@@ -207,8 +207,8 @@ export const QUEST_WORLD_PROPS: ReadonlyArray<QuestWorldPropDef> = [
   {
     id: 'prop_mirrorlake_bell',
     zoneId: 'mirrorlake',
-    x: 21,
-    y: 10,
+    x: 24,
+    y: 18,
     name: 'Mirrorlake Fog-Bell',
     visualKind: 'pier_bell',
     examineText: 'A weathered bronze fog-bell hanging above the East Pier timber post. Its iron tongue snapped off in last winter’s gale.',

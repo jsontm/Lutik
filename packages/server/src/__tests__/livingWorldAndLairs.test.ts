@@ -130,7 +130,7 @@ describe('Living World Overhaul — Natural Borders, Mixed Choppable Trees, 7 Mi
       { npcId: 'npc_prospector_durn', zoneId: 'ironpeak', questId: 'quest_lair_prospector_shaft', lairId: 'lair_prospector_shaft' },
       { npcId: 'npc_scout_mara', zoneId: 'sunbrook_crossing', questId: 'quest_lair_goblin_hut', lairId: 'lair_goblin_hut' },
       { npcId: 'npc_ranger_kaelen', zoneId: 'briarwood_thicket', questId: 'quest_lair_spider_hollow', lairId: 'lair_spider_hollow' },
-      { npcId: 'npc_warden_sylvi', zoneId: 'blightwood_glade', questId: 'quest_lair_blight_burrow', lairId: 'lair_blight_burrow' }
+      { npcId: 'npc_warden_sylvi', zoneId: 'blightwood_outskirts', questId: 'quest_lair_blight_burrow', lairId: 'lair_blight_burrow' }
     ];
 
     for (const entry of wildNpcs) {
@@ -162,9 +162,10 @@ describe('Living World Overhaul — Natural Borders, Mixed Choppable Trees, 7 Mi
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     expect(hero.zoneId).toBe('meadows');
 
-    // Step up to Old Mill Cellar entrance (31, 15) inside the Old Mill stone courtyard and enter
-    hero.x = 31.2;
-    hero.y = 15.2;
+    // Step up to Old Mill Cellar entrance inside the Watchtower Ruins stone courtyard and enter
+    const millPortal = OVERWORLD_BLUEPRINTS.meadows.map.portals.find((p) => p.id === 'portal_enter_lair_mill_cellar')!;
+    hero.x = millPortal.x;
+    hero.y = millPortal.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_lair_mill_cellar' }, 2500);
     expect(hero.zoneId).toBe('lair_mill_cellar');
 

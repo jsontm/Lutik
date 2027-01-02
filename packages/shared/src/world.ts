@@ -11163,20 +11163,35 @@ export class GameWorld {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
     } else if (
       (npc.id.startsWith('npc_tut_') && npc.role !== 'healer' && npc.role !== 'merchant') ||
-      npc.id === 'npc_finn_boathouse'
+      npc.id === 'npc_finn_boathouse' ||
+      npc.id === 'npc_harbor_warden'
     ) {
       const firstMeeting = buildServiceFirstMeetingDialogue(sp.state, npc);
       if (firstMeeting) {
+        const isWarden = npc.id === 'npc_harbor_warden';
         sp.send({
           type: 'npc_dialogue',
           payload: {
             ...firstMeeting,
+            questBadge: isWarden ? 'Landfall Welcome' : firstMeeting.questBadge,
             autoOpenService: false,
-            choices: [{ id: 'close', label: 'See you around!', action: 'close', tone: 'primary' }]
+            choices: [
+              {
+                id: 'close',
+                label: isWarden ? 'Thank you, Warden — onward to Valenhold!' : 'See you around!',
+                action: 'close',
+                tone: 'primary'
+              }
+            ]
           }
         });
       } else {
-        const badgeLabel = npc.id === 'npc_finn_boathouse' ? "Barnaby's Boathouse" : 'Starfall Isle';
+        const badgeLabel =
+          npc.id === 'npc_finn_boathouse'
+            ? "Barnaby's Boathouse"
+            : npc.id === 'npc_harbor_warden'
+              ? 'Mirrorlake Harbor'
+              : 'Starfall Isle';
         const chatBeats = getNpcCasualChatBeats(
           { name: sp.state.name, classId: sp.state.classId },
           npc.id
@@ -16858,10 +16873,35 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: skipped
-        ? `Welcome to Valenhold Haven! The realm is yours — check the Valenhold Task Board for paid work, talk to Bram by the plaza, or head east into Whispering Meadows!${toolsNote}`
-        : `Landfall at Mirrorlake Harbor! (+60g & +100 XP) Follow the harbor road east through the West Gate into Valenhold Haven — your Starfall weapon came ashore with you!${toolsNote}`,
+        ? `Welcome to Valenhold Haven! The realm is yours — check the Valenhold Task Board for paid work, talk to Bram by the plaza, or head east into West Meadows!${toolsNote}`
+        : `Landfall at Mirrorlake Harbor! (+60g & +100 XP) Warden Halden greets you on the pier — follow the lantern road east into Valenhold Haven!${toolsNote}`,
       tone: 'success'
     });
+    if (!skipped) {
+      const mirrorlakeZone = this.zones.get('mirrorlake');
+      const wardenNpc = mirrorlakeZone?.map.npcs.find((n) => n.id === 'npc_harbor_warden');
+      if (wardenNpc) {
+        const landfallDialogue = buildServiceFirstMeetingDialogue(sp.state, wardenNpc);
+        if (landfallDialogue) {
+          sp.send({
+            type: 'npc_dialogue',
+            payload: {
+              ...landfallDialogue,
+              questBadge: 'Landfall Welcome',
+              autoOpenService: false,
+              choices: [
+                {
+                  id: 'close',
+                  label: 'Thank you, Warden — onward to Valenhold!',
+                  action: 'close',
+                  tone: 'primary'
+                }
+              ]
+            }
+          });
+        }
+      }
+    }
     void this.store.save(sp.state);
   }
 

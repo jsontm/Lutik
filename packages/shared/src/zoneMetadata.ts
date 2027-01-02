@@ -38,7 +38,7 @@ export function isTutorialZoneId(zoneId: string | undefined | null): boolean {
 }
 export const PLAYER_SPEED_TILES_PER_SEC = 1.78;
 /** Mainland arrival pier in Mirrorlake Shores where the Starfall Caravel moors beside the eastbound road to Valenhold. */
-export const MIRRORLAKE_HARBOR_SPAWN = { x: 17, y: 10 } as const;
+export const MIRRORLAKE_HARBOR_SPAWN = { x: 26, y: 18 } as const;
 /** Central Fountain Plaza spawn inside landlocked Valenhold Haven. */
 export const VALENHOLD_PLAZA_SPAWN = { x: 22, y: 17 } as const;
 /** @deprecated Use MIRRORLAKE_HARBOR_SPAWN (Starfall Caravel now arrives at coastal Mirrorlake Harbor Pier). */
@@ -63,17 +63,18 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   mirrorlake: {
     id: 'mirrorlake',
-    name: 'Mirrorlake Shores',
-    subtitle: "Coastal Harbor & Cove • Caravel Pier, Barnaby's Boathouse & Fishing Piers",
+    name: 'Mirrorlake Harbor',
+    subtitle: "Coastal Harbor & Bay • Caravel Pier, Warden Halden, Barnaby's Boathouse & Starlight Charter",
     isSafeZone: true,
     isInterior: false,
     npcs: [
+      { id: 'npc_harbor_warden', name: 'Warden Halden', role: 'explorer' },
       { id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }
     ]
   },
   whisperwood: {
     id: 'whisperwood',
-    name: 'Whisperwood Grove',
+    name: 'Whisperwood Edge',
     subtitle: 'Peaceful Forest • Sunlit Timberlands, Silver Stream & Rowan’s Logging Camp',
     isSafeZone: true,
     isInterior: false,
@@ -81,10 +82,18 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }
     ]
   },
+  highland_watch: {
+    id: 'highland_watch',
+    name: 'Highland Watch & Timberline',
+    subtitle: 'Era 1 Alpine Ridge • Lv. 5–12 Ruined Watchpost, Cascade Crossing & Timberline Wolves',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
   ironpeak: {
     id: 'ironpeak',
-    name: 'Ironpeak Quarry',
-    subtitle: 'Peaceful Quarry • Deep Ore Seams, East Blast Smelter & Quarry Forge',
+    name: 'Ironpeak Foothills',
+    subtitle: 'Mining Foothills • Switchback Quarry, Blast Smelter, Rune Monoliths & Mountain Lift Hub',
     isSafeZone: true,
     isInterior: false,
     npcs: [
@@ -94,7 +103,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   ironpeak_depths: {
     id: 'ironpeak_depths',
-    name: 'Ironpeak Deep Shafts',
+    name: 'Ironpeak Deep Mines',
     subtitle: 'Era 1 Wild Cavern • Lv. 10–15 Rich Mithril/Iron Galleries, Crystal Pool & Rune Shafts',
     isSafeZone: false,
     isInterior: false,
@@ -103,7 +112,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   starlight_cove: {
     id: 'starlight_cove',
     name: 'Starlight Cove',
-    subtitle: 'Quest-Unlocked Sanctuary • Deep Waters & Ancient Elderwoods',
+    subtitle: 'Quest-Unlocked Sanctuary • Moonlit Piers, Ancient Elderwoods & 0%-Burn Starlight Kitchen',
     isSafeZone: true,
     isInterior: false,
     npcs: []
@@ -118,8 +127,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   meadows: {
     id: 'meadows',
-    name: 'Whispering Meadows',
-    subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Shallows, Old Mill & Boar Wallows',
+    name: 'West Meadows & Old Mill',
+    subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Lagoon, Old Mill, Heartland Trail & Boar Thickets',
     isSafeZone: false,
     isInterior: false,
     npcs: [
@@ -127,31 +136,55 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'npc_goblin_snag', name: 'Sneaky Snag', role: 'explorer' }
     ]
   },
+  meadows_quarry: {
+    id: 'meadows_quarry',
+    name: 'Meadows Bronze Quarry',
+    subtitle: 'Era 1 Open-Pit Quarry • Lv. 2–5 Stepped Copper & Tin Terraces, Sluices & Quarry Shack',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
   sunbrook_crossing: {
     id: 'sunbrook_crossing',
-    name: 'Sunbrook Crossing',
-    subtitle: 'Era 1 River Valley & Orchards • Lv. 4–10 Multi-Skill Fishing, Ore Bluffs & Timber',
+    name: 'Sunbrook Village & Crossing',
+    subtitle: 'Era 1 River Hamlet • Lv. 4–10 Arched River Bridges, Cottage, Ore Bluffs & Raider Hut',
     isSafeZone: false,
     isInterior: false,
     npcs: [{ id: 'npc_scout_mara', name: 'Scout Mara', role: 'explorer' }]
   },
   briarwood_thicket: {
     id: 'briarwood_thicket',
-    name: 'Briarwood Thicket',
-    subtitle: 'Era 1 Deep Woodland • Lv. 9–16 Spider Hollow, Wolf Ridge & Moss Troll Stronghold',
+    name: "Briarwood Gate & King's Road",
+    subtitle: 'Era 1 Deep Woodland • Lv. 9–14 Shaded Spring, Ranger Kaelen’s Camp & Canopy Ridge',
     isSafeZone: false,
     isInterior: false,
     npcs: [
       { id: 'npc_ranger_kaelen', name: 'Ranger Kaelen', role: 'explorer' }
     ]
   },
-  blightwood_glade: {
-    id: 'blightwood_glade',
-    name: 'Blightwood Glade',
-    subtitle: 'Era 1 Ancient Ruin Hollow • Lv. 13–18 Elderwood Ring, Rune Monoliths & Deep Moat',
+  briarwood_chapel_grounds: {
+    id: 'briarwood_chapel_grounds',
+    name: 'Briarwood Chapel & Hollow',
+    subtitle: 'Era 1 Haunted Sanctum • Lv. 11–16 Ruined Chapel, Spider Hollow & Guarded Frontier Gate',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  blightwood_outskirts: {
+    id: 'blightwood_outskirts',
+    name: 'Blightwood Outskirts',
+    subtitle: 'Era 1 Twilight Edge • Lv. 13–17 Crooked Fences, Warden Sylvi’s Ward-Ring & Fen Roots',
     isSafeZone: false,
     isInterior: false,
     npcs: [{ id: 'npc_warden_sylvi', name: 'Warden Sylvi', role: 'explorer' }]
+  },
+  blightwood_glade: {
+    id: 'blightwood_glade',
+    name: 'Blightwood Heart',
+    subtitle: 'Era 1 Climax Dark Forest • Lv. 15–20 Aqueduct Ruins, Ancient Stone Sanctum & Deep Moat',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
   },
   goblin_outpost: {
     id: 'goblin_outpost',
@@ -432,7 +465,7 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_whisper_hollow: 'whisperwood',
   lair_prospector_shaft: 'ironpeak',
   lair_goblin_hut: 'sunbrook_crossing',
-  lair_spider_hollow: 'briarwood_thicket',
+  lair_spider_hollow: 'briarwood_chapel_grounds',
   lair_blight_burrow: 'blightwood_glade'
 };
 
@@ -452,7 +485,7 @@ export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   valenhold_archery_tower: 'valenhold',
   mirrorlake_boathouse: 'mirrorlake',
   meadows_old_mill: 'meadows',
-  briarwood_chapel: 'briarwood_thicket'
+  briarwood_chapel: 'briarwood_chapel_grounds'
 };
 
 /** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */
@@ -524,6 +557,8 @@ export function getZoneSignpostTheme(
     case 'sunbrook_crossing':
     case 'whisperwood':
     case 'briarwood_thicket':
+    case 'briarwood_chapel_grounds':
+    case 'blightwood_outskirts':
     case 'blightwood_glade':
     case 'goblin_outpost':
       return 'wood';
@@ -538,6 +573,8 @@ export function getZoneSignpostTheme(
       return 'ice';
     case 'ironpeak':
     case 'ironpeak_depths':
+    case 'meadows_quarry':
+    case 'highland_watch':
       return 'stone';
     case 'sunscorched_dunes':
     case 'mirage_canyon':

@@ -198,11 +198,8 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     const world = new GameWorld(new MemoryCharacterStore(), makeSeededRng(11));
     const msgs: ServerMessage[] = [];
     const player = await world.addPlayer('PouchSmith', 'knight', (m) => msgs.push(m));
-    const toIronpeak = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_ironpeak')!;
-    player.zoneId = 'valenhold';
-    player.x = toIronpeak.x;
-    player.y = toIronpeak.y;
-    world.handleMessage(player.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
+    player.discoveredZones = ['valenhold', 'ironpeak'];
+    world.handleMessage(player.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1000);
     expect(player.zoneId).toBe('ironpeak');
 
     const smelter = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;
@@ -229,10 +226,8 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     expect(getResourcePouchUsed(player.resourcePouches, 'ore')).toBeLessThan(4);
 
     // Move player back to Valenhold -> Bank and test 1-tap Deposit Raw (empties both Pouches & Backpack materials!)
-    const toTown = OVERWORLD_BLUEPRINTS.ironpeak.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
-    player.x = toTown.x;
-    player.y = toTown.y;
-    world.handleMessage(player.id, { type: 'use_portal', portalId: toTown.id }, smeltDoneAt + 500);
+    player.fastTravelReadyAt = 0;
+    world.handleMessage(player.id, { type: 'fast_travel', targetZoneId: 'valenhold' }, smeltDoneAt + 500);
     const toBank = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_enter_valenhold_bank')!;
     player.x = toBank.x;
     player.y = toBank.y;
@@ -258,7 +253,6 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     const copperNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find(
       (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
     )!;
-    const toIronpeak = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_ironpeak')!;
 
     const msgs1: ServerMessage[] = [];
     const msgs2: ServerMessage[] = [];
@@ -266,10 +260,8 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     const p2 = await world.addPlayer('MinerTwo', 'knight', (m) => msgs2.push(m));
 
     for (const p of [p1, p2]) {
-      p.zoneId = 'valenhold';
-      p.x = toIronpeak.x;
-      p.y = toIronpeak.y;
-      world.handleMessage(p.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
+      p.discoveredZones = ['valenhold', 'ironpeak'];
+      world.handleMessage(p.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1000);
       p.x = copperNode.x;
       p.y = copperNode.y + 1;
       p.skills.mining.level = 12;

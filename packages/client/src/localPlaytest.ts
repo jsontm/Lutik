@@ -83,15 +83,23 @@ const ENDGAME_UNLOCK_QUEST_IDS = [
 
 const MIDGAME_DISCOVERED_ZONES = [
   'valenhold',
+  'mirrorlake',
+  'whisperwood',
+  'highland_watch',
+  'ironpeak',
+  'ironpeak_depths',
   'meadows',
+  'meadows_quarry',
+  'sunbrook_crossing',
   'briarwood_thicket',
+  'briarwood_chapel_grounds',
+  'blightwood_outskirts',
+  'blightwood_glade',
+  'goblin_outpost',
   'ruins',
   'sunken_catacombs',
   'ashen_citadel',
-  'sunscorched_dunes',
-  'mirrorlake',
-  'whisperwood',
-  'ironpeak'
+  'sunscorched_dunes'
 ] as const;
 
 function buildShowcaseHero(config: {
@@ -924,6 +932,7 @@ class LocalPlaytestStore implements CharacterStore {
           knight.state.dir = 'up';
           knight.state.aimX = 0;
           knight.state.aimY = -1;
+          knight.state.discoveredZones = Object.keys(OVERWORLD_BLUEPRINTS);
           knight.updatedAt = Date.now();
         }
       }
@@ -987,6 +996,33 @@ class LocalPlaytestStore implements CharacterStore {
         }
       }
       const preset = params.get('ptPreset');
+      if (preset === 'landfall_halden') {
+        const rookie = this.entries.get('pt_meadow_rookie');
+        if (rookie) {
+          const p = rookie.state;
+          p.name = 'StarfallTraveler';
+          p.classId = 'knight';
+          p.basicAttackId = 'basic_knight_slash';
+          p.level = 5;
+          p.xpToNext = xpForNextLevel(5);
+          p.zoneId = 'mirrorlake';
+          p.x = 32;
+          p.y = 18;
+          p.dir = 'right';
+          p.aimX = 1;
+          p.aimY = 0;
+          p.metNpcIds = [];
+          p.quests = {};
+          p.discoveredZones = ['mirrorlake', 'valenhold'];
+          const st = computePlayerStats(p);
+          p.maxHp = st.maxHp;
+          p.hp = st.maxHp;
+          p.maxMp = st.maxMp;
+          p.mp = st.maxMp;
+          rookie.updatedAt = Date.now();
+        }
+        return;
+      }
       if (preset === 'elara_dialogue' || preset === 'hilda_dialogue' || preset === 'nw_corner') {
         const rookie = this.entries.get('pt_meadow_rookie');
         if (rookie) {

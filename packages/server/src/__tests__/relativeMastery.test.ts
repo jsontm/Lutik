@@ -298,8 +298,9 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       axe: createItemInstance('iron_hatchet', { id: 'axe_1' })
     };
 
-    // 1. Starter Oak Tree (Lv.1) in Valenhold Park: brisk consistent axe rhythm (~1.00s) with slow Novice log-split rate (6%)!
-    const oakNode = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'tree')!;
+    // 1. Starter Oak Tree (Lv.1) in Whisperwood Edge: brisk consistent axe rhythm (~1.00s) with slow Novice log-split rate (6%)!
+    hero.zoneId = 'whisperwood';
+    const oakNode = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.tierId === 'oak_tree')!;
     hero.x = oakNode.x - 1;
     hero.y = oakNode.y;
 
@@ -317,11 +318,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(1);
     expect(hero.skills.woodcutting.xp).toBeGreaterThanOrEqual(20);
 
-    // 2. Stronger tree (Weeping Willow, Lv.25 in Whisperwood Grove): holds 3–5 logs, harvests while standing!
-    hero.x = 34;
-    hero.y = 1;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, 3000);
-    expect(hero.zoneId).toBe('whisperwood');
+    // 2. Stronger tree (Weeping Willow, Lv.25 in Whisperwood Edge): holds 3–5 logs, harvests while standing!
     hero.skills.woodcutting.level = 25;
     hero.skills.woodcutting.xp = 0;
     hero.skills.woodcutting.xpToNext = 5000;
@@ -361,6 +358,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       startOnTutorial: true,
       skipTutorial: true
     });
+    rookie.zoneId = 'whisperwood';
     rookie.skills.woodcutting.level = 1;
     rookie.skills.woodcutting.xp = 0;
     rookie.toolBelt = {

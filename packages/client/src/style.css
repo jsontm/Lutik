@@ -12720,7 +12720,8 @@ button {
 }
 
 /* Seamless touching Continent Region territory borders & hover/click highlight (clean solid strokes, zero dashes) */
-.worldmap-regions-svg {
+.worldmap-regions-svg,
+.worldmap-roads-svg {
   position: absolute;
   inset: 0;
   width: 100%;

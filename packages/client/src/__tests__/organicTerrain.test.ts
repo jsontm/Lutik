@@ -11,12 +11,9 @@ import {
   isArchitecturalOverlayTile
 } from '../organicTerrain';
 import {
-  BRIARWOOD_BUILDINGS,
-  MEADOWS_BUILDINGS,
-  MIRRORLAKE_BUILDINGS,
   STARFALL_HARBOR_BUILDINGS,
-  STARFALL_LANDING_BUILDINGS,
-  VALENHOLD_BUILDINGS
+  VALENHOLD_BUILDINGS,
+  getZoneBuildings
 } from '../scenery';
 
 function makeStubContext(): CanvasRenderingContext2D {
@@ -254,15 +251,20 @@ describe('Continuous Sub-Tile 16-Bit Organic Terrain Baker', () => {
     expect(harborGroundMap.get('24,9')).toBe('stone');
     expect(harborGroundMap.get('24,8')).toBe('sand');
 
-    // Audit EVERY building across all 6 outdoor building zones: no cell directly touching stone/path/sand may resolve to grass
+    // Audit EVERY building across all outdoor zones (including Pass 3A cottages): no cell directly touching stone/path/sand may resolve to grass
     const zoneAudits = [
-      { map: OVERWORLD_BLUEPRINTS.valenhold.map, buildings: VALENHOLD_BUILDINGS, isValenhold: true },
-      { map: OVERWORLD_BLUEPRINTS.mirrorlake.map, buildings: MIRRORLAKE_BUILDINGS, isValenhold: false },
-      { map: OVERWORLD_BLUEPRINTS.meadows.map, buildings: MEADOWS_BUILDINGS, isValenhold: false },
-      { map: OVERWORLD_BLUEPRINTS.briarwood_thicket.map, buildings: BRIARWOOD_BUILDINGS, isValenhold: false },
-      { map: TUTORIAL_BLUEPRINTS.tutorial_island.map, buildings: STARFALL_LANDING_BUILDINGS, isValenhold: false },
-      { map: harbor, buildings: STARFALL_HARBOR_BUILDINGS, isValenhold: false }
-    ];
+      ...Object.values(OVERWORLD_BLUEPRINTS).map((bp) => ({
+        map: bp.map,
+        buildings: getZoneBuildings(bp.map.id),
+        isValenhold: bp.map.id === 'valenhold'
+      })),
+      ...Object.values(TUTORIAL_BLUEPRINTS).map((bp) => ({
+        map: bp.map,
+        buildings: getZoneBuildings(bp.map.id),
+        isValenhold: false
+      }))
+    ].filter((z) => z.buildings.length > 0);
+    expect(zoneAudits.length).toBeGreaterThanOrEqual(9);
 
     for (const { map, buildings, isValenhold } of zoneAudits) {
       const aprons = new Set<string>();

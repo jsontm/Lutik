@@ -89,27 +89,34 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
     hero.zoneId = 'meadows';
     hero.skills.wayfaring.level = 120;
 
-    // Post 1 (15, 16) -> stand beside solid post at (14, 16) and leap to (18, 16)
-    hero.x = 14;
-    hero.y = 16;
+    const meadowsNodes = OVERWORLD_BLUEPRINTS.meadows.map.resourceNodes ?? [];
+    const post1 = meadowsNodes.find((n) => n.id === 'wayfare_valenhold_1')!;
+    const post2 = meadowsNodes.find((n) => n.id === 'wayfare_valenhold_2')!;
+    const post3 = meadowsNodes.find((n) => n.id === 'wayfare_valenhold_3')!;
+
+    // Post 1 -> stand beside solid post and leap to dest
+    hero.x = post1.x - 1;
+    hero.y = post1.y;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_1' }, 10_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_1.destX);
     expect(hero.y).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_1.destY);
     expect(hero.wayfaringCircuitStep).toBe(1);
 
-    // Post 2 (20, 16) -> stand beside solid post at (19, 16) and leap to (20, 13)
-    hero.x = 19;
-    hero.y = 16;
+    // Post 2 -> stand beside solid post and leap to dest
+    hero.x = post2.x - 1;
+    hero.y = post2.y;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_2' }, 18_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_2.destX);
+    expect(hero.y).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_2.destY);
     expect(hero.wayfaringCircuitStep).toBe(2);
 
-    // Post 3 (17, 13) -> stand beside solid post at (18, 13) and complete full Heartland Runner's Trail lap!
+    // Post 3 -> stand beside solid post and complete full Heartland Runner's Trail lap!
     const xpBeforeLap = hero.skills.wayfaring.xp;
-    hero.x = 18;
-    hero.y = 13;
+    hero.x = post3.x + 1;
+    hero.y = post3.y;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_3' }, 26_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_3.destX);
+    expect(hero.y).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_3.destY);
     expect(hero.wayfaringCircuitStep).toBe(0);
     expect(hero.skills.wayfaring.xp).toBeGreaterThan(xpBeforeLap + 100);
     expect(hero.inventory.some((it) => it.templateId === 'wayfarer_mark')).toBe(true);

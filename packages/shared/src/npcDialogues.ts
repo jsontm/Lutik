@@ -750,6 +750,84 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
     ]
   },
 
+  npc_harbor_warden: {
+    afterIntroGreeting:
+      "Good winds, {playerName}! Follow the lantern road east through Valenhold's West Gate whenever you're ready to strike out.",
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Welcome ashore to the mainland, {playerName}! I'm Warden Halden of the Mirrorlake Harbor Watch. You've just stepped onto the coast of Heartland Valleys—just east up this lantern road stands Valenhold Haven, our walled stone capital.",
+        replies: [
+          {
+            id: 'halden_greet_land',
+            label: "Just off the Starfall Caravel—tell me about these lands!",
+            playerLine: "Glad to reach the mainland, Warden Halden! What's happening out here in Heartland Valleys?",
+            npcReaction: "You've got good timing, {classTitle}—the realm is stirring, and fresh adventurers are sorely needed."
+          },
+          {
+            id: 'halden_greet_strong',
+            label: "Glad to be on solid ground! How do I grow strong out here?",
+            playerLine: "I'm ready to start adventuring right away—how do heroes build their strength across Lutik?",
+            npcReaction: "Eager to get moving—I respect that! Let me give you the lay of the land before you ride east."
+          }
+        ]
+      },
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Heartland used to be quiet farms and timber trails, until a creeping blight stirred out past Briarwood and strange tremors echoed through Ironpeak's north mines. That's why new heroes like you are worth their weight in gold out here.",
+      },
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "There are many ways to grow strong in Lutik: battle wild monsters across the Meadows, Briarwood, and beyond; take on handcrafted Quests from townsfolk; fulfill paid Task Board contracts in Valenhold for steady XP and coin; and delve into hidden Lairs and Dungeons with allies.",
+      },
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Never overlook your Skills, either—Mining, Smithing, Fletching, Woodcutting, Cooking, Fishing, and specialized crafts you'll unlock as you adventure across eras. Master your trades and you'll grow extraordinarily strong—forging rare, valuable armaments prized across the entire realm. Good luck out on the roads, {playerName}!",
+        replies: [
+          {
+            id: 'halden_intro_onward',
+            topic: 'adventure',
+            label: "Thanks, Warden—I'm heading east to Valenhold Haven!",
+            playerLine: "Appreciate the warm welcome, Warden Halden! I'll follow the road into Valenhold and start making my mark.",
+            npcReaction: "That's the spirit, {classTitle}! Stop by the Valenhold Task Board, meet the guild masters indoors, and ride out through the East Gate whenever you're ready. Safe travels!"
+          },
+          {
+            id: 'halden_intro_craft',
+            topic: 'craft',
+            label: 'Where can I start mastering combat and crafting first?',
+            playerLine: "Sounds like skilling and questing pay off huge—where should I begin once I reach town?",
+            npcReaction: "Every major workshop in Valenhold—Orin's Grand Smithy, the Archery Tower, the Tavern Kitchen, and the Bank—waits right inside the walls. Out the East Gate, West Meadows leads to our Bronze Quarry, Sunbrook Village, and Briarwood!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Good to see you back down at Mirrorlake Harbor, {playerName}! How are the roads treating you?",
+        replies: [
+          {
+            id: 'halden_chat_paths',
+            label: 'Remind me how to grow strongest across the realm.',
+            playerLine: "What should I focus on to keep growing stronger from here?",
+            npcReaction: "Mix it all together: slay monsters across each frontier cluster, finish handcrafted Quests and Task Board contracts, delve into Lairs and Party Quests for boss drops, and level your Skills to forge powerful, high-value armaments!"
+          },
+          {
+            id: 'halden_chat_roads',
+            label: 'Where do the main gates out of Valenhold lead?',
+            playerLine: "I'm plotting my next expedition—where do Valenhold's three gates take me?",
+            npcReaction: "West Gate brings you right here to Mirrorlake Harbor and the Starlight Charter Pier; North Gate climbs through Whisperwood and Highland Watch up to Ironpeak; and East Gate opens the grand King's Road through Meadows, Briarwood, and Blightwood!"
+          }
+        ]
+      }
+    ]
+  },
+
   npc_angler: {
     afterIntroGreeting: "Pull up a bait crate, {playerName}. Need tackle, or ready to talk about Mirrorlake?",
     firstMeeting: [
@@ -2883,18 +2961,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Skill Unlock Quest 2: Enchanting — Sparks of the Leyline (Archmage Selene, Wizard Tower) ===
+  // === Skill Unlock Quest 2 (Era 3, Lv. 40+): Enchanting — Sparks of the Leyline (Marshal Kaelen -> Ironpeak -> Archmage Selene) ===
   'accept:quest_runic_attunement': [
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Step closer to the Arcane Altar, {playerName}! Every class—Knight, Bowman, and Wizard alike—benefits from Enchanting: shielding Hearth Wards, Waystone travel runes, imbued staves, and weapon sigils, plus permanent Max MP & Ward Power milestones!",
+      text: "Ashen Citadel's molten strikes chew right through unwarded steel, {playerName}! Every class—Knight, Bowman, and Wizard alike—needs Enchanting for shielding Hearth Wards, Waystone travel runes, imbued staves, and weapon sigils.",
       replies: [
         {
           id: 'rune_intro_accept',
-          label: 'Teach me Enchanting—where do I find Rune Essence?',
-          playerLine: "I'd love to unlock Enchanting—where do I gather raw Rune Essence?",
-          npcReaction: "Head north of Valenhold to Ironpeak Quarry and harvest 3 raw Rune Essence from the glowing Rune Essence Monoliths. Bring them back to my Arcane Altar right here to enchant your first rune!"
+          label: 'Where do I begin learning Enchanting?',
+          playerLine: "I'm ready to master Enchanting for the Ashen line—where do I gather raw Rune Essence?",
+          npcReaction: "Ride back north to Heartland's Ironpeak Foothills—the glowing Rune Essence Monoliths up there still hold the purest leyline charge in Lutik! Harvest 3 raw Rune Essence, then carry my dispatch to Archmage Selene's Arcane Altar inside the Valenhold Wizard Tower."
         }
       ]
     }
@@ -2903,17 +2981,17 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "I harvested raw Rune Essence in Ironpeak Quarry and completed my first enchantment at the Arcane Altar, Archmage!"
+      text: "Marshal Kaelen sent me back from Ashen Ruins, Archmage—I harvested Rune Essence from Ironpeak's monoliths and attuned my first enchantment at your Arcane Altar!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Clean resonance—not a hairline fracture in the sigil, {playerName}! Enchanting is officially yours. Keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for your travels!",
+      text: "Kaelen knows his leyline veins—and not a hairline fracture in your sigil, {playerName}! Enchanting is officially yours. Keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for the Ashen warfront!",
       replies: [
         {
           id: 'rune_intro_done',
-          label: 'These wards will be huge in tough fights!',
-          playerLine: "That ward feels solid—and my Enchanting milestones boost my Shields too!",
+          label: 'These wards will be huge against Ashen bosses!',
+          playerLine: "That ward feels rock-solid—and my Enchanting milestones boost my Shields too!",
           npcReaction: "Higher Enchanting unlocks enchanted scrolls, cross-class ward gear, and permanent Max MP & Ward Power—check the Skills guide anytime!"
         }
       ]
@@ -2962,13 +3040,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "We built the Heartland Runner's Trail right outside in Whispering Meadows, {playerName}, so scouts can sharpen their footing, unlock regional terrain shortcuts, and earn permanent Movement Speed & shorter Dash cooldowns!",
+      text: "We built the Heartland Runner's Trail right outside in West Meadows, {playerName}, so scouts can sharpen their footing, unlock regional terrain shortcuts, and earn permanent Movement Speed & shorter Dash cooldowns!",
       replies: [
         {
           id: 'wayfare_unlock_accept',
           label: "I'll run the Heartland Trail and unlock Wayfaring!",
           playerLine: "Faster movement and shorter dash cooldowns? Tell me how to run the course!",
-          npcReaction: "Step east into Whispering Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) for a full lap! Finish one complete lap and report back to me to unlock Wayfaring!"
+          npcReaction: "Step east into West Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) for a full lap! Finish one complete lap and report back to me to unlock Wayfaring!"
         },
         {
           id: 'wayfare_unlock_ask',
@@ -3037,17 +3115,17 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Skill Unlock Quest 6: Ranching — Cozy Pastures (Keeper Willow, Pet Sanctuary) ===
+  // === Skill Unlock Quest 6 (Era 2, Lv. 20+): Ranching — Cozy Pastures (Keeper Willow, Pet Sanctuary) ===
   'accept:quest_unlock_ranching': [
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Just south of my Pet Sanctuary in Valenhold's Homestead Quarter lie our sunny Ranch Pastures, {playerName}. Our cozy animals are never harmed—feed and care for them, and they happily share fresh Eggs, Feathers, Wool, Milk & Honey!",
+      text: "Welcome back from the frontier, {playerName}! Now that you've proven yourself at Level 20+, I've reserved a sunny pen for you in Valenhold's SW Homestead Pastures—our cozy animals are never harmed, and they gladly share fresh Eggs, Feathers, Wool, Milk & Honey!",
       replies: [
         {
           id: 'ranch_unlock_accept',
           label: "I'd love to adopt my first pasture flock!",
-          playerLine: "Cozy, non-violent pastures that supply Cooking & Fletching? Sign me up, Willow!",
+          playerLine: "Cozy, non-violent pastures right back in Valenhold? Sign me up, Willow!",
           npcReaction: "Take 2 bags of Ranch Feed—and I've waived the 45g adoption fee for your very first Meadow Hen Flock! Head down to the SW Homestead Pastures, adopt a Meadow Hen Flock, feed them, and come tell me how they settle in!"
         }
       ]
@@ -3062,7 +3140,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Oh, they adore you already, {playerName}! Ranching is officially unlocked! Take these extra bags of Ranch Feed—swing by whenever they're ready to gather Farmfresh Eggs and Plume Feathers!",
+      text: "Oh, they adore you already, {playerName}! Ranching is officially unlocked! Take these extra bags of Ranch Feed—swing back into Valenhold between frontier runs to gather Farmfresh Eggs and Plume Feathers!",
       replies: [
         {
           id: 'ranch_unlock_done',
@@ -3074,18 +3152,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Skill Unlock Quest 7: Slayer — Mark of the Hunter (Vex the Slayer Master) ===
+  // === Skill Unlock Quest 7 (Era 2, Lv. 20+): Slayer — Mark of the Hunter (Scout Captain Dren -> Vex) ===
   'accept:quest_unlock_slayer': [
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Eyeballing the Slayer Guild roster, {playerName}? My contracts pit hunters against targeted monsters for Slayer XP, Streak Points, Superior Bosses, and permanent +Boss Damage milestones—but I don't hand contracts to untested rookies.",
+      text: "Made it past the Guarded Frontier Gate at Level 20+, {playerName}? Good—Vex the Slayer Master back in Valenhold only issues Slayer contracts to fighters who've bled on the real frontier. Prove yourself on these Goblin Cutthroats and I'll sign your Slayer writ!",
       replies: [
         {
           id: 'slayer_unlock_accept',
-          label: 'Give me an initiation hunt—I can handle it!',
-          playerLine: "Fair enough, Vex—name my target and I'll earn my Slayer mark!",
-          npcReaction: "Good grit. Head out to Whispering Meadows and clear 5 Emerald Slimes cleanly. Return here once they're down and I'll induct you into the Slayer Guild!"
+          label: "I'll clear 5 Goblin Cutthroats and carry your writ to Vex!",
+          playerLine: "Count me in, Captain Dren—I'll thin out 5 Goblin Cutthroats and earn my Slayer mark!",
+          npcReaction: "Sharp grit. Cut down 5 Goblin Cutthroats right here around the stockade, then carry my frontier writ north to Vex the Slayer Master in Valenhold Haven!"
         }
       ]
     }
@@ -3094,12 +3172,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Five Emerald Slimes tracked and cleared in Whispering Meadows, Vex—ready for real contracts!"
+      text: "Five Goblin Cutthroats cleared at Goblin Outpost, Vex—here's Scout Captain Dren's signed Frontier Writ!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Clean footwork and sharp instincts. Welcome to the Slayer Guild, {playerName}! Slayer is officially unlocked—speak with me anytime to draw a Slayer Assignment and stack your Streak!",
+      text: "Dren's frontier wax and fresh cutthroat notches—that's the mettle I wait for! Welcome to the Slayer Guild, {playerName}! Slayer is officially unlocked across Heartland and every frontier beyond—speak with me anytime to draw a contract!",
       replies: [
         {
           id: 'slayer_unlock_done',
@@ -4235,12 +4313,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "See those silver strands blowing off the north bluff, {playerName}? A huge Broodspinner dug into Spider Hollow and her brood is creeping toward the King's Road. Thin out 5 Briar Spiders inside the hollow and take down the Broodspinner!",
+      text: "See those silver strands drifting down the east King's Road from Briarwood Chapel & Hollow, {playerName}? A huge Broodspinner dug into Spider Hollow past the ruined chapel and her brood is creeping onto the road. Thin out 5 Briar Spiders inside the hollow and take down the Broodspinner!",
       replies: [
         {
           id: 'spider_hollow_acc_go',
           label: "I'll clear Spider Hollow and face the Broodspinner!",
-          playerLine: "Point me at the webs, Kaelen—I'll cut through 5 Briar Spiders and bring down the Broodspinner.",
+          playerLine: "Point me east toward the chapel grounds, Kaelen—I'll cut through 5 Briar Spiders and bring down the Broodspinner.",
           npcReaction: "Stay light on your feet inside the hollow, {playerName}. Don't let her venom trap you against the stone columns!"
         }
       ]
@@ -4261,7 +4339,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'spider_hollow_done_ok',
           label: "Briarwood's trails are open again!",
           playerLine: "Glad the King's Road is clear, Kaelen—I'll put this Warding Charm to good use!",
-          npcReaction: "Good hunting ahead, {classTitle}—keep your bow or blade ready for Blightwood Glade!"
+          npcReaction: "Good hunting ahead, {classTitle}—keep your bow or blade ready for Blightwood Outskirts and Blightwood Heart!"
         }
       ]
     }
@@ -4271,13 +4349,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Feel the spores drifting off the east ridge, {playerName}? Blight Spore Wardens have rooted inside the Blighted Root Cavern and are poisoning our ancient elderwoods. Descend beneath the roots and purge 4 Blight Spore Wardens!",
+      text: "Feel the spores drifting west out of Blightwood Heart, {playerName}? Blight Spore Wardens have rooted inside the Blighted Root Cavern on the far east ridge and are poisoning our ancient elderwoods. Press east past my ward-ring, descend beneath the roots, and purge 4 Blight Spore Wardens!",
       replies: [
         {
           id: 'blight_burrow_acc_go',
           label: "I'll descend into the Root Cavern and purge the blight!",
-          playerLine: "I won't let the ancient glade wither, Sylvi—I'll head into the Blighted Root Cavern and defeat 4 Blight Spore Wardens.",
-          npcReaction: "May clean flame guide your strikes, {playerName}. Purge 4 Spore Wardens beneath the roots and return to me by the north trail!"
+          playerLine: "I won't let the ancient glade wither, Sylvi—I'll head east into Blightwood Heart, enter the Blighted Root Cavern, and defeat 4 Blight Spore Wardens.",
+          npcReaction: "May clean flame guide your strikes, {playerName}. Purge 4 Spore Wardens beneath the roots and return to my ward-camp here in Blightwood Outskirts!"
         }
       ]
     }
@@ -4295,9 +4373,9 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
       replies: [
         {
           id: 'blight_burrow_done_ok',
-          label: 'Honored to protect Blightwood Glade!',
+          label: 'Honored to protect Blightwood!',
           playerLine: "Glad the elderwoods are safe, Sylvi—onward to the Frontier!",
-          npcReaction: "Walk tall beyond Heartland, {playerName}—you are more than ready for what awaits!"
+          npcReaction: "Walk tall beyond Heartland, {playerName}—you are more than ready for the Guarded Frontier Gate!"
         }
       ]
     }
@@ -5463,19 +5541,19 @@ export const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_herbalist_mortar':
     "I'd be glad to teach you, {playerName}! My copper cauldron is simmering and wild Sunleaf grows right outside—ready to unlock Herblore and brew your first battle elixir?",
   'accept:quest_runic_attunement':
-    "Step right up to my Arcane Altar, {playerName}! Every class benefits from Enchanting wards, travel runes, and weapon imbues—ready for me to show you how to attune raw Rune Essence?",
+    "Ashen Citadel's molten strikes chew through unwarded steel, {playerName}! Ride north to Ironpeak Foothills for 3 raw Rune Essence and bring my dispatch to Archmage Selene inside Valenhold's Wizard Tower to unlock Enchanting!",
   'accept:quest_unlock_crafting':
     "See our polished Jeweler & Crafting Bench on the east wall, {playerName}? Take an Uncut Sapphire on the house and cut your first gem—I'll show you how Crafting unlocks rings and necklaces for every class!",
   'accept:quest_unlock_wayfaring':
-    "Glad you asked, {playerName}! We built the Heartland Runner's Trail right outside in Whispering Meadows—finish one full lap and I'll unlock Wayfaring for permanent movement speed and shorter dash cooldowns!",
+    "Glad you asked, {playerName}! We built the Heartland Runner's Trail right outside in West Meadows—finish one full lap and I'll unlock Wayfaring for permanent movement speed and shorter dash cooldowns!",
   'accept:quest_unlock_farming':
     "Glad you asked, {playerName}! Valenhold's sunny SW Homestead Quarter has personal Garden Plots waiting—take 2 Golden Wheat Seeds, grow your first crop in real time, and I'll unlock Farming for you!",
   'accept:quest_unlock_ranching':
-    "You'll love it, {playerName}—just south of my sanctuary sit Valenhold's sunny Homestead Pastures! I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
+    "Welcome back from the frontier, {playerName}! Now that you're Level 20+, I've opened Valenhold's sunny SW Homestead Pastures for you—I'll waive your first Meadow Hen Flock fee to unlock cozy, non-violent Ranching!",
   'accept:quest_unlock_slayer':
-    "Good—I like hunters who don't waste words, {playerName}. Clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!",
+    "Good—Vex only inducts seasoned Level 20+ frontier fighters into the Slayer Guild, {playerName}. Clear 5 Goblin Cutthroats right here in Goblin Outpost and carry my Frontier Writ north to Vex in Valenhold!",
   'accept:quest_msq_04b_belfry_echoes':
-    "Glad you're back in full 1st Job colors, {playerName}—a strange violet tremor from Ironpeak's deeper seams is echoing straight down from Ironpeak Deep Shafts, Blightwood Glade, and the Fractured Belfry clocktower!",
+    "Glad you're back in full 1st Job colors, {playerName}—a strange violet tremor from Ironpeak's deeper seams is echoing straight down from Ironpeak Deep Mines, Blightwood Heart, and the Fractured Belfry clocktower!",
   'accept:quest_starlight_cove':
     "Since you carry both rod and axe now, {playerName}, there is a quiet Valenhold secret I can finally share—the sealed crossing on Mirrorlake's southern pier opens onto Starlight Cove.",
   'accept:quest_valenhold_grand_tour':
@@ -5483,9 +5561,9 @@ export const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_era1_hearth_and_hunt':
     "Actually, {playerName}, Wild Boars have been rooting up the north meadow—pair a fresh boar haunch with Sunleaf Herbs over a brick hearth and you've got a Hearty Boar Roast that outshines plain fish every time. Want to try hunting and cooking one?",
   'accept:quest_era1_slime_crack_delve':
-    "Actually, {playerName}, yes—rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs called Slime Crack. The Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics.",
+    "Actually, {playerName}, yes—rangers patrolling West Meadows found a glowing fissure along the southwest cliffs called Slime Crack. The Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics.",
   'accept:quest_era1_heartwood_masterwork':
-    "There is an ancient craft I've been waiting to share with a seasoned adventurer, {playerName}—beneath Blightwood Glade's east ridge lies the Blighted Root Cavern, where guardians guard an Elder Blightwood Heartcore that Orin can forge into a Sovereign Masterwork.",
+    "There is an ancient craft I've been waiting to share with a seasoned adventurer, {playerName}—beneath Blightwood Heart's east ridge lies the Blighted Root Cavern, where guardians guard an Elder Blightwood Heartcore that Orin can forge into a Sovereign Masterwork.",
   'accept:quest_lair_mill_cellar':
     "Actually, {playerName}, I could really use a hand—Cellar Gnawers crept under my old floorboards and are tearing right through my flour sacks downstairs. Think you could duck down the hatch behind me and clear 6 of 'em?",
   'accept:quest_lair_prospector_shaft':
@@ -5493,9 +5571,9 @@ export const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_lair_goblin_hut':
     "Since you've got steady hands, {playerName}, a band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge—ready to break up their hideout and rout 6 of 'em?",
   'accept:quest_lair_spider_hollow':
-    "I could use a steady blade up north, {playerName}—thick webs are spilling out of Spider Hollow off the north bluff. Thin out 5 Briar Spiders inside and bring down the Broodspinner before her brood blocks the King's Road.",
+    "I could use a steady blade east along the King's Road, {playerName}—thick webs are spilling out of Spider Hollow in Briarwood Chapel & Hollow. Thin out 5 Briar Spiders inside and bring down the Broodspinner!",
   'accept:quest_lair_blight_burrow':
-    "The elderwoods need your aid, {playerName}—blight is creeping off the east ridge from the Blighted Root Cavern beneath the trees. Descend into the burrow and purge 4 Blight Spore Wardens before the roots choke.",
+    "The elderwoods need your aid, {playerName}—blight is creeping east out of Blightwood Heart from the Blighted Root Cavern beneath the trees. Press east past my ward-ring and purge 4 Blight Spore Wardens!",
 
   // Wave 1 OSRS Adventures
   'accept:quest_osrs_missing_grain_ledger':
@@ -5585,28 +5663,32 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     valley: "If you want to help keep Sunbrook Valley safe, {playerName}, a band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge—ready to break up their hideout and rout 6 of 'em?"
   },
   'accept:quest_lair_spider_hollow': {
-    hollow: "Now about those webs blowing off the north bluff, {playerName}—thin out 5 Briar Spiders inside Spider Hollow and bring down the Broodspinner before her brood blocks the King's Road.",
-    woods: "Since you're already braving Briarwood's thickets, {playerName}, thin out 5 Briar Spiders inside Spider Hollow off the north bluff and bring down the Broodspinner before her brood blocks the King's Road."
+    hollow: "Now about those webs drifting in from Briarwood Chapel & Hollow to the east, {playerName}—thin out 5 Briar Spiders inside Spider Hollow and bring down the Broodspinner before her brood blocks the King's Road.",
+    woods: "Since you're already braving Briarwood's thickets, {playerName}, ride east into Briarwood Chapel & Hollow, thin out 5 Briar Spiders inside Spider Hollow, and bring down the Broodspinner."
   },
   'accept:quest_lair_blight_burrow': {
-    blight: "As for the blight creeping off the east ridge, {playerName}—descend into the Blighted Root Cavern beneath the elderwoods and purge 4 Blight Spore Wardens before the roots choke.",
-    ring: "While our ward-ring keeps the worst spores at bay, {playerName}, the root of the blight lies inside the Blighted Root Cavern off the east ridge—descend and purge 4 Blight Spore Wardens before the elderwoods choke."
+    blight: "As for the blight creeping out of Blightwood Heart to the east, {playerName}—press past my ward-ring into the Blighted Root Cavern beneath the elderwoods and purge 4 Blight Spore Wardens before the roots choke.",
+    ring: "While our ward-ring here at the outskirts keeps the worst spores at bay, {playerName}, the root of the blight lies east in Blightwood Heart's Blighted Root Cavern—descend and purge 4 Blight Spore Wardens before the elderwoods choke."
   },
   'accept:quest_unlock_farming': {
     town: "Since you're getting to know Valenhold, {playerName}, stop by our SW Homestead Quarter—take 2 Golden Wheat Seeds, grow your first crop in real time, and I'll unlock Farming for you!",
     work: "Looking for productive work right inside the walls, {playerName}? Take 2 Golden Wheat Seeds over to Valenhold's SW Homestead Garden Plots, grow your first crop, and unlock Farming!"
   },
   'accept:quest_unlock_ranching': {
-    pets: "If you love caring for companions, {playerName}, wait till you see our sunny Homestead Pastures right south of here—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
-    mounts: "While you work toward a swift mount, {playerName}, our sunny Homestead Pastures right south of here are open too—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!"
+    pets: "Welcome back at Level 20+, {playerName}! If you love caring for companions, wait till you see our sunny Homestead Pastures right south of here—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
+    mounts: "Welcome back at Level 20+, {playerName}! While you work toward swift frontier mounts, our sunny Homestead Pastures right south of here are open too—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!"
   },
   'accept:quest_unlock_slayer': {
-    hunt: "Since you're eager to get started on contracts, {playerName}, prove yourself first—clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!",
-    scale: "Want to start building your Slayer Streak toward those big milestones, {playerName}? Clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!"
+    scout: "Since you're already scouting past the Frontier Gate, {playerName}, prove yourself on 5 Goblin Cutthroats right here in Goblin Outpost and I'll sign your Slayer Frontier Writ straight to Vex in Valenhold!",
+    ready: "Love that frontier grit, {playerName}! Clear 5 Goblin Cutthroats right here in Goblin Outpost and carry my signed Slayer Writ north to Vex in Valenhold to join the Slayer Guild!"
+  },
+  'accept:quest_runic_attunement': {
+    warfront: "Since you see how hard Ashen Citadel hits, {playerName}, ride north to Era 1 Ironpeak Foothills for 3 raw Rune Essence and bring my dispatch to Archmage Selene inside Valenhold's Wizard Tower to unlock Enchanting!",
+    titan: "Before you square up with the Emberforged Titan, {playerName}, you'll want enchanted wards—ride north to Ironpeak Foothills for 3 raw Rune Essence and bring my dispatch to Archmage Selene in Valenhold's Wizard Tower!"
   },
   'accept:quest_unlock_wayfaring': {
-    pq: "Before you even dive into Party Quests behind my gate, {playerName}, run one full lap of the Heartland Runner's Trail right outside in Whispering Meadows to unlock Wayfaring—faster stride and shorter dashes save lives in dungeons!",
-    ready: "Love that hustle, {playerName}! Put those quick feet to work on the Heartland Runner's Trail right outside in Whispering Meadows—finish one full lap and I'll unlock Wayfaring for you!"
+    pq: "Before you even dive into Party Quests behind my gate, {playerName}, run one full lap of the Heartland Runner's Trail right outside in West Meadows to unlock Wayfaring—faster stride and shorter dashes save lives in dungeons!",
+    ready: "Love that hustle, {playerName}! Put those quick feet to work on the Heartland Runner's Trail right outside in West Meadows—finish one full lap and I'll unlock Wayfaring for you!"
   },
   'accept:quest_osrs_whispers_in_stacks': {
     drops: "Since you appreciate sharp records, {playerName}, I've been restoring Valenhold's First Charter, and its margin notes hint at a hidden Founder's Signet—if only the matching cipher page hadn't slipped behind our Eastern Archive Stacks.",
@@ -6228,12 +6310,12 @@ function getNpcSpokenName(npc: { id: string; name: string }): string {
 const QUEST_FIRST_MEETING_BRIDGE_BODY: Record<string, string> = {
   // Skill unlock quests (natural for a traveler visiting a guild master/trainer)
   quest_herbalist_mortar: 'I heard you teach Herblore here—could you show me how to brew my first elixir?',
-  quest_runic_attunement: "I'm hoping to learn Enchanting—could you show me how the Arcane Altar works?",
+  quest_runic_attunement: "I heard you're sending seasoned fighters to learn Enchanting—how do I get started?",
   quest_unlock_crafting: 'I spotted your Jeweler & Crafting Bench—could you teach me how Crafting works?',
   quest_unlock_wayfaring: 'I heard you train scouts in Wayfaring—how do I earn my stride?',
   quest_unlock_farming: "I've heard Valenhold has Homestead Garden plots—could you teach me Farming?",
-  quest_unlock_ranching: 'I heard there are cozy Ranch Pastures south of your sanctuary—could you teach me Ranching?',
-  quest_unlock_slayer: "I'm interested in Slayer contracts—how do I earn my place in the guild?",
+  quest_unlock_ranching: "Now that I've reached Level 20+, I'd love to unlock the Homestead Ranch Pastures—could you teach me Ranching?",
+  quest_unlock_slayer: "I've reached Level 20+ on the frontier and want to join the Slayer Guild—how do I earn my writ for Vex?",
   // Starfall tutorial quests (the mentor's intro already frames the immediate situation)
   quest_tut_01_awakening: 'I barely made it ashore from that wreck—what should we do first?',
   quest_tut_02_training_yard: "I'm ready to shake off the salt and get my footing—where do we start?",

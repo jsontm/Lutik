@@ -254,12 +254,12 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
   });
 
   it('uses smart Era 1 zone sizing, bespoke Forester Rowan sprite, stone Valenhold streets, and Era 1 Task Boards across every settlement', () => {
-    // Compact Mirrorlake vs expansive Whisperwood / Meadows / Briarwood
-    expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.width).toBe(32);
-    expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.height).toBe(22);
-    expect(OVERWORLD_BLUEPRINTS.whisperwood.map.width).toBe(54);
-    expect(OVERWORLD_BLUEPRINTS.meadows.map.width).toBe(68);
-    expect(OVERWORLD_BLUEPRINTS.briarwood_thicket.map.width).toBe(56);
+    // Exploration-scale Era 1 maps: Mirrorlake Harbor, Whisperwood Edge, West Meadows, and Briarwood Gate
+    expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.width).toBe(58);
+    expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.height).toBe(40);
+    expect(OVERWORLD_BLUEPRINTS.whisperwood.map.width).toBe(68);
+    expect(OVERWORLD_BLUEPRINTS.meadows.map.width).toBe(82);
+    expect(OVERWORLD_BLUEPRINTS.briarwood_thicket.map.width).toBe(78);
 
     // Forester Rowan holds his own woodsman axe sprite (no longer angler rod!)
     const rowan = OVERWORLD_BLUEPRINTS.whisperwood.map.npcs.find((n) => n.id === 'npc_woodsman');

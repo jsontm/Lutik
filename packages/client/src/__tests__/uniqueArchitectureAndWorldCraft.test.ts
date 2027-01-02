@@ -308,16 +308,13 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       return count;
     };
 
-    // Whispering Meadows: Hidden Copper Quarry Cove + Northern Waterfall Cliff + Ecological resources
+    // Whispering Meadows + dedicated Meadows Bronze Quarry: Northern Waterfall Cliff + Open-Pit Copper Terraces
     const meadows = OVERWORLD_BLUEPRINTS.meadows.map;
     expect(countCliffWaterfalls(meadows.tiles)).toBeGreaterThanOrEqual(2);
-    expect(getZoneSubAreaName('meadows', 6, 4)).toBe('Hidden Copper Quarry');
-    expect(meadows.tiles[1][4]).toBe('cliff');
-    expect(meadows.tiles[2][4]).toBe('stone');
-    const quarryCopper = (meadows.resourceNodes ?? []).filter(
-      (n) => n.tierId === 'copper_vein' && n.x <= 9 && n.y <= 5
-    );
-    expect(quarryCopper.length).toBe(3);
+    const quarry = OVERWORLD_BLUEPRINTS.meadows_quarry.map;
+    expect(getZoneSubAreaName('meadows_quarry', 14, 17)).toBe('West Copper Terraces');
+    const quarryCopper = (quarry.resourceNodes ?? []).filter((n) => n.tierId === 'copper_vein');
+    expect(quarryCopper.length).toBeGreaterThanOrEqual(4);
 
     // All 3 other Era 1 outdoor adventure maps also feature live cliff-fed waterfalls
     expect(countCliffWaterfalls(OVERWORLD_BLUEPRINTS.whisperwood.map.tiles)).toBeGreaterThanOrEqual(2);
@@ -326,8 +323,8 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
 
     // Sunbrook Crossing Copper & Iron Bluff quarry amphitheater is framed by cliffs
     const sunbrook = OVERWORLD_BLUEPRINTS.sunbrook_crossing.map;
-    expect(sunbrook.tiles[2][36]).toBe('cliff');
-    expect(sunbrook.tiles[4][36]).toBe('stone');
+    expect(sunbrook.tiles[3][55]).toBe('cliff');
+    expect(sunbrook.tiles[5][55]).toBe('stone');
 
     // Valenhold Haven uses our civic street lamps, planters, benches, market stalls & barrels
     const valProps = new Set((getZoneWorldProps('valenhold') ?? []).map((p) => p.kind));
@@ -340,9 +337,9 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     expect(landingProps.has('shipwreck_hull')).toBe(true);
     expect(landingProps.has('wreck_debris')).toBe(true);
 
-    // Walkable ruin archway into Meadows Watchtower Ruins keeps the approach completely unobstructed
-    expect(isBoxWalkable(meadows, 31, 18)).toBe(true);
-    expect(isBoxWalkable(meadows, 31, 16)).toBe(true);
+    // Walkable Watchtower Ruins approach in West Meadows stays completely unobstructed
+    expect(isBoxWalkable(meadows, 38, 19)).toBe(true);
+    expect(isBoxWalkable(meadows, 38, 18)).toBe(true);
   });
 
   it('provides strictly unique multi-variant sprites across trees, rocks, logs, stumps, driftwood, foliage, and cargo props', () => {

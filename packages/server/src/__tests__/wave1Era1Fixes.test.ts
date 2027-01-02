@@ -252,26 +252,33 @@ describe('Wave 1 — Era 1 (Lv.1–20) P0 Bug, Softlock & Gate Fixes', () => {
     const newbie = await world.addPlayer('NewbieGate', 'wizard', (m) => msgs.push(m));
     newbie.level = 5;
 
-    // 1. Valenhold -> Ashen Ruins (Lv.35 gate) blocks Lv.5 hero
-    newbie.x = 21;
-    newbie.y = 30;
-    world.handleMessage(newbie.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 1000);
-    expect(newbie.zoneId).toBe('valenhold');
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Level 35'))).toBe(true);
+    // 1. Valenhold no longer has a direct Ashen Ruins backdoor; Briarwood Chapel Grounds -> Frontier Gate (Lv.18 gate) blocks Lv.5 hero
+    expect(OVERWORLD_BLUEPRINTS.valenhold.map.portals.some((p) => p.id === 'portal_to_ruins')).toBe(false);
+    const frontierGate = OVERWORLD_BLUEPRINTS.briarwood_chapel_grounds.map.portals.find(
+      (p) => p.id === 'portal_briarwood_goblin'
+    )!;
+    newbie.zoneId = 'briarwood_chapel_grounds';
+    newbie.x = frontierGate.x;
+    newbie.y = frontierGate.y;
+    world.handleMessage(newbie.id, { type: 'use_portal', portalId: frontierGate.id }, 1000);
+    expect(newbie.zoneId).toBe('briarwood_chapel_grounds');
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Level 18'))).toBe(true);
 
-    // 2. Ironpeak -> Frostpeak Summit (Lv.70 gate) blocks Lv.5 hero
+    // 2. Ironpeak -> Frostpeak Summit Mountain Lift (Lv.70 gate) blocks Lv.5 hero
+    const liftPortal = OVERWORLD_BLUEPRINTS.ironpeak.map.portals.find((p) => p.id === 'portal_ironpeak_frostpeak')!;
     newbie.zoneId = 'ironpeak';
-    newbie.x = 13;
-    newbie.y = 1;
+    newbie.x = liftPortal.x;
+    newbie.y = liftPortal.y;
     msgs.length = 0;
     world.handleMessage(newbie.id, { type: 'use_portal', portalId: 'portal_ironpeak_frostpeak' }, 5000);
     expect(newbie.zoneId).toBe('ironpeak');
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Level 70'))).toBe(true);
 
     // 3. Starlight Cove -> Starlight Shoals (Lv.90 gate) blocks Lv.5 hero
+    const shoalsPortal = OVERWORLD_BLUEPRINTS.starlight_cove.map.portals.find((p) => p.id === 'portal_cove_shoals')!;
     newbie.zoneId = 'starlight_cove';
-    newbie.x = 1;
-    newbie.y = 9;
+    newbie.x = shoalsPortal.x;
+    newbie.y = shoalsPortal.y;
     msgs.length = 0;
     world.handleMessage(newbie.id, { type: 'use_portal', portalId: 'portal_cove_shoals' }, 9000);
     expect(newbie.zoneId).toBe('starlight_cove');

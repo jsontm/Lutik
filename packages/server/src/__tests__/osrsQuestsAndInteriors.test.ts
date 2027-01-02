@@ -74,9 +74,9 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     expect(millDoor).toBeDefined();
     expect(isBoxWalkable(OVERWORLD_BLUEPRINTS.meadows.map, millDoor!.x, millDoor!.y)).toBe(true);
 
-    const chapelDoor = OVERWORLD_BLUEPRINTS.briarwood_thicket.map.portals.find((p) => p.targetZoneId === 'briarwood_chapel');
+    const chapelDoor = OVERWORLD_BLUEPRINTS.briarwood_chapel_grounds.map.portals.find((p) => p.targetZoneId === 'briarwood_chapel');
     expect(chapelDoor).toBeDefined();
-    expect(isBoxWalkable(OVERWORLD_BLUEPRINTS.briarwood_thicket.map, chapelDoor!.x, chapelDoor!.y)).toBe(true);
+    expect(isBoxWalkable(OVERWORLD_BLUEPRINTS.briarwood_chapel_grounds.map, chapelDoor!.x, chapelDoor!.y)).toBe(true);
 
     // Every interactive OSRS quest prop sits inside a valid zone and has an approachable walkable neighbor tile
     for (const prop of QUEST_WORLD_PROPS) {
@@ -118,9 +118,10 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     expect(getQuestStatus(hero, 'quest_osrs_missing_grain_ledger')).toBe('in_progress');
 
     // Travel to Meadows -> Old Millhouse and inspect Torn Flour Sacks
+    const millDoor = OVERWORLD_BLUEPRINTS.meadows.map.portals.find((p) => p.id === 'portal_enter_meadows_old_mill')!;
     hero.zoneId = 'meadows';
-    hero.x = 25;
-    hero.y = 20;
+    hero.x = millDoor.x;
+    hero.y = millDoor.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_meadows_old_mill' }, t + 200);
     expect(hero.zoneId).toBe('meadows_old_mill');
     expect(getQuestWorldPropsForZone('meadows_old_mill').length).toBe(2);
@@ -132,10 +133,10 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     expect(hero.quests?.quest_osrs_missing_grain_ledger?.stage).toBe(1);
 
     // Step outside to confront Sneaky Snag: wrong option keeps stage, bluff option advances!
-    hero.zoneId = 'meadows';
-    hero.x = 23;
-    hero.y = 19;
     const snagNpc = OVERWORLD_BLUEPRINTS.meadows.map.npcs.find((n) => n.id === 'npc_goblin_snag')!;
+    hero.zoneId = 'meadows';
+    hero.x = snagNpc.x;
+    hero.y = snagNpc.y + 1;
     const snagDlg = buildNpcDialogue(hero, snagNpc);
     expect(snagDlg).not.toBeNull();
     expect(snagDlg!.choices.some((c) => c.riddleOptionId === 'bluff_watch')).toBe(true);
@@ -237,9 +238,10 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     world.handleMessage(hero.id, { type: 'interact_quest_prop', propId: 'prop_bank_manifest' }, t + 300);
     expect(hero.quests?.quest_osrs_whispers_in_stacks?.stage).toBe(3);
 
+    const stumpProp = QUEST_WORLD_PROPS.find((p) => p.id === 'prop_whisperwood_hollow_stump')!;
     hero.zoneId = 'whisperwood';
-    hero.x = 37;
-    hero.y = 19;
+    hero.x = stumpProp.x;
+    hero.y = stumpProp.y + 1;
     world.handleMessage(hero.id, { type: 'interact_quest_prop', propId: 'prop_whisperwood_hollow_stump' }, t + 400);
     expect(getOwnedQuestOrBagItemCount(hero, 'quest_item_founders_signet')).toBe(1);
 
@@ -283,9 +285,10 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     expect(getOwnedQuestOrBagItemCount(hero, 'quest_item_bell_clapper')).toBe(1);
     expect(hero.quests?.quest_osrs_silent_bell?.stage).toBe(2);
 
+    const bellProp = QUEST_WORLD_PROPS.find((p) => p.id === 'prop_mirrorlake_bell')!;
     hero.zoneId = 'mirrorlake';
-    hero.x = 21;
-    hero.y = 10;
+    hero.x = bellProp.x;
+    hero.y = bellProp.y;
     world.handleMessage(hero.id, { type: 'interact_quest_prop', propId: 'prop_mirrorlake_bell' }, t + 1000);
     expect(hero.questFlags?.mirrorlake_bell_repaired).toBe(true);
     expect(hero.quests?.quest_osrs_silent_bell?.stage).toBe(3);
@@ -339,10 +342,13 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     );
     expect(getOwnedQuestOrBagItemCount(hero, 'quest_item_silver_stake')).toBe(1);
 
-    // Enter Briarwood Ruined Chapel & light the Ancient Ward Brazier with 1x Oak Log
-    hero.zoneId = 'briarwood_thicket';
-    hero.x = 23;
-    hero.y = 9;
+    // Enter Briarwood Ruined Chapel from Briarwood Chapel Grounds & light the Ancient Ward Brazier with 1x Oak Log
+    const chapelDoor = OVERWORLD_BLUEPRINTS.briarwood_chapel_grounds.map.portals.find(
+      (p) => p.id === 'portal_enter_briarwood_chapel'
+    )!;
+    hero.zoneId = 'briarwood_chapel_grounds';
+    hero.x = chapelDoor.x;
+    hero.y = chapelDoor.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_briarwood_chapel' }, t + 300);
     expect(hero.zoneId).toBe('briarwood_chapel');
 

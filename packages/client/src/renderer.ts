@@ -216,13 +216,8 @@ import {
 } from './organicTerrain';
 import { hash2d } from './pixelArt';
 import {
-  BRIARWOOD_BUILDINGS,
+  getZoneBuildings,
   INTERIOR_PROPS,
-  MEADOWS_BUILDINGS,
-  MIRRORLAKE_BUILDINGS,
-  STARFALL_HARBOR_BUILDINGS,
-  STARFALL_LANDING_BUILDINGS,
-  VALENHOLD_BUILDINGS,
   VALENHOLD_PROPS,
   type WorldPropPlacement
 } from './scenery';
@@ -3421,8 +3416,8 @@ export class WorldRenderer {
     } else if (this.map.id === 'mirrorlake') {
       ctx.drawImage(
         this.sharp(sceneryAtlas.boatHullWest),
-        14.0 * ts,
-        6.75 * ts + boatBobPx,
+        22.0 * ts,
+        14.75 * ts + boatBobPx,
         5.4 * ts,
         3.4875 * ts
       );
@@ -4664,20 +4659,8 @@ export class WorldRenderer {
       }
     }
 
-    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse, Meadows Old Mill, Briarwood Chapel & Starfall Outposts
-    const zoneBuildings = isValenhold
-      ? VALENHOLD_BUILDINGS
-      : this.map.id === 'mirrorlake'
-        ? MIRRORLAKE_BUILDINGS
-        : this.map.id === 'meadows'
-          ? MEADOWS_BUILDINGS
-          : this.map.id === 'briarwood_thicket'
-            ? BRIARWOOD_BUILDINGS
-            : this.map.id === 'tutorial_island'
-              ? STARFALL_LANDING_BUILDINGS
-              : this.map.id === 'tutorial_harbor'
-                ? STARFALL_HARBOR_BUILDINGS
-                : [];
+    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse, Meadows Old Mill, Quarry Shack, Sunbrook Hamlet, Highland Watchpost, Briarwood Chapel & Starfall Outposts
+    const zoneBuildings = getZoneBuildings(this.map.id);
     if (zoneBuildings.length > 0) {
       const eavePadTiles = BUILDING_EAVE_PAD_TILES;
       for (const b of zoneBuildings) {
@@ -5023,12 +5006,12 @@ export class WorldRenderer {
       });
     } else if (this.map.id === 'mirrorlake') {
       yItems.push({
-        sortY: 8.35 * ts,
+        sortY: 16.35 * ts,
         draw: () => {
           ctx.drawImage(
             this.sharp(sceneryAtlas.boatSailWest),
-            14.0 * ts,
-            (6.75 - 2.3625) * ts + boatBobPx,
+            22.0 * ts,
+            (14.75 - 2.3625) * ts + boatBobPx,
             5.4 * ts,
             3.825 * ts
           );
@@ -15660,28 +15643,10 @@ export class WorldRenderer {
       }
     }
 
-    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth halos
+    // 3. Warm Valenhold, Mirrorlake, Heartland Outpost & Starfall building window & hearth halos
     //    (In bright daytime, highlight the forge, wizard tower & sanctuary; full town window glow blooms at dusk/night!)
-    if (
-      this.map.id === 'valenhold' ||
-      this.map.id === 'mirrorlake' ||
-      this.map.id === 'meadows' ||
-      this.map.id === 'briarwood_thicket' ||
-      this.map.id === 'tutorial_island' ||
-      this.map.id === 'tutorial_harbor'
-    ) {
-      const litBuildings =
-        this.map.id === 'valenhold'
-          ? VALENHOLD_BUILDINGS
-          : this.map.id === 'mirrorlake'
-            ? MIRRORLAKE_BUILDINGS
-            : this.map.id === 'meadows'
-              ? MEADOWS_BUILDINGS
-              : this.map.id === 'briarwood_thicket'
-                ? BRIARWOOD_BUILDINGS
-                : this.map.id === 'tutorial_island'
-                  ? STARFALL_LANDING_BUILDINGS
-                  : STARFALL_HARBOR_BUILDINGS;
+    const litBuildings = getZoneBuildings(this.map.id);
+    if (litBuildings.length > 0) {
       const bldgAlpha = isDaytimeAccent ? 0.14 : Math.max(0.20, nightW * 0.48);
       for (const b of litBuildings) {
         const isForge = b.kind === 'cottage_forge';
@@ -15740,9 +15705,19 @@ export class WorldRenderer {
 
     const id = this.map.id;
     const isForest =
-      id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade';
+      id === 'whisperwood' ||
+      id === 'highland_watch' ||
+      id === 'briarwood_thicket' ||
+      id === 'briarwood_chapel_grounds' ||
+      id === 'blightwood_outskirts' ||
+      id === 'blightwood_glade';
     const isSunlitHeartland =
-      id === 'valenhold' || id === 'meadows' || id === 'sunbrook_crossing' || id === 'tutorial_island' || id === 'tutorial_grove';
+      id === 'valenhold' ||
+      id === 'meadows' ||
+      id === 'meadows_quarry' ||
+      id === 'sunbrook_crossing' ||
+      id === 'tutorial_island' ||
+      id === 'tutorial_grove';
     const isWaterSide =
       id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals' || isTutorialZoneId(id);
     const isVolcanic =
@@ -18500,13 +18475,20 @@ export class WorldRenderer {
       if (isTutorialZoneId(id)) {
         return { colors: ['#fef08a', '#e0f2fe', '#fbcfe8'], vx: 15, vy: 10, count: 22, glow: true, shape: 'petal' };
       }
-      if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
+      if (id === 'meadows' || id === 'meadows_quarry' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
         return { colors: ['#fef08a', '#fffbeb', '#bbf7d0'], vx: 16, vy: 8, count: 24, glow: true, shape: 'pollen' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals') {
         return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
-      if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade') {
+      if (
+        id === 'whisperwood' ||
+        id === 'highland_watch' ||
+        id === 'briarwood_thicket' ||
+        id === 'briarwood_chapel_grounds' ||
+        id === 'blightwood_outskirts' ||
+        id === 'blightwood_glade'
+      ) {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'mote' };
       }
       if (id === 'obsidian_caldera' || id === 'caldera_core') {
@@ -19959,25 +19941,17 @@ export class WorldRenderer {
     const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
     const isMeadows =
       this.map.id === 'meadows' ||
+      this.map.id === 'meadows_quarry' ||
       this.map.id === 'sunbrook_crossing' ||
+      this.map.id === 'highland_watch' ||
       isTutorialZoneId(this.map.id) ||
       this.map.id === 'briarwood_thicket' ||
+      this.map.id === 'briarwood_chapel_grounds' ||
+      this.map.id === 'blightwood_outskirts' ||
       this.map.id === 'blightwood_glade' ||
       this.map.id === 'goblin_outpost';
 
-    const zoneBuildings = isValenhold
-      ? VALENHOLD_BUILDINGS
-      : this.map.id === 'mirrorlake'
-        ? MIRRORLAKE_BUILDINGS
-        : this.map.id === 'meadows'
-          ? MEADOWS_BUILDINGS
-          : this.map.id === 'briarwood_thicket'
-            ? BRIARWOOD_BUILDINGS
-            : this.map.id === 'tutorial_island'
-              ? STARFALL_LANDING_BUILDINGS
-              : this.map.id === 'tutorial_harbor'
-                ? STARFALL_HARBOR_BUILDINGS
-                : [];
+    const zoneBuildings = getZoneBuildings(this.map.id);
     const buildingBaseSet = new Set<string>();
     const buildingApronSet = new Set<string>();
     const steppingStoneWalkBuildings: typeof zoneBuildings = [];
@@ -20047,7 +20021,9 @@ export class WorldRenderer {
           ? 'civic'
           : mid === 'tutorial_grove' ||
               mid === 'meadows' ||
+              mid === 'meadows_quarry' ||
               mid === 'sunbrook_crossing' ||
+              mid === 'highland_watch' ||
               mid === 'ironpeak' ||
               mid === 'ironpeak_depths' ||
               mid === 'frostpeak_summit' ||
