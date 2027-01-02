@@ -1,5 +1,5 @@
 Lutik Studio Orchestral SFX Fanfares & Boss Cues
-All 11 orchestral fanfare, boss, defeat & crafting sting compositions are original works created for Lutik.
+All 14 orchestral fanfare, boss, defeat & crafting sting compositions are original works created for Lutik.
 
 Orchestral instrument samples rendered via FluidSynth with studio concert-hall convolution reverb:
   MuseScore_General_HQ SoundFont — Copyright (c) 2018-2021 S. Christian Collins (MIT License / CC0 / PD)

@@ -44,8 +44,38 @@ const MUSIC_ENABLED_KEY = 'lutik_music_enabled';
 const MUSIC_VOLUME_KEY = 'lutik_music_volume';
 const MUSIC_QUALITY_KEY = 'lutik_music_quality';
 const MUSIC_DYNAMIC_COMBAT_KEY = 'lutik_music_dynamic_combat';
-const MAX_CACHED_STEMS = 3;
+const MAX_CACHED_STEMS = 5;
 const COMBAT_HOLD_MS = 4500;
+const ADJACENT_PRELOAD_DELAY_MS = 900;
+
+/**
+ * Lightweight world-connectivity preload hints so walking into an adjacent town,
+ * field, interior, or raid immediately starts the Studio Orchestra stem on beat 0
+ * with its iconic 4-bar intro — zero Live Synth handoff delay!
+ */
+const ADJACENT_TRACK_HINTS: Partial<Record<MusicTrackId, MusicTrackId[]>> = {
+  lobby: ['starfall_dawn', 'valenhold'],
+  starfall_dawn: ['valenhold'],
+  valenhold: ['meadows', 'tavern', 'atelier'],
+  meadows: ['valenhold', 'whisperwood', 'ironpeak'],
+  mirrorlake: ['meadows', 'starlight_cove'],
+  starlight_cove: ['mirrorlake', 'valenhold'],
+  whisperwood: ['meadows', 'briarwood'],
+  briarwood: ['whisperwood', 'frontier_bastion'],
+  frontier_bastion: ['briarwood', 'sunken_sanctum', 'warfront'],
+  sunken_sanctum: ['frontier_bastion', 'ruins'],
+  ruins: ['ashwatch_camp', 'cinder_springs', 'sunken_sanctum'],
+  ashwatch_camp: ['ruins', 'foundry_viaduct', 'tavern'],
+  cinder_springs: ['ruins', 'foundry_viaduct'],
+  foundry_viaduct: ['ashwatch_camp', 'ruins', 'ashen_raid'],
+  ashen_raid: ['ashwatch_camp'],
+  ironpeak: ['meadows', 'frostpeak'],
+  frostpeak: ['ironpeak', 'caldera'],
+  desert: ['ruins'],
+  tavern: ['valenhold'],
+  library: ['valenhold'],
+  atelier: ['valenhold']
+};
 
 export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrackId {
   if (!zoneId || zoneId === 'lobby') return 'lobby';
@@ -78,12 +108,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'vanguard_foundry') {
     return 'atelier';
   }
-  if (
-    z === 'frontier_outpost' ||
-    z.startsWith('frontier_outpost_') ||
-    z === 'vanguard_camp' ||
-    z === 'vanguard_command_hall'
-  ) {
+  if (z === 'vanguard_camp' || z === 'vanguard_command_hall') {
+    return 'ashwatch_camp';
+  }
+  if (z === 'frontier_outpost' || z.startsWith('frontier_outpost_')) {
     return 'frontier_bastion';
   }
   if (
@@ -104,7 +132,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z.includes('warfront')) {
     return 'warfront';
   }
-  if (z === 'ironfang_fortress' || z.startsWith('pq_ashen_citadel_raid')) {
+  if (z.startsWith('pq_ashen_citadel_raid')) {
+    return 'ashen_raid';
+  }
+  if (z === 'ironfang_fortress') {
     return 'world_boss';
   }
   if (
@@ -186,16 +217,13 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'ironpeak';
   }
-  if (
-    z === 'ruins' ||
-    z === 'ashen_citadel' ||
-    z === 'cinder_flats' ||
-    z === 'foundry_approach' ||
-    z === 'slag_trenches' ||
-    z === 'lair_cinder_vault' ||
-    z === 'lair_slag_kiln' ||
-    z === 'lair_ash_reliquary'
-  ) {
+  if (z === 'cinder_flats' || z === 'lair_cinder_vault') {
+    return 'cinder_springs';
+  }
+  if (z === 'foundry_approach' || z === 'slag_trenches' || z === 'lair_slag_kiln') {
+    return 'foundry_viaduct';
+  }
+  if (z === 'ruins' || z === 'ashen_citadel' || z === 'lair_ash_reliquary') {
     return 'ruins';
   }
   if (
@@ -232,6 +260,41 @@ function humanHash(seed: number): number {
   return (x - Math.floor(x)) * 2 - 1;
 }
 
+/**
+ * Schedules a smooth equal-power (cosine/sine) gain curve when the AudioParam supports
+ * `setValueCurveAtTime`, with clean linear-ramp fallback for headless mock Web Audio contexts.
+ */
+function equalPowerRamp(
+  param: AudioParam,
+  from: number,
+  to: number,
+  startTime: number,
+  durationSec: number
+): void {
+  const safeFrom = Math.max(0.0001, Number.isFinite(from) ? from : 0.0001);
+  const safeTo = Math.max(0.0001, Number.isFinite(to) ? to : 0.0001);
+  const dur = Math.max(0.015, durationSec);
+  param.cancelScheduledValues(startTime);
+  if (typeof param.setValueCurveAtTime === 'function') {
+    const steps = 24;
+    const curve = new Float32Array(steps);
+    const fadeIn = safeTo >= safeFrom;
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      const shaped = fadeIn ? Math.sin(t * Math.PI * 0.5) : Math.cos(t * Math.PI * 0.5);
+      curve[i] = Math.max(0.0001, fadeIn ? safeFrom + (safeTo - safeFrom) * shaped : safeTo + (safeFrom - safeTo) * shaped);
+    }
+    try {
+      param.setValueCurveAtTime(curve, startTime, dur);
+      return;
+    } catch {
+      // Fall back to linear ramp if overlapping automation curve throws
+    }
+  }
+  param.setValueAtTime(safeFrom, startTime);
+  param.linearRampToValueAtTime(safeTo, startTime + dur);
+}
+
 interface ActiveStemSource {
   src: AudioBufferSourceNode;
   gain: GainNode;
@@ -242,7 +305,7 @@ interface TrackSession {
   trackId: MusicTrackId;
   /** Bus carrying the live procedural synth base composition */
   synthBus: TrackBus;
-  /** Bus carrying the streamed FluidR3_GM studio orchestral stem */
+  /** Bus carrying the streamed MuseScore/FluidR3 studio orchestral stem */
   stemGain: GainNode;
   /** Bus carrying the synchronized Dynamic Combat & Boss intensity layer */
   combatBus: TrackBus;
@@ -261,12 +324,13 @@ class ZoneMusicEngine {
   private session: TrackSession | null = null;
   private playbackGen = 0;
 
-  /** Bounded 3-track LRU cache of decoded Studio Orchestra AudioBuffers (mobile RAM safe) */
+  /** Bounded 5-track LRU cache of decoded Studio Orchestra AudioBuffers (mobile RAM safe) */
   private stemCache = new Map<MusicTrackId, AudioBuffer>();
   private stemFetches = new Map<MusicTrackId, Promise<AudioBuffer | null>>();
   private failedStems = new Set<MusicTrackId>();
 
   private schedulerTimer: number | null = null;
+  private preloadTimer: ReturnType<typeof setTimeout> | null = null;
   private zoneTrackId: MusicTrackId = 'lobby';
   private previewTrackId: MusicTrackId | null = null;
   private currentTrackId: MusicTrackId = 'lobby';
@@ -548,7 +612,7 @@ class ZoneMusicEngine {
       worldBossEncounter: this.worldBossEncounterActive,
       ctxState: this.ctx?.state ?? 'uninitialized',
       currentTime: this.ctx ? Number(this.ctx.currentTime.toFixed(3)) : 0,
-      engineVersion: 'studio-orchestral-v3',
+      engineVersion: 'studio-orchestral-v4',
       activeVoices: this.synth?.getActiveVoiceCount() ?? 0,
       physicalSampling: this.synth?.isPhysicalSamplingActive() ?? false,
       qualityMode: this.qualityMode,
@@ -655,6 +719,7 @@ class ZoneMusicEngine {
       nextId === 'lobby' ||
       nextId === 'valenhold' ||
       nextId === 'frontier_bastion' ||
+      nextId === 'ashwatch_camp' ||
       nextId === 'tavern' ||
       nextId === 'library' ||
       nextId === 'atelier'
@@ -867,17 +932,53 @@ class ZoneMusicEngine {
       oldSession.stemGain,
       oldSession.combatMasterGain
     ]) {
-      node.gain.cancelScheduledValues(now);
-      node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
-      node.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      equalPowerRamp(node.gain, node.gain.value, 0.0001, now, fadeSec);
     }
 
     window.setTimeout(disconnectAll, Math.ceil((fadeSec + 0.25) * 1000));
   }
 
+  private cancelAdjacentPreload(): void {
+    if (this.preloadTimer !== null) {
+      globalThis.clearTimeout(this.preloadTimer);
+      this.preloadTimer = null;
+    }
+  }
+
+  /**
+   * Quietly warms the top adjacent zone/hub/raid Studio Orchestra stem into the
+   * 5-track LRU cache once the active track has settled, so stepping through a
+   * portal launches Studio Orchestra immediately on beat 0 with its 4-bar intro!
+   */
+  private scheduleAdjacentPreload(ctx: AudioContext, trackId: MusicTrackId, gen: number): void {
+    this.cancelAdjacentPreload();
+    if (!this.canStreamStudioStems(ctx)) return;
+    const hints = ADJACENT_TRACK_HINTS[trackId];
+    if (!hints || hints.length === 0) return;
+
+    this.preloadTimer = globalThis.setTimeout(() => {
+      this.preloadTimer = null;
+      if (!this.isPlaying || this.playbackGen !== gen || this.ctx !== ctx || this.pageHidden) {
+        return;
+      }
+      for (const neighborId of hints) {
+        if (
+          neighborId !== trackId &&
+          !this.stemCache.has(neighborId) &&
+          !this.stemFetches.has(neighborId) &&
+          !this.failedStems.has(neighborId)
+        ) {
+          void this.fetchAndDecodeStem(ctx, neighborId);
+          break;
+        }
+      }
+    }, ADJACENT_PRELOAD_DELAY_MS);
+  }
+
   private stopPlayback(fadeSec: number): void {
     this.isPlaying = false;
     this.playbackGen += 1;
+    this.cancelAdjacentPreload();
     if (this.schedulerTimer !== null) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -891,11 +992,11 @@ class ZoneMusicEngine {
 
   /**
    * Schedules a single one-shot (`loop = false`) Studio Orchestra cycle starting at `startTime`
-   * from optional `offsetSec`, fading smoothly over the baked concert-hall reverb overhang so
-   * consecutive cycles join seamlessly with zero click and zero looping buffer sources.
+   * from optional `offsetSec`, letting the pure 1.40s concert-hall reverb tail glide smoothly
+   * over the next cycle's fresh downbeat with zero double-triggered attacks and zero click.
    * For tracks with a one-time intro (`introDurationSec > 0`), Pass 0 starts at `offsetSec = 0`
-   * and plays `[0, introDurationSec + loopDurationSec]`, while repeating passes start at
-   * `offsetSec = introDurationSec` for `loopDurationSec`.
+   * and plays `[0, introDurationSec + loopDurationSec + pureReverbTail]`, while repeating passes
+   * start at `offsetSec = introDurationSec` for `loopDurationSec + pureReverbTail`.
    */
   private scheduleStudioStemCycle(
     ctx: AudioContext,
@@ -919,13 +1020,15 @@ class ZoneMusicEngine {
     const safeOffset = Math.max(0, Math.min(maxOffset, offsetSec));
     const remainingMusicalSec = Math.max(0.08, totalMusicalSec - safeOffset);
     const overhangAvail = Math.max(0, bufDur - totalMusicalSec);
-    const overlapOut = Math.min(0.16, Math.max(0.04, overhangAvail - 0.04));
+    // Let the entire pure concert-hall reverb tail ring naturally past the restart boundary!
+    const overlapOut = Math.min(1.32, Math.max(0.06, overhangAvail - 0.04));
     const playDur = Math.max(0.08, Math.min(Math.max(0.08, bufDur - safeOffset), remainingMusicalSec + overlapOut));
     const endTime = startTime + playDur;
-    const fadeIn = Math.min(playDur * 0.25, safeOffset > 0.01 ? 0.04 : 0.018);
+    const fadeIn = Math.min(playDur * 0.25, safeOffset > 0.01 ? 0.014 : 0.012);
+    const tailFadeDur = Math.min(0.42, Math.max(0.06, overlapOut * 0.42));
     const fadeOutStart = Math.max(
       startTime + fadeIn + 0.01,
-      Math.min(endTime - 0.02, startTime + remainingMusicalSec)
+      Math.min(endTime - 0.02, endTime - tailFadeDur)
     );
     const fadeOutEnd = Math.max(fadeOutStart + 0.02, endTime);
 
@@ -993,17 +1096,15 @@ class ZoneMusicEngine {
 
     this.scheduleStudioStemCycle(ctx, session, buffer, entry, startAt, offsetSec);
 
-    // Smooth 0.75s equal-feel crossfade from Live Synth bus into Studio Orchestra stem
+    // Smooth 0.75s equal-power crossfade from Live Synth bus into Studio Orchestra stem
     const xfade = 0.75;
-    session.stemGain.gain.cancelScheduledValues(now);
-    session.stemGain.gain.setValueAtTime(Math.max(0.0001, session.stemGain.gain.value), now);
-    session.stemGain.gain.linearRampToValueAtTime(1.0, now + xfade);
+    equalPowerRamp(session.stemGain.gain, session.stemGain.gain.value, 1.0, now, xfade);
 
     for (const node of [session.synthBus.dry, session.synthBus.hall, session.synthBus.delay]) {
-      node.gain.cancelScheduledValues(now);
-      node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
-      node.gain.linearRampToValueAtTime(0.0001, now + xfade);
+      equalPowerRamp(node.gain, node.gain.value, 0.0001, now, xfade);
     }
+
+    this.scheduleAdjacentPreload(ctx, track.id, session.gen);
   }
 
   private startTrack(trackId: MusicTrackId, fadeInSec: number): void {
@@ -1098,13 +1199,11 @@ class ZoneMusicEngine {
       for (const node of [synthBus.dry, synthBus.hall, synthBus.delay]) {
         node.gain.setValueAtTime(0.0001, now);
       }
-      stemGain.gain.setValueAtTime(0.0001, now);
-      stemGain.gain.linearRampToValueAtTime(1.0, now + fade);
+      equalPowerRamp(stemGain.gain, 0.0001, 1.0, now, fade);
       this.activeSource = 'studio';
     } else {
       for (const node of [synthBus.dry, synthBus.hall, synthBus.delay]) {
-        node.gain.setValueAtTime(0.0001, now);
-        node.gain.linearRampToValueAtTime(1.0, now + fade);
+        equalPowerRamp(node.gain, 0.0001, 1.0, now, fade);
       }
       this.activeSource = 'synth';
     }
@@ -1132,6 +1231,7 @@ class ZoneMusicEngine {
 
     if (startWithStudio && cachedStem && entry) {
       this.scheduleStudioStemCycle(ctx, session, cachedStem, entry, anchorTime, 0);
+      this.scheduleAdjacentPreload(ctx, trackId, gen);
     } else if (this.canStreamStudioStems(ctx)) {
       // Stream the Studio Orchestra MP3 asynchronously and crossfade into it phase-locked once decoded
       void this.fetchAndDecodeStem(ctx, trackId).then((decoded) => {

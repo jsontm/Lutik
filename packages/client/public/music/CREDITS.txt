@@ -1,5 +1,5 @@
 Lutik Original Soundtrack — OSMS-Inspired Studio Orchestral Stems
-All 24 musical compositions are original works created for Lutik.
+All 28 musical compositions are original works created for Lutik.
 
 Studio instrument samples rendered via FluidSynth with custom concert-hall convolution reverb:
   MuseScore_General_HQ SoundFont — Copyright (c) 2018-2021 S. Christian Collins

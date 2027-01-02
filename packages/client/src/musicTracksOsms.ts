@@ -362,7 +362,8 @@ export function addPhrase(
       inst === 'panflute' ||
       inst === 'harmonica' ||
       inst === 'oboe' ||
-      inst === 'violin');
+      inst === 'violin' ||
+      inst === 'cello');
 
   let b = startBeat;
   let prevMidi: number | null = null;

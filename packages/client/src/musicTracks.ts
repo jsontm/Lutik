@@ -40,6 +40,13 @@ import {
   buildOsmsTrialArenaTrack
 } from './musicTracksOsmsRegional.js';
 
+import {
+  buildOsmsAshenRaidTrack,
+  buildOsmsAshwatchCampTrack,
+  buildOsmsCinderSpringsTrack,
+  buildOsmsFoundryViaductTrack
+} from './musicTracksOsmsEra3.js';
+
 export const TRACKS: Record<MusicTrackId, TrackComposition> = {
   lobby: buildOsmsLobbyTrack(),
   starfall_dawn: buildOsmsStarfallDawnTrack(),
@@ -64,5 +71,9 @@ export const TRACKS: Record<MusicTrackId, TrackComposition> = {
   world_boss: buildOsmsWorldBossTrack(),
   tavern: buildOsmsTavernTrack(),
   library: buildOsmsLibraryTrack(),
-  atelier: buildOsmsAtelierTrack()
+  atelier: buildOsmsAtelierTrack(),
+  ashwatch_camp: buildOsmsAshwatchCampTrack(),
+  cinder_springs: buildOsmsCinderSpringsTrack(),
+  foundry_viaduct: buildOsmsFoundryViaductTrack(),
+  ashen_raid: buildOsmsAshenRaidTrack()
 };
