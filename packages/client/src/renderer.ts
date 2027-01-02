@@ -18496,8 +18496,18 @@ export class WorldRenderer {
       ) {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'mote' };
       }
-      if (id === 'obsidian_caldera' || id === 'caldera_core') {
+      if (
+        id === 'obsidian_caldera' ||
+        id === 'caldera_core' ||
+        id === 'foundry_approach' ||
+        id === 'slag_trenches' ||
+        id === 'ashen_citadel' ||
+        id.startsWith('pq_ashen_citadel_raid')
+      ) {
         return { colors: ['#ef4444', '#f97316', '#fde047'], vx: 14, vy: -36, count: 38, glow: true, shape: 'ember' };
+      }
+      if (id === 'vanguard_camp' || id === 'cinder_flats' || id === 'lair_cinder_vault' || id === 'lair_slag_kiln' || id === 'lair_ash_reliquary') {
+        return { colors: ['#fb923c', '#fde047', '#cbd5e1'], vx: 9, vy: -18, count: 24, glow: true, shape: 'ember' };
       }
       if (id === 'sunscorched_dunes' || id === 'mirage_canyon') {
         return { colors: ['#fde68a', '#fbbf24', '#fed7aa'], vx: 52, vy: 11, count: 28, glow: false, shape: 'wisp' };
@@ -19627,6 +19637,13 @@ export class WorldRenderer {
     }
     if (
       id === 'ruins' ||
+      id === 'vanguard_camp' ||
+      id === 'cinder_flats' ||
+      id === 'foundry_approach' ||
+      id === 'slag_trenches' ||
+      id === 'lair_cinder_vault' ||
+      id === 'lair_slag_kiln' ||
+      id === 'lair_ash_reliquary' ||
       id === 'sunken_catacombs' ||
       id === 'bonechill_barrows' ||
       id === 'ironfang_fortress' ||

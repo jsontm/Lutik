@@ -815,7 +815,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     mapTemplateId: 'pq_ashen_citadel_raid',
     multiZone: true,
     description:
-      'Lutik’s First 8-Player Multi-Party Guild Raid (Lv.55–60): muster up to 8 guildmates and party allies across 6 connected chambers — Outer Ash Gate Breach, Foundry Siege Reliquaries, Twin Crucible Pylons & Crucible Warden Kael-Vorn, Choir Ritual Sanctum, Ignis-Forged Sovereign Malakor, and the 60s Ash-Vault Raid Treasury! First clear every 7 days guarantees a Heart of the Ignis Sovereign Raid Core + 8 bonus Raid Tokens.',
+      'Lutik’s First 8-Player Multi-Party Guild Raid (Lv.55–60): muster up to 8 guildmates and party allies across 6 connected chambers — Outer Ash Gate Breach, Foundry Siege Reliquaries, Twin Crucible Pylons & Crucible Warden Kael-Vorn, Choir Ritual Sanctum, Ignis-Forged Sovereign Malakor, and the 60s Ash-Vault Raid Treasury! First clear each week (resets Monday 00:00 UTC) guarantees a Heart of the Ignis Sovereign Raid Core + 8 bonus Raid Tokens.',
     rewardXp: 78000,
     rewardGold: 2400,
     rewardStones: 8,
