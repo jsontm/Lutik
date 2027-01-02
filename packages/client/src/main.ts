@@ -18,7 +18,9 @@ import {
   getConsumableQuantity,
   getEffectiveBasicAttack,
   getEffectiveMainSpell,
+  getIsoUtcWeekKey,
   getMonsterAggroBadge,
+  getNextIsoUtcWeekResetMs,
   getNextTutorialQuest,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -104,6 +106,7 @@ import {
   type PortalState,
   type PublicPlayer,
   type QuestCompleteEvent,
+  type RaidLobbyState,
   type ResourceNodeState,
   type ScrollResult,
   type ServerMessage,
@@ -2863,6 +2866,10 @@ let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
 let currentSnapshot: ZoneSnapshot | null = null;
 let currentParties: PartyState[] = [];
+let currentRaidLobbies: RaidLobbyState[] = [];
+let activeRaidLobby: RaidLobbyState | null = null;
+let currentRaidWeekKey = getIsoUtcWeekKey(Date.now());
+let currentRaidNextResetMs = getNextIsoUtcWeekResetMs(Date.now());
 let currentGuild: GuildState | null = null;
 let currentGuildDirectory: GuildSummary[] = [];
 let pendingPartyInvites: PendingPartyInvite[] = [];
@@ -4620,6 +4627,8 @@ network.subscribe((msg: ServerMessage) => {
         liveRealmMaxEra = normalizeMaxLiveEra(msg.maxLiveEra);
       }
       currentParties = msg.parties;
+      currentRaidLobbies = [];
+      activeRaidLobby = null;
       currentGuild = msg.guild ?? null;
       currentGuildDirectory = msg.guildDirectory ?? [];
       pendingPartyInvites = msg.pendingPartyInvites ?? [];
@@ -4844,6 +4853,20 @@ network.subscribe((msg: ServerMessage) => {
     case 'hiscores_data':
       currentHiscores = msg.snapshot;
       if (openWindows.has('skills') && skillsTab === 'hiscores') renderGameWindow('skills');
+      break;
+
+    case 'raid_list_state':
+      currentRaidLobbies = msg.lobbies;
+      currentRaidWeekKey = msg.weekKey;
+      currentRaidNextResetMs = msg.nextResetMs;
+      if (openWindows.has('party')) renderGameWindow('party');
+      break;
+
+    case 'raid_lobby_state':
+      activeRaidLobby = msg.lobby;
+      currentRaidWeekKey = msg.weekKey;
+      currentRaidNextResetMs = msg.nextResetMs;
+      if (openWindows.has('party')) renderGameWindow('party');
       break;
 
     case 'effects':
@@ -7782,6 +7805,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     network.send({ type: 'hiscores_query', category: hiscoresCategory });
   } else if (id === 'friends') {
     network.send({ type: 'mail_query' });
+  } else if (id === 'party' || id === 'guild') {
+    network.send({ type: 'raid_list' });
   }
   if (isOnActiveTutorial() && isValidTutorialMenuId(id)) {
     if (pinnedTutorialArrowMenu === id) {
@@ -8436,8 +8461,14 @@ function refreshOpenModalIfChanged(): void {
     );
   }
   if (has('party')) {
+    const raidLobbySig = currentRaidLobbies
+      .map((l) => `${l.id}:${l.members.map((m) => `${m.playerId}:${m.ready ? 1 : 0}`).join('.')}`)
+      .join(',');
+    const activeRaidSig = activeRaidLobby
+      ? `${activeRaidLobby.id}:${activeRaidLobby.leaderId}:${activeRaidLobby.members.map((m) => `${m.playerId}:${m.ready ? 1 : 0}`).join('.')}`
+      : 'none';
     parts.push(
-      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${JSON.stringify(selfPlayer.pqClearsById ?? {})}:${JSON.stringify(selfPlayer.pqMilestoneClaims ?? {})}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
+      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${JSON.stringify(selfPlayer.pqClearsById ?? {})}:${JSON.stringify(selfPlayer.pqMilestoneClaims ?? {})}:${JSON.stringify(selfPlayer.raidWeeklyClears ?? {})}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${raidLobbySig}:${activeRaidSig}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
     );
   }
   if (has('guild')) {
@@ -8481,6 +8512,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     player: selfPlayer!,
     compactPhone: isCompactPhoneLayout(),
     parties: currentParties,
+    raidLobbies: currentRaidLobbies,
+    activeRaidLobby,
+    raidWeekKey: currentRaidWeekKey,
+    raidNextResetMs: currentRaidNextResetMs,
     guild: currentGuild,
     guildDirectory: currentGuildDirectory,
     pendingPartyInvites,
@@ -10604,10 +10639,23 @@ function updateHud(): void {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
     lastTrialTitleSig = '';
-    setTextIfChanged(btnLeavePq, 'Leave PQ');
+    setTextIfChanged(btnLeavePq, pq.isRaid ? 'Leave Raid' : 'Leave PQ');
     const stageSuffix = pq.isMultiZone ? ` (${pq.stageIndex + 1}/${pq.totalStages})` : '';
-    setTextIfChanged(pqStageTitle, `${pq.name} • ${pq.stageTitle}${stageSuffix}`);
-    setTextIfChanged(pqObjective, pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText);
+    const raidRosterTag = pq.isRaid ? ` [${pq.participantCount ?? 1}/${pq.maxPlayers ?? 8}P]` : '';
+    setTextIfChanged(pqStageTitle, `${pq.name}${raidRosterTag} • ${pq.stageTitle}${stageSuffix}`);
+    const bossHudParts: string[] = [];
+    if (pq.isRaid && pq.bossName && pq.bossPhase) {
+      const phaseTag = pq.bossPhase >= 3 ? `P${pq.bossPhase}/${pq.bossMaxPhases ?? 3} ENRAGE` : `P${pq.bossPhase}/${pq.bossMaxPhases ?? 2}`;
+      bossHudParts.push(`${pq.bossName} ${phaseTag}`);
+      if (pq.bossShieldHp && pq.bossShieldHp > 0) {
+        bossHudParts.push(`Ward ${pq.bossShieldHp.toLocaleString()}`);
+      }
+    }
+    if (pq.isRaid && !pq.completed && typeof pq.weeklyCoreAvailable === 'boolean') {
+      bossHudParts.push(pq.weeklyCoreAvailable ? 'Weekly Core Ready' : 'Practice Run');
+    }
+    const baseObjective = pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText;
+    setTextIfChanged(pqObjective, bossHudParts.length > 0 ? `${baseObjective} • ${bossHudParts.join(' • ')}` : baseObjective);
     const hasVaultCountdown = typeof pq.bonusTimeLeftMs === 'number' && (pq.bonusRoomActive || pq.completed);
     const msLeft = hasVaultCountdown ? pq.bonusTimeLeftMs! : pq.timeLeftMs;
     const totalSec = Math.ceil(msLeft / 1000);

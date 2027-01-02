@@ -185,6 +185,7 @@ import {
   type PublicPlayer,
   type QuestCompleteEvent,
   type QuestStatus,
+  type RaidLobbyState,
   type Rarity,
   type ScrollResult,
   type SkillGuideKey,
@@ -436,6 +437,10 @@ export interface ModalContext {
   player: PlayerState;
   compactPhone: boolean;
   parties: PartyState[];
+  raidLobbies: RaidLobbyState[];
+  activeRaidLobby: RaidLobbyState | null;
+  raidWeekKey: string;
+  raidNextResetMs: number;
   guild: GuildState | null;
   guildDirectory: GuildSummary[];
   pendingPartyInvites: PendingPartyInvite[];

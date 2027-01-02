@@ -1188,7 +1188,7 @@ export interface MonsterState {
   stunnedUntil?: number;
   tauntedById?: string | null;
   tauntUntil?: number;
-  bossPhase?: 1 | 2;
+  bossPhase?: 1 | 2 | 3;
   vulnerableUntil?: number;
   chilledUntil?: number;
   burningUntil?: number;
@@ -1572,6 +1572,47 @@ export interface PqInstanceInfo {
   isMultiZone?: boolean;
   /** True once the current room's objective is cleared and its forward Ascension Portal is open */
   stageCleared?: boolean;
+  /** True when this instance is an 8-Player Multi-Party Guild Raid */
+  isRaid?: boolean;
+  /** Current participant count & raid capacity (e.g. 6 / 8) */
+  participantCount?: number;
+  maxPlayers?: number;
+  /** Active Raid Boss telemetry for live phase & Crucible Ward shield HUD */
+  bossName?: string;
+  bossPhase?: 1 | 2 | 3;
+  bossMaxPhases?: number;
+  bossShieldHp?: number;
+  /** Whether the viewing player is still eligible for this ISO UTC week's guaranteed Raid Core */
+  weeklyCoreAvailable?: boolean;
+  weeklyWeekKey?: string;
+}
+
+export interface RaidLobbyMember {
+  playerId: string;
+  name: string;
+  level: number;
+  classId: ClassId;
+  subClass?: SubClassId | null;
+  guildTag?: string;
+  partyId?: string;
+  ready: boolean;
+  weeklyCoreClaimed: boolean;
+}
+
+export interface RaidLobbyState {
+  id: string;
+  pqId: string;
+  raidName: string;
+  leaderId: string;
+  leaderName: string;
+  guildOnly: boolean;
+  guildId?: string;
+  guildTag?: string;
+  note?: string;
+  minLevel: number;
+  maxPlayers: number;
+  members: RaidLobbyMember[];
+  createdAt: number;
 }
 
 export type TileType =
@@ -2235,6 +2276,13 @@ export type ClientMessage =
   | { type: 'pq_open_chest'; chestId: string }
   | { type: 'pq_buy_reward'; templateId: string }
   | { type: 'pq_claim_milestone'; pqId: string; milestoneId: string }
+  | { type: 'raid_list' }
+  | { type: 'raid_create'; pqId: string; guildOnly?: boolean; note?: string }
+  | { type: 'raid_join'; lobbyId: string }
+  | { type: 'raid_leave' }
+  | { type: 'raid_ready'; ready: boolean }
+  | { type: 'raid_kick'; memberId: string }
+  | { type: 'raid_launch' }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
   | { type: 'trial_enter' }
@@ -2525,6 +2573,18 @@ export type ServerMessage =
       buyerName: string;
       netGold: number;
       unreadCount: number;
+    }
+  | {
+      type: 'raid_list_state';
+      lobbies: RaidLobbyState[];
+      weekKey: string;
+      nextResetMs: number;
+    }
+  | {
+      type: 'raid_lobby_state';
+      lobby: RaidLobbyState | null;
+      weekKey: string;
+      nextResetMs: number;
     }
   | {
       type: 'toast';

@@ -174,7 +174,16 @@ import {
   PET_FEED_THRESHOLDS
 } from './pets.js';
 import { buildServiceFirstMeetingDialogue, getNpcCasualChatBeats } from './npcDialogues.js';
-import { getAvailablePqMilestoneClaims, PQ_DEFINITIONS, type PqDefinition } from './pq.js';
+import {
+  getAvailablePqMilestoneClaims,
+  getIsoUtcWeekKey,
+  getNextIsoUtcWeekResetMs,
+  isRaidWeeklyCoreClaimed,
+  MAX_RAID_PLAYERS,
+  PQ_DEFINITIONS,
+  RAID_SHIELD_BREAK_VULN_MS,
+  type PqDefinition
+} from './pq.js';
 import { getQuestWorldPropsForZone, QUEST_WORLD_PROP_BY_ID } from './osrsQuests.js';
 import {
   applyQuestEvent,
@@ -500,6 +509,8 @@ import {
   type QuestCompleteEvent,
   type QuestPouchItem,
   type QuestPropSnapshot,
+  type RaidLobbyMember,
+  type RaidLobbyState,
   type Rarity,
   type ResourceNodeState,
   type ResourcePouchKind,
@@ -1060,12 +1071,27 @@ export const PARTY_RECONNECT_GRACE_MS = 45_000;
 export const MODERATOR_FAST_CHAR_XP_MULT = 5;
 export const MODERATOR_FAST_SKILL_XP_MULT = 3;
 
+interface RaidLobbyRuntime {
+  id: string;
+  pqId: string;
+  leaderId: string;
+  guildOnly: boolean;
+  guildId?: string;
+  guildTag?: string;
+  note?: string;
+  memberIds: string[];
+  readyByPlayerId: Map<string, boolean>;
+  createdAt: number;
+}
+
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
   private readonly knownCharacterNames = new Map<string, string>();
   private readonly knownBlockedByName = new Map<string, Set<string>>();
   private readonly parties = new Map<string, PartyState>();
+  private readonly raidLobbies = new Map<string, RaidLobbyRuntime>();
+  private raidLobbySeq = 1;
   private readonly recentPartyByPlayerId = new Map<string, { partyId: string; expiresAt: number }>();
   private readonly guilds = new Map<string, GuildState>();
   private readonly sharedBanks = new Map<string, ItemInstance[]>();
@@ -2165,6 +2191,7 @@ export class GameWorld {
       });
     }
     this.leavePartyInternal(sp);
+    this.leaveRaidLobbyInternal(sp, Date.now());
     this.pendingPartyInvites.delete(playerId);
     this.pendingGuildInvites.delete(playerId);
     this.pendingTradeInvites.delete(playerId);
@@ -2789,6 +2816,27 @@ export class GameWorld {
         return;
       case 'pq_claim_milestone':
         this.handlePqClaimMilestone(sp, msg.pqId, msg.milestoneId, nowMs);
+        return;
+      case 'raid_list':
+        this.handleRaidList(sp, nowMs);
+        return;
+      case 'raid_create':
+        this.handleRaidCreate(sp, msg.pqId, Boolean(msg.guildOnly), msg.note, nowMs);
+        return;
+      case 'raid_join':
+        this.handleRaidJoin(sp, msg.lobbyId, nowMs);
+        return;
+      case 'raid_leave':
+        this.handleRaidLeave(sp, nowMs);
+        return;
+      case 'raid_ready':
+        this.handleRaidReady(sp, Boolean(msg.ready), nowMs);
+        return;
+      case 'raid_kick':
+        this.handleRaidKick(sp, msg.memberId, nowMs);
+        return;
+      case 'raid_launch':
+        this.handleRaidLaunch(sp, nowMs);
         return;
       case 'rift_enter':
         if (isTutorialZoneId(sp.state.zoneId)) {
@@ -5304,6 +5352,7 @@ export class GameWorld {
 
     let remainingDamage = roll.damage;
     let shieldAbsorbed = 0;
+    const hadShieldBeforeHit = Boolean(mon.eliteShieldHp && mon.eliteShieldHp > 0);
     if (mon.eliteShieldHp && mon.eliteShieldHp > 0) {
       shieldAbsorbed = Math.min(mon.eliteShieldHp, remainingDamage);
       mon.eliteShieldHp -= shieldAbsorbed;
@@ -5311,6 +5360,33 @@ export class GameWorld {
     }
 
     mon.hp = Math.max(0, mon.hp - remainingDamage);
+    if (
+      hadShieldBeforeHit &&
+      shieldAbsorbed > 0 &&
+      (mon.eliteShieldHp ?? 0) <= 0 &&
+      mon.hp > 0 &&
+      zone.pq?.def.isRaid &&
+      mon.isBoss
+    ) {
+      mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + 2500);
+      mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + RAID_SHIELD_BREAK_VULN_MS);
+      mon.telegraph = null;
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: mon.x,
+        fromY: mon.y,
+        toX: mon.x,
+        toY: mon.y - 0.7,
+        text: 'WARD SHATTERED! +30% DMG',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+      this.broadcastZoneToast(
+        zone.id,
+        `🛡️ ${mon.name}'s Crucible Ward SHATTERED! Boss staggered & exposed for ${Math.round(RAID_SHIELD_BREAK_VULN_MS / 1000)}s!`,
+        'success'
+      );
+    }
     if (mon.isWorldBoss && roll.damage > 0) {
       this.recordWorldBossDamage(sp, roll.damage);
     }
@@ -5386,7 +5462,8 @@ export class GameWorld {
       mon.hp <= mon.maxHp * 0.5
     ) {
       mon.bossPhase = 2;
-      const wardAmount = Math.max(30, Math.round(mon.maxHp * 0.14));
+      const wardPct = zone.pq?.def.isRaid ? 0.2 : 0.14;
+      const wardAmount = Math.max(30, Math.round(mon.maxHp * wardPct));
       mon.eliteShieldHp = (mon.eliteShieldHp ?? 0) + wardAmount;
       this.emitEffect(zone.id, {
         kind: 'warning',
@@ -5398,6 +5475,20 @@ export class GameWorld {
         color: '#f97316',
         timestamp: nowMs
       });
+      if (zone.pq?.def.isRaid) {
+        mon.telegraph = {
+          x: mon.x,
+          y: mon.y,
+          radius: 4.5,
+          innerRadius: 1.6,
+          shape: 'ring',
+          color: '#fbbf24',
+          startedAt: nowMs,
+          triggersAt: nowMs + 3400,
+          label: 'Ash Crucible Nova',
+          interruptible: true
+        };
+      }
       // Summon up to 2 biome- and level-scaled helper adds around the boss if the zone isn't already crowded
       let liveCount = 0;
       for (const other of zone.monsters.values()) {
@@ -5442,6 +5533,81 @@ export class GameWorld {
           });
         }
       }
+    } else if (
+      // Raid Final Boss Phase 3 Enrage @ <=25% HP: secondary Crucible Ward, reinforcement wave & Cataclysmic Meltdown!
+      remainingDamage > 0 &&
+      mon.hp > 0 &&
+      !mon.isTrainingDummy &&
+      zone.pq?.def.isRaid &&
+      mon.isBoss &&
+      mon.templateId === 'raid_ignis_sovereign' &&
+      mon.bossPhase === 2 &&
+      mon.hp <= mon.maxHp * 0.25
+    ) {
+      mon.bossPhase = 3;
+      const wardAmount = Math.max(120, Math.round(mon.maxHp * 0.15));
+      mon.eliteShieldHp = (mon.eliteShieldHp ?? 0) + wardAmount;
+      mon.telegraph = {
+        x: mon.x,
+        y: mon.y,
+        radius: 4.8,
+        innerRadius: 1.65,
+        shape: 'ring',
+        color: '#ef4444',
+        startedAt: nowMs,
+        triggersAt: nowMs + 3400,
+        label: 'Cataclysmic Meltdown',
+        interruptible: true
+      };
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: mon.x,
+        fromY: mon.y,
+        toX: mon.x,
+        toY: mon.y - 0.7,
+        text: `PHASE 3 ENRAGE! +${wardAmount} WARD`,
+        color: '#ef4444',
+        timestamp: nowMs
+      });
+      let liveCount = 0;
+      for (const other of zone.monsters.values()) {
+        if (other.hp > 0) liveCount += 1;
+      }
+      if (liveCount < 20) {
+        const bossTpl = MONSTER_TEMPLATES[mon.templateId];
+        const addSpec = resolveBossPhase2AddSpec({
+          templateId: mon.templateId,
+          level: mon.level,
+          maxHp: mon.maxHp,
+          attack: Math.max(4, Math.round((bossTpl?.attack ?? 12) * (mon.atkScale ?? 1)))
+        });
+        if (MONSTER_TEMPLATES[addSpec.templateId]) {
+          for (const offset of [
+            [-2.0, -1.0],
+            [2.0, 1.0]
+          ] as const) {
+            const ax = Math.max(2, Math.min(zone.map.width - 3, Math.round(mon.x + offset[0])));
+            const ay = Math.max(2, Math.min(zone.map.height - 3, Math.round(mon.y + offset[1])));
+            if (isTileWalkable(zone.map, ax, ay)) {
+              const spawnedAdd = this.spawnMonsterInZone(zone, addSpec.templateId, ax, ay, {
+                customName: addSpec.customName,
+                hpScale: addSpec.hpScale,
+                atkScale: addSpec.atkScale,
+                levelOverride: addSpec.level
+              });
+              if (spawnedAdd) {
+                spawnedAdd.respawnAt = null;
+                this.addMonsterThreat(spawnedAdd, sp, 45, nowMs, zone);
+              }
+            }
+          }
+        }
+      }
+      this.broadcastZoneToast(
+        zone.id,
+        `🌋 PHASE 3 ENRAGE! ${mon.name} ignites the Obsidian Throne (+${wardAmount} Ward) — shatter the Ward & interrupt Cataclysmic Meltdown!`,
+        'danger'
+      );
     }
 
     // Lv.34 Signature on-hit hooks (Rend Siphon, Snare Chill/Expose, Mark Expose + Execute CD trim, Cryo Shatter Lance mutators)
@@ -18203,6 +18369,12 @@ export class GameWorld {
       }
     }
 
+    this.launchPqInstance(sp, def, participants, nowMs);
+  }
+
+  private launchPqInstance(sp: ServerPlayer, def: PqDefinition, participants: ServerPlayer[], nowMs: number): void {
+    const pqId = def.id;
+    const maxPlayers = def.maxPlayers ?? 4;
     const instanceId = `pq_${pqId}_${generateId().slice(0, 6)}`;
 
     // ── Multi-Zone Connected One-Way PQ / 8-Player Guild Raid ──
@@ -18584,14 +18756,13 @@ export class GameWorld {
         this.spawnGroundLoot(playerZone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
       }
 
-      // 8-Player Guild Raid Weekly Lockout Bonus: first clear per weeklyLockoutMs guarantees Raid Core + bonus tokens!
+      // 8-Player Guild Raid Weekly Lockout Bonus: first clear per ISO-8601 UTC week (resets Monday 00:00 UTC) guarantees Raid Core + bonus tokens!
       let raidWeeklyBonusNote = '';
       let weeklyBonusTokens = 0;
       let raidCoreAdded = true;
       if (run.def.isRaid && run.def.weeklyLockoutMs) {
         if (!sp.state.raidWeeklyClears) sp.state.raidWeeklyClears = {};
-        const lastWeeklyClear = sp.state.raidWeeklyClears[run.def.id] ?? 0;
-        const eligibleForWeeklyBonus = !lastWeeklyClear || nowMs - lastWeeklyClear >= run.def.weeklyLockoutMs;
+        const eligibleForWeeklyBonus = !isRaidWeeklyCoreClaimed(sp.state.raidWeeklyClears, run.def.id, nowMs);
         if (eligibleForWeeklyBonus) {
           sp.state.raidWeeklyClears[run.def.id] = nowMs;
           weeklyBonusTokens = run.def.weeklyBonusTokens ?? 0;
@@ -18612,7 +18783,7 @@ export class GameWorld {
                 nowMs
               );
             }
-            raidWeeklyBonusNote = ` ★ WEEKLY RAID BONUS: Guaranteed ${coreItem.name}${weeklyBonusTokens > 0 ? ` + ${weeklyBonusTokens} Bonus Raid Tokens` : ''}!`;
+            raidWeeklyBonusNote = ` ★ WEEKLY RAID BONUS (${getIsoUtcWeekKey(nowMs)}): Guaranteed ${coreItem.name}${weeklyBonusTokens > 0 ? ` + ${weeklyBonusTokens} Bonus Raid Tokens` : ''}!`;
           }
         } else {
           raidWeeklyBonusNote = ' (Weekly Raid Core already claimed this week — practice clear rewards granted!)';
@@ -18851,10 +19022,393 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `✦ Claimed exclusive PQ reward: ${inst.name}${aspectSuffix}! Equip it in your Eyewear slot!`,
+      text: def.isRaid
+        ? `✦ Claimed exclusive Raid milestone: ${inst.name}${aspectSuffix}!`
+        : `✦ Claimed exclusive PQ reward: ${inst.name}${aspectSuffix}! Equip it in your Eyewear slot!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  // ── Cross-Party 8-Player Multi-Party & Guild Raid Lobby Engine ──
+
+  private findPlayerRaidLobby(playerId: string): RaidLobbyRuntime | null {
+    for (const lobby of this.raidLobbies.values()) {
+      if (lobby.memberIds.includes(playerId)) return lobby;
+    }
+    return null;
+  }
+
+  private buildRaidLobbySnapshot(lobby: RaidLobbyRuntime, nowMs: number): RaidLobbyState {
+    const def = PQ_DEFINITIONS[lobby.pqId];
+    const members: RaidLobbyMember[] = [];
+    for (const pid of lobby.memberIds) {
+      const sp = this.players.get(pid);
+      if (!sp) continue;
+      const guild = sp.state.guildId ? this.guilds.get(sp.state.guildId) : undefined;
+      members.push({
+        playerId: sp.state.id,
+        name: sp.state.name,
+        level: sp.state.level,
+        classId: sp.state.classId,
+        subClass: sp.state.subClass ?? null,
+        guildTag: guild?.tag ?? sp.state.guildTag ?? undefined,
+        partyId: sp.state.partyId ?? undefined,
+        ready: Boolean(lobby.readyByPlayerId.get(pid)),
+        weeklyCoreClaimed: isRaidWeeklyCoreClaimed(sp.state.raidWeeklyClears, lobby.pqId, nowMs)
+      });
+    }
+    const leaderSp = this.players.get(lobby.leaderId);
+    return {
+      id: lobby.id,
+      pqId: lobby.pqId,
+      raidName: def?.name ?? lobby.pqId,
+      leaderId: lobby.leaderId,
+      leaderName: leaderSp?.state.name ?? members[0]?.name ?? 'Leader',
+      guildOnly: lobby.guildOnly,
+      guildId: lobby.guildId,
+      guildTag: lobby.guildTag,
+      note: lobby.note,
+      minLevel: def?.minLevel ?? 55,
+      maxPlayers: def?.maxPlayers ?? MAX_RAID_PLAYERS,
+      members,
+      createdAt: lobby.createdAt
+    };
+  }
+
+  private listRaidLobbies(nowMs: number, viewerGuildId?: string | null): RaidLobbyState[] {
+    const out: RaidLobbyState[] = [];
+    for (const lobby of this.raidLobbies.values()) {
+      if (lobby.guildOnly && lobby.guildId && lobby.guildId !== viewerGuildId) continue;
+      const snap = this.buildRaidLobbySnapshot(lobby, nowMs);
+      if (snap.members.length > 0) out.push(snap);
+    }
+    out.sort((a, b) => b.createdAt - a.createdAt);
+    return out;
+  }
+
+  private broadcastRaidLobbyState(lobby: RaidLobbyRuntime, nowMs: number): void {
+    const snap = this.buildRaidLobbySnapshot(lobby, nowMs);
+    const weekKey = getIsoUtcWeekKey(nowMs);
+    const nextResetMs = getNextIsoUtcWeekResetMs(nowMs);
+    for (const pid of lobby.memberIds) {
+      const member = this.players.get(pid);
+      if (member) {
+        member.send({ type: 'raid_lobby_state', lobby: snap, weekKey, nextResetMs });
+      }
+    }
+  }
+
+  private broadcastRaidList(nowMs: number): void {
+    const weekKey = getIsoUtcWeekKey(nowMs);
+    const nextResetMs = getNextIsoUtcWeekResetMs(nowMs);
+    for (const sp of this.players.values()) {
+      sp.send({
+        type: 'raid_list_state',
+        lobbies: this.listRaidLobbies(nowMs, sp.state.guildId),
+        weekKey,
+        nextResetMs
+      });
+    }
+  }
+
+  private handleRaidList(sp: ServerPlayer, nowMs: number): void {
+    const weekKey = getIsoUtcWeekKey(nowMs);
+    const nextResetMs = getNextIsoUtcWeekResetMs(nowMs);
+    const active = this.findPlayerRaidLobby(sp.state.id);
+    sp.send({
+      type: 'raid_list_state',
+      lobbies: this.listRaidLobbies(nowMs, sp.state.guildId),
+      weekKey,
+      nextResetMs
+    });
+    sp.send({
+      type: 'raid_lobby_state',
+      lobby: active ? this.buildRaidLobbySnapshot(active, nowMs) : null,
+      weekKey,
+      nextResetMs
+    });
+  }
+
+  private handleRaidCreate(
+    sp: ServerPlayer,
+    pqId: string,
+    guildOnly: boolean,
+    rawNote: string | undefined,
+    nowMs: number
+  ): void {
+    if (isTutorialZoneId(sp.state.zoneId)) {
+      sp.send({ type: 'toast', text: 'Finish or Skip Starfall Isle before forming a Raid Lobby!', tone: 'info' });
+      return;
+    }
+    const def = PQ_DEFINITIONS[pqId];
+    if (!def || !def.isRaid) {
+      sp.send({ type: 'toast', text: 'Unknown 8-Player Raid.', tone: 'warning' });
+      return;
+    }
+    if (getEraForLevel(def.minLevel) > this.maxLiveEra) {
+      sp.send({
+        type: 'toast',
+        text: getActivitySealedNotice(def.name, def.minLevel, this.maxLiveEra),
+        tone: 'warning'
+      });
+      this.emitTelemetry('era_gate_hit', sp.state, { target: pqId, via: 'raid_lobby' }, nowMs);
+      return;
+    }
+    if (sp.state.level < def.minLevel) {
+      sp.send({ type: 'toast', text: `Requires Level ${def.minLevel} to form a ${def.name} lobby.`, tone: 'warning' });
+      return;
+    }
+    let guildId: string | undefined;
+    let guildTag: string | undefined;
+    if (guildOnly) {
+      const guild = sp.state.guildId ? this.guilds.get(sp.state.guildId) : undefined;
+      if (!guild) {
+        sp.send({ type: 'toast', text: 'Join a Guild first to host a Guild-Only Raid Lobby!', tone: 'warning' });
+        return;
+      }
+      guildId = guild.id;
+      guildTag = guild.tag;
+    } else if (sp.state.guildId) {
+      const guild = this.guilds.get(sp.state.guildId);
+      if (guild) guildTag = guild.tag;
+    }
+
+    this.leaveRaidLobbyInternal(sp, nowMs);
+
+    const sanitizedNote = (rawNote ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    const id = `raid_lobby_${this.raidLobbySeq++}_${generateId().slice(0, 5)}`;
+    const lobby: RaidLobbyRuntime = {
+      id,
+      pqId: def.id,
+      leaderId: sp.state.id,
+      guildOnly,
+      guildId,
+      guildTag,
+      note: sanitizedNote || undefined,
+      memberIds: [sp.state.id],
+      readyByPlayerId: new Map([[sp.state.id, true]]),
+      createdAt: nowMs
+    };
+    this.raidLobbies.set(id, lobby);
+    sp.send({
+      type: 'toast',
+      text: `Formed ${guildOnly ? `[${guildTag}] Guild ` : 'Cross-Party '}Raid Lobby for ${def.name} (1/${def.maxPlayers ?? MAX_RAID_PLAYERS})!`,
+      tone: 'success'
+    });
+    this.broadcastRaidLobbyState(lobby, nowMs);
+    this.broadcastRaidList(nowMs);
+  }
+
+  private handleRaidJoin(sp: ServerPlayer, lobbyId: string, nowMs: number): void {
+    if (isTutorialZoneId(sp.state.zoneId)) {
+      sp.send({ type: 'toast', text: 'Finish or Skip Starfall Isle before joining a Raid Lobby!', tone: 'info' });
+      return;
+    }
+    const lobby = this.raidLobbies.get(lobbyId);
+    if (!lobby) {
+      sp.send({ type: 'toast', text: 'That Raid Lobby is no longer open.', tone: 'warning' });
+      this.handleRaidList(sp, nowMs);
+      return;
+    }
+    const def = PQ_DEFINITIONS[lobby.pqId];
+    if (!def || !def.isRaid) return;
+    if (getEraForLevel(def.minLevel) > this.maxLiveEra) {
+      sp.send({
+        type: 'toast',
+        text: getActivitySealedNotice(def.name, def.minLevel, this.maxLiveEra),
+        tone: 'warning'
+      });
+      this.emitTelemetry('era_gate_hit', sp.state, { target: def.id, via: 'raid_lobby' }, nowMs);
+      return;
+    }
+    if (sp.state.level < def.minLevel) {
+      sp.send({ type: 'toast', text: `Requires Level ${def.minLevel} to join ${def.name}.`, tone: 'warning' });
+      return;
+    }
+    if (lobby.memberIds.includes(sp.state.id)) {
+      this.broadcastRaidLobbyState(lobby, nowMs);
+      return;
+    }
+    if (lobby.guildOnly && (!sp.state.guildId || sp.state.guildId !== lobby.guildId)) {
+      sp.send({
+        type: 'toast',
+        text: `This Raid Lobby is restricted to members of guild [${lobby.guildTag ?? 'Guild'}].`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const cap = def.maxPlayers ?? MAX_RAID_PLAYERS;
+    if (lobby.memberIds.length >= cap) {
+      sp.send({
+        type: 'toast',
+        text: `Raid Lobby is full (${cap}/${cap} raiders)!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    this.leaveRaidLobbyInternal(sp, nowMs);
+    lobby.memberIds.push(sp.state.id);
+    lobby.readyByPlayerId.set(sp.state.id, false);
+    for (const pid of lobby.memberIds) {
+      const m = this.players.get(pid);
+      if (m) {
+        m.send({
+          type: 'toast',
+          text:
+            pid === sp.state.id
+              ? `Joined ${def.name} Raid Lobby (${lobby.memberIds.length}/${cap})! Toggle Ready when set.`
+              : `${sp.state.name} (Lv.${sp.state.level}) joined the Raid Lobby (${lobby.memberIds.length}/${cap})!`,
+          tone: 'info'
+        });
+      }
+    }
+    this.broadcastRaidLobbyState(lobby, nowMs);
+    this.broadcastRaidList(nowMs);
+  }
+
+  private leaveRaidLobbyInternal(sp: ServerPlayer, nowMs: number): boolean {
+    const lobby = this.findPlayerRaidLobby(sp.state.id);
+    if (!lobby) return false;
+    lobby.memberIds = lobby.memberIds.filter((id) => id !== sp.state.id);
+    lobby.readyByPlayerId.delete(sp.state.id);
+    const weekKey = getIsoUtcWeekKey(nowMs);
+    const nextResetMs = getNextIsoUtcWeekResetMs(nowMs);
+    sp.send({ type: 'raid_lobby_state', lobby: null, weekKey, nextResetMs });
+
+    if (lobby.memberIds.length === 0) {
+      this.raidLobbies.delete(lobby.id);
+    } else {
+      if (lobby.leaderId === sp.state.id) {
+        lobby.leaderId = lobby.memberIds[0]!;
+        lobby.readyByPlayerId.set(lobby.leaderId, true);
+        const newLeader = this.players.get(lobby.leaderId);
+        if (newLeader) {
+          newLeader.send({
+            type: 'toast',
+            text: `${sp.state.name} left the Raid Lobby — you are now the Raid Leader!`,
+            tone: 'info'
+          });
+        }
+      }
+      this.broadcastRaidLobbyState(lobby, nowMs);
+    }
+    this.broadcastRaidList(nowMs);
+    return true;
+  }
+
+  private handleRaidLeave(sp: ServerPlayer, nowMs: number): void {
+    const leftLobby = this.leaveRaidLobbyInternal(sp, nowMs);
+    if (leftLobby) {
+      sp.send({ type: 'toast', text: 'Left the Raid Lobby.', tone: 'info' });
+      return;
+    }
+    const zone = this.getZoneForPlayer(sp);
+    if (zone.pq?.def.isRaid) {
+      this.handlePqLeave(sp);
+    }
+  }
+
+  private handleRaidReady(sp: ServerPlayer, ready: boolean, nowMs: number): void {
+    const lobby = this.findPlayerRaidLobby(sp.state.id);
+    if (!lobby) return;
+    lobby.readyByPlayerId.set(sp.state.id, ready);
+    this.broadcastRaidLobbyState(lobby, nowMs);
+    this.broadcastRaidList(nowMs);
+  }
+
+  private handleRaidKick(sp: ServerPlayer, memberId: string, nowMs: number): void {
+    const lobby = this.findPlayerRaidLobby(sp.state.id);
+    if (!lobby) return;
+    if (lobby.leaderId !== sp.state.id) {
+      sp.send({ type: 'toast', text: 'Only the Raid Leader can remove members from the lobby.', tone: 'warning' });
+      return;
+    }
+    if (memberId === sp.state.id || !lobby.memberIds.includes(memberId)) return;
+    lobby.memberIds = lobby.memberIds.filter((id) => id !== memberId);
+    lobby.readyByPlayerId.delete(memberId);
+    const kicked = this.players.get(memberId);
+    const weekKey = getIsoUtcWeekKey(nowMs);
+    const nextResetMs = getNextIsoUtcWeekResetMs(nowMs);
+    if (kicked) {
+      kicked.send({ type: 'raid_lobby_state', lobby: null, weekKey, nextResetMs });
+      kicked.send({ type: 'toast', text: `You were removed from ${sp.state.name}'s Raid Lobby.`, tone: 'warning' });
+    }
+    sp.send({ type: 'toast', text: `Removed ${kicked?.state.name ?? 'member'} from the Raid Lobby.`, tone: 'info' });
+    this.broadcastRaidLobbyState(lobby, nowMs);
+    this.broadcastRaidList(nowMs);
+  }
+
+  private handleRaidLaunch(sp: ServerPlayer, nowMs: number): void {
+    const lobby = this.findPlayerRaidLobby(sp.state.id);
+    if (!lobby) {
+      sp.send({ type: 'toast', text: 'Form or join a Raid Lobby first!', tone: 'warning' });
+      return;
+    }
+    if (lobby.leaderId !== sp.state.id) {
+      sp.send({ type: 'toast', text: 'Only the Raid Leader can launch the Raid!', tone: 'warning' });
+      return;
+    }
+    const def = PQ_DEFINITIONS[lobby.pqId];
+    if (!def || !def.isRaid) return;
+    if (getEraForLevel(def.minLevel) > this.maxLiveEra) {
+      sp.send({
+        type: 'toast',
+        text: getActivitySealedNotice(def.name, def.minLevel, this.maxLiveEra),
+        tone: 'warning'
+      });
+      this.emitTelemetry('era_gate_hit', sp.state, { target: def.id, via: 'raid_lobby' }, nowMs);
+      return;
+    }
+    if (!this.canStartNewInstance(sp, nowMs)) return;
+
+    const cap = def.maxPlayers ?? MAX_RAID_PLAYERS;
+    const participants: ServerPlayer[] = [];
+    const notReadyNames: string[] = [];
+    for (const pid of lobby.memberIds) {
+      const m = this.players.get(pid);
+      if (!m) continue;
+      if (isTutorialZoneId(m.state.zoneId)) {
+        sp.send({ type: 'toast', text: `${m.state.name} is still on Starfall Isle and cannot enter the Raid.`, tone: 'warning' });
+        return;
+      }
+      if (m.state.level < def.minLevel) {
+        sp.send({ type: 'toast', text: `${m.state.name} must be Level ${def.minLevel}+ to enter ${def.name}.`, tone: 'warning' });
+        return;
+      }
+      const mZone = this.zones.get(m.state.zoneId);
+      if (mZone?.map.isInstance) {
+        sp.send({ type: 'toast', text: `${m.state.name} is currently inside another instance and must exit first.`, tone: 'warning' });
+        return;
+      }
+      if (lobby.memberIds.length > 1 && !lobby.readyByPlayerId.get(pid)) {
+        notReadyNames.push(m.state.name);
+      }
+      if (participants.length < cap) {
+        participants.push(m);
+      }
+    }
+
+    if (participants.length === 0) return;
+    if (participants.length > 1 && notReadyNames.length > 0) {
+      sp.send({
+        type: 'toast',
+        text: `Waiting for Ready Check: ${notReadyNames.join(', ')} not ready yet!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    // Disband lobby cleanly & launch the full instanced 8-player Guild Raid across all parties!
+    this.raidLobbies.delete(lobby.id);
+    const weekKey = getIsoUtcWeekKey(nowMs);
+    const nextResetMs = getNextIsoUtcWeekResetMs(nowMs);
+    for (const member of participants) {
+      member.send({ type: 'raid_lobby_state', lobby: null, weekKey, nextResetMs });
+    }
+    this.broadcastRaidList(nowMs);
+    this.launchPqInstance(sp, def, participants, nowMs);
   }
 
   private handleRiftEnter(sp: ServerPlayer, rawTier: number, nowMs: number): void {
@@ -24182,7 +24736,11 @@ export class GameWorld {
       const bossHasTelegraph = mon.isBoss || mon.isWorldBoss;
       const baseSlamCooldown = tpl.slam?.cooldownMs ?? (bossHasTelegraph ? 5200 : 0);
       const slamCooldown =
-        bossHasTelegraph && mon.bossPhase === 2 ? Math.round(baseSlamCooldown * 0.78) : baseSlamCooldown;
+        bossHasTelegraph && mon.bossPhase === 3
+          ? Math.round(baseSlamCooldown * 0.7)
+          : bossHasTelegraph && mon.bossPhase === 2
+            ? Math.round(baseSlamCooldown * 0.78)
+            : baseSlamCooldown;
       const slamRange = tpl.slam?.range ?? (bossHasTelegraph ? 7.5 : 0);
       if (
         !isStaggered &&
@@ -25071,6 +25629,34 @@ export class GameWorld {
       const bonusTimeLeftMs =
         zone.pq.bonusRoomActive && zone.pq.returnAt ? Math.max(0, zone.pq.returnAt - nowMs) : undefined;
 
+      const isRaidInst = Boolean(zone.pq.def.isRaid);
+      const viewerSp = viewerPlayerId ? this.players.get(viewerPlayerId) : undefined;
+      let activeRaidBoss: ServerMonster | undefined;
+      if (isRaidInst) {
+        for (const m of zone.monsters.values()) {
+          if (m.hp > 0 && m.isBoss) {
+            activeRaidBoss = m;
+            break;
+          }
+        }
+      }
+      const raidMetaFields = isRaidInst
+        ? {
+            isRaid: true,
+            participantCount: zone.pq.participantCount,
+            maxPlayers: zone.pq.def.maxPlayers ?? MAX_RAID_PLAYERS,
+            bossName: activeRaidBoss?.name,
+            bossPhase: activeRaidBoss?.bossPhase,
+            bossMaxPhases:
+              activeRaidBoss?.templateId === 'raid_ignis_sovereign' ? 3 : activeRaidBoss ? 2 : undefined,
+            bossShieldHp: activeRaidBoss ? Math.max(0, Math.round(activeRaidBoss.eliteShieldHp ?? 0)) : undefined,
+            weeklyCoreAvailable: viewerSp
+              ? !isRaidWeeklyCoreClaimed(viewerSp.state.raidWeeklyClears, zone.pq.def.id, nowMs)
+              : undefined,
+            weeklyWeekKey: getIsoUtcWeekKey(nowMs)
+          }
+        : {};
+
       if (zone.pq.isMultiZone && typeof zone.pqStageIdx === 'number' && zone.pq.stageRuntimes) {
         const roomIdx = zone.pqStageIdx;
         const stage = zone.pq.def.stages[roomIdx] ?? zone.pq.def.stages[zone.pq.def.stages.length - 1];
@@ -25078,6 +25664,17 @@ export class GameWorld {
         const isBonusRoom = stage.kind === 'bonus_room';
         const nextStage = zone.pq.def.stages[roomIdx + 1];
         const nextLabel = nextStage?.roomName ?? nextStage?.title ?? 'Next Chamber';
+        const clearedTitle = isRaidInst
+          ? 'Raid Cleared!'
+          : zone.pq.def.id === 'ironfang_warfront'
+            ? 'Warfront Cleared!'
+            : 'Belfry Cleared!';
+        const bonusChestLabel = isRaidInst ? 'Obsidian Raid Chests' : 'Gilded Vault Chests';
+        const clearedObjective = isRaidInst
+          ? 'Sovereign Malakor vanquished! Step through the North Ash-Vault Portal for 10 Obsidian Raid Chests!'
+          : zone.pq.def.id === 'ironfang_warfront'
+            ? 'Warfront conquered! Step through the North Bonus Vault Portal for 10 Vault Chests!'
+            : 'Horologium defeated! Step through the North Golden Vault Portal for 10 Bonus Chests!';
         pq = {
           instanceId: zone.pq.instanceId,
           pqId: zone.pq.def.id,
@@ -25087,12 +25684,12 @@ export class GameWorld {
           stageTitle: isBonusRoom
             ? stage.title
             : zone.pq.completed
-              ? 'Belfry Cleared!'
+              ? clearedTitle
               : stage.title,
           objectiveText: isBonusRoom
-            ? `Tap the Gilded Vault Chests before time runs out! (${openedChests}/${totalChests} opened)`
+            ? `Tap the ${bonusChestLabel} before time runs out! (${openedChests}/${totalChests} opened)`
             : zone.pq.completed
-              ? 'Horologium defeated! Step through the North Golden Vault Portal for 10 Bonus Chests!'
+              ? clearedObjective
               : sr?.cleared
                 ? `Chamber Cleared! Walk North to ${nextLabel} →`
                 : stage.objectiveText,
@@ -25105,7 +25702,8 @@ export class GameWorld {
           bonusTimeLeftMs,
           runeHint: !zone.pq.completed && !sr?.cleared ? sr?.hint : undefined,
           isMultiZone: true,
-          stageCleared: Boolean(sr?.cleared)
+          stageCleared: Boolean(sr?.cleared),
+          ...raidMetaFields
         };
       } else {
         const stage = zone.pq.def.stages[zone.pq.stageIndex] ?? zone.pq.def.stages[zone.pq.def.stages.length - 1];
@@ -25132,7 +25730,8 @@ export class GameWorld {
           failed: zone.pq.failed,
           bonusRoomActive: zone.pq.bonusRoomActive,
           bonusTimeLeftMs,
-          runeHint: stage.kind === 'rune_puzzle' && !zone.pq.completed ? zone.pq.runeHint : undefined
+          runeHint: stage.kind === 'rune_puzzle' && !zone.pq.completed ? zone.pq.runeHint : undefined,
+          ...raidMetaFields
         };
       }
     }
@@ -25289,7 +25888,8 @@ export class GameWorld {
       ? `${s.townBoard.dateKey}:${s.townBoard.completedToday}:${s.townBoard.dailyChestClaimed ? 1 : 0}:${s.townBoard.streak}:${s.townBoard.activeContracts.map((c) => `${c.id}=${c.progress}/${c.claimed ? 1 : 0}`).join(',')}:${s.townBoard.claimedIds.length}`
       : '';
     const diarySig = `${(s.claimedDiaries ?? []).join(',')}:${JSON.stringify(s.diaryStats ?? {})}`;
-    return `${bankSig}|${sharedSig}|${clogSig}|${bestiarySig}|${questsSig}|${questFlagsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${townBoardSig}|${diarySig}`;
+    const raidSig = JSON.stringify(s.raidWeeklyClears ?? {});
+    return `${bankSig}|${sharedSig}|${clogSig}|${bestiarySig}|${questsSig}|${questFlagsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${townBoardSig}|${diarySig}|${raidSig}`;
   }
 
   private computeInvSig(s: PlayerState): string {
