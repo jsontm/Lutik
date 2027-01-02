@@ -183,6 +183,32 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusCallout: 'WARFRONT SURGE!'
   },
   {
+    id: 'cinderstep_siege_surge',
+    name: 'Cinderstep Siege Surge',
+    icon: '⚔️',
+    description: 'Vanguard war-drums rally across Cinderstep Siegefield: +50% Combat XP & +35% Gold/Drop Luck from Siegefield foes!',
+    zoneId: 'cinder_flats',
+    zoneName: 'Cinderstep Siegefield',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#f87171',
+    bonusCallout: 'CINDERSTEP RALLY!'
+  },
+  {
+    id: 'blackslag_mithril_eruption',
+    name: 'Blackslag Mithril Eruption',
+    icon: '⛏️',
+    description: 'Fresh molten seams split open along Blackslag Caldera Rim: +100% Mining XP & bonus Mithril/Starlight ore!',
+    zoneId: 'slag_quarry',
+    zoneName: 'Blackslag Caldera Rim',
+    skill: 'mining',
+    bonusXpPct: 100,
+    doubleYieldChance: 0.65,
+    accentColor: '#f97316',
+    bonusCallout: 'BLACKSLAG VEIN!'
+  },
+  {
     id: 'starlight_tide_surge',
     name: 'Starlight Tide Surge',
     icon: '🌊',

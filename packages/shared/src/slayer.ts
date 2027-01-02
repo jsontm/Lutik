@@ -293,6 +293,61 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     xpPerKill: 640,
     superiorName: 'Colossal Obsidian Golem'
   },
+  {
+    monsterTemplateId: 'ashen_berserker',
+    zoneId: 'cinder_flats',
+    zoneName: 'Cinderstep Siegefield',
+    minHeroLevel: 44,
+    minSlayerLevel: 16,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 475,
+    superiorName: 'Cinderstep War-Chieftain'
+  },
+  {
+    monsterTemplateId: 'siege_pyromancer',
+    zoneId: 'cinder_flats',
+    zoneName: 'Cinderstep Siegefield',
+    minHeroLevel: 46,
+    minSlayerLevel: 18,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 505,
+    superiorName: 'Arch-Pyromancer of Cinderstep'
+  },
+  {
+    monsterTemplateId: 'cinder_drake',
+    zoneId: 'slag_quarry',
+    zoneName: 'Blackslag Caldera Rim',
+    minHeroLevel: 50,
+    minSlayerLevel: 20,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 560,
+    superiorName: 'Ashwing Elder Drake'
+  },
+  {
+    monsterTemplateId: 'ash_revenant',
+    zoneId: 'slag_quarry',
+    zoneName: 'Blackslag Caldera Rim',
+    minHeroLevel: 52,
+    minSlayerLevel: 22,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 595,
+    superiorName: 'Cinderbound Wraith-Lord'
+  },
+  {
+    monsterTemplateId: 'citadel_executioner',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Citadel',
+    minHeroLevel: 56,
+    minSlayerLevel: 25,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 665,
+    superiorName: 'Grand Citadel Headsman'
+  },
   // Era 4: Sunscorched Desert (Lv.61–80)
   {
     monsterTemplateId: 'dune_scorpion',

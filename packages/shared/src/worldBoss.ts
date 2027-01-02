@@ -73,7 +73,14 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     rewardGold: 950,
     rewardXp: 14500,
     signatureMountId: 'iron_ram',
-    signatureDropIds: ['citadel_signet', 'vanguard_gauntlets', 'vanguard_cloak', 'warden_plate']
+    signatureDropIds: [
+      'ashen_titan_core',
+      'ashen_titan_crown',
+      'ashen_titan_warplate',
+      'ashen_titan_mantle',
+      'ashen_titan_signet',
+      'citadel_signet'
+    ]
   },
   {
     templateId: 'wb_dune_colossus',

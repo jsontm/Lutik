@@ -55,7 +55,11 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'ashen_titan_core',
       'ashen_sovereign_blade',
       'ashen_sovereign_bow',
-      'ashen_sovereign_staff'
+      'ashen_sovereign_staff',
+      'ashen_titan_crown',
+      'ashen_titan_warplate',
+      'ashen_titan_mantle',
+      'ashen_titan_signet'
     ]
   },
   {
@@ -212,6 +216,11 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'emberbloom_herb',
       'obsidian_wrath_rune',
       'catacombs_diary_cape',
+      'vanguard_base_diary_cape',
+      'ashen_ruins_diary_cape',
+      'cinder_flats_diary_cape',
+      'slag_quarry_diary_cape',
+      'crucible_approaches_diary_cape',
       'citadel_diary_cape',
       'dunes_diary_cape',
       'frostpeak_diary_cape',
@@ -310,6 +319,11 @@ export type DiaryPerkId =
   | 'barrows_ward_resonance'
   | 'ironfang_fortress_conqueror'
   | 'catacombs_undead_ward'
+  | 'vanguard_base_discipline'
+  | 'ashen_ruins_warfront'
+  | 'cinderstep_artisan_surge'
+  | 'blackslag_forge_focus'
+  | 'crucible_ley_mastery'
   | 'citadel_siege_prowess'
   | 'dunes_desert_bounty'
   | 'frostpeak_crit_mastery'
@@ -907,9 +921,193 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     ]
   },
   {
+    id: 'diary_vanguard_base',
+    zoneId: 'vanguard_base',
+    name: 'Vanguard Base Diary',
+    color: '#facc15',
+    perkId: 'vanguard_base_discipline',
+    perkLabel: '+10% Cooking/Crafting/Smithing XP & +35 Max HP permanently',
+    rewardGold: 1180,
+    rewardXp: 4400,
+    rewardCapeTemplateId: 'vanguard_base_diary_cape',
+    tasks: [
+      {
+        id: 'vb_explore',
+        label: 'Discover Vanguard Base, Ashen Ruins & Cinderstep Siegefield',
+        goal: 3,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('vanguard_base') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('ruins') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('cinder_flats') ? 1 : 0)
+      },
+      {
+        id: 'vb_artisan',
+        label: 'Reach Smithing, Crafting, or Cooking Level 35',
+        goal: 35,
+        current: (p) => Math.max(p.skills.smithing.level, p.skills.crafting?.level ?? 1, p.skills.cooking.level)
+      },
+      {
+        id: 'vb_story',
+        label: 'Complete "Ashen Ch. 1: Banners of Vanguard Base" or reach Lv. 42',
+        goal: 1,
+        current: (p) =>
+          p.quests?.quest_e3_ch1_ashen_banner?.status === 'completed' || p.level >= 42 ? 1 : 0
+      }
+    ]
+  },
+  {
+    id: 'diary_ashen_ruins',
+    zoneId: 'ruins',
+    name: 'Ashen Ruins Diary',
+    color: '#f87171',
+    perkId: 'ashen_ruins_warfront',
+    perkLabel: '+10% Ashen Borderlands Monster Gold & +10% Slayer XP permanently',
+    rewardGold: 1240,
+    rewardXp: 4700,
+    rewardCapeTemplateId: 'ashen_ruins_diary_cape',
+    tasks: [
+      {
+        id: 'ar_slay',
+        label: 'Defeat 14 Ashen Skirmishers, Cinderstep Warhounds, Orc Marauders, or Ember Imps',
+        goal: 14,
+        current: (p) =>
+          (p.bestiaryKills?.ashen_scout ?? 0) +
+          (p.bestiaryKills?.cinder_hound ?? 0) +
+          (p.bestiaryKills?.orc_marauder ?? 0) +
+          (p.bestiaryKills?.ember_imp ?? 0)
+      },
+      {
+        id: 'ar_slayer',
+        label: 'Reach Slayer Level 15',
+        goal: 15,
+        current: (p) => p.skills.slayer?.level ?? 1
+      },
+      {
+        id: 'ar_titan',
+        label: 'Defeat the Emberforged Titan or reach Character Level 45',
+        goal: 1,
+        current: (p) => ((p.bestiaryKills?.wb_ember_titan ?? 0) > 0 || p.level >= 45 ? 1 : 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_cinder_flats',
+    zoneId: 'cinder_flats',
+    name: 'Cinderstep Siegefield Diary',
+    color: '#fb923c',
+    perkId: 'cinderstep_artisan_surge',
+    perkLabel: '+15% Bonus Woodcutting Harvest & +10% Fletching/Wayfaring XP permanently',
+    rewardGold: 1320,
+    rewardXp: 5100,
+    rewardCapeTemplateId: 'cinder_flats_diary_cape',
+    tasks: [
+      {
+        id: 'cf_discover',
+        label: 'Explore Cinderstep Siegefield & uncover the Ember Foundry Vault Lair',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('cinder_flats') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_ember_foundry_vault') ? 1 : 0)
+      },
+      {
+        id: 'cf_slay',
+        label: 'Defeat 12 Orc Siege Berserkers, Ashen Pyromancers, or Cinderstep Bombardiers',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.ashen_berserker ?? 0) +
+          (p.bestiaryKills?.siege_pyromancer ?? 0) +
+          (p.bestiaryKills?.ember_sapper ?? 0)
+      },
+      {
+        id: 'cf_boss',
+        label: 'Defeat the Molten Foundry Juggernaut or complete "Ashen Ch. 2: Cinderstep Sabotage"',
+        goal: 1,
+        current: (p) =>
+          (p.bestiaryKills?.foundry_juggernaut ?? 0) > 0 ||
+          p.quests?.quest_e3_ch2_cinderstep_sabotage?.status === 'completed'
+            ? 1
+            : 0
+      }
+    ]
+  },
+  {
+    id: 'diary_slag_quarry',
+    zoneId: 'slag_quarry',
+    name: 'Blackslag Caldera Rim Diary',
+    color: '#f97316',
+    perkId: 'blackslag_forge_focus',
+    perkLabel: '+12% Mining/Smithing XP & +8 Defense permanently',
+    rewardGold: 1420,
+    rewardXp: 5600,
+    rewardCapeTemplateId: 'slag_quarry_diary_cape',
+    tasks: [
+      {
+        id: 'sq_discover',
+        label: 'Explore Blackslag Caldera Rim & uncover the Cinderbound Ossuary Lair',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('slag_quarry') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_ash_catacomb') ? 1 : 0)
+      },
+      {
+        id: 'sq_slay',
+        label: 'Defeat 12 Blackslag Stalkers, Ashwing Cinderdrakes, Sentinels, or Cinderbound Revenants',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.slag_stalker ?? 0) +
+          (p.bestiaryKills?.cinder_drake ?? 0) +
+          (p.bestiaryKills?.obsidian_sentinel ?? 0) +
+          (p.bestiaryKills?.ash_revenant ?? 0)
+      },
+      {
+        id: 'sq_mine',
+        label: 'Reach Mining or Smithing Level 42',
+        goal: 42,
+        current: (p) => Math.max(p.skills.mining.level, p.skills.smithing.level)
+      }
+    ]
+  },
+  {
+    id: 'diary_crucible_approaches',
+    zoneId: 'crucible_approaches',
+    name: 'Ash Crucible Causeway Diary',
+    color: '#e879f9',
+    perkId: 'crucible_ley_mastery',
+    perkLabel: '+12% Herblore/Enchanting XP, +10% Boss Drop Luck & +4% Crit Damage permanently',
+    rewardGold: 1550,
+    rewardXp: 6200,
+    rewardCapeTemplateId: 'crucible_approaches_diary_cape',
+    tasks: [
+      {
+        id: 'ca_discover',
+        label: 'Explore Ash Crucible Causeway & uncover the Inner Crucible Sanctum Lair',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('crucible_approaches') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_crucible_sanctum') ? 1 : 0)
+      },
+      {
+        id: 'ca_slay',
+        label: 'Defeat 12 Crucible War-Knights, Spellweavers, or Magma Colossi',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.crucible_vanguard ?? 0) +
+          (p.bestiaryKills?.ash_spellweaver ?? 0) +
+          (p.bestiaryKills?.magma_colossus ?? 0)
+      },
+      {
+        id: 'ca_apex',
+        label: 'Defeat the Crucible Arch-Warden or Clear Ashen Bastion PQ',
+        goal: 1,
+        current: (p) =>
+          (p.bestiaryKills?.crucible_archwarden ?? 0) > 0 || (p.pqClearsById?.ashen_bastion ?? 0) > 0 ? 1 : 0
+      }
+    ]
+  },
+  {
     id: 'diary_citadel',
     zoneId: 'ashen_citadel',
-    name: 'Ashen Ruins & Citadel Diary',
+    name: 'Ashen Citadel Diary',
     color: '#fb923c',
     perkId: 'citadel_siege_prowess',
     perkLabel: '+10% Boss Drop Luck & +10% Mining/Smithing XP permanently',

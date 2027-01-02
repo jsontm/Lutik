@@ -1528,18 +1528,25 @@ function buildRuins(): ZoneBlueprint {
   tiles[15][15] = 'lava_crack';
   tiles[12][21] = 'lava_crack';
 
-  // Open East (Sunken Catacombs) and South (Ashen Citadel) gates — north cliff sealed off from Heartland!
+  // Open East (Sunken Catacombs), West (Vanguard Base), South (Ashen Citadel) & SE (Blackslag Rim) gates
   tiles[8][25] = 'stone';
   tiles[9][25] = 'stone';
   tiles[10][25] = 'stone';
+  tiles[8][0] = 'stone';
+  tiles[9][0] = 'stone';
+  tiles[10][0] = 'stone';
   tiles[19][11] = 'stone';
   tiles[19][12] = 'stone';
+  tiles[19][19] = 'stone';
+  tiles[19][20] = 'stone';
+  tiles[18][19] = 'stone';
+  tiles[18][20] = 'stone';
 
   return {
     map: {
       id: 'ruins',
       name: 'Ashen Ruins',
-      subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders & Ember Imps',
+      subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders, Skirmishers, Cinderhounds & Ember Imps',
       width: w,
       height: h,
       isSafeZone: false,
@@ -1555,7 +1562,7 @@ function buildRuins(): ZoneBlueprint {
           y: 3,
           sprite: 'npc_instructor_knight',
           dialogue:
-            'Hold the line, adventurer! The Ashen Ruins are only the outer courtyard—beyond the southern breach lies Ashen Citadel and the Emberforged Titan.'
+            'Hold the line, adventurer! Vanguard Base stands west of the crossroads—beyond our southern front lie Cinderstep Siegefield, Blackslag Caldera Rim, Ashen Citadel, and the Emberforged Titan.'
         },
         {
           id: 'board_ruins',
@@ -1623,6 +1630,18 @@ function buildRuins(): ZoneBlueprint {
           style: 'path'
         },
         {
+          id: 'portal_ruins_vanguard',
+          x: 1,
+          y: 9,
+          label: 'Vanguard Base (Safe Hub)',
+          targetZoneId: 'vanguard_base',
+          targetX: 34,
+          targetY: 11,
+          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
           id: 'portal_ruins_citadel',
           x: 11,
           y: 18,
@@ -1633,18 +1652,29 @@ function buildRuins(): ZoneBlueprint {
           rect: { minX: 10.9, maxX: 13.1, minY: 19.1, maxY: 20 },
           edge: 'south',
           style: 'path'
+        },
+        {
+          id: 'portal_ruins_slag',
+          x: 20,
+          y: 18,
+          label: 'Blackslag Caldera Rim (Lv. 48–56)',
+          targetZoneId: 'slag_quarry',
+          targetX: 19,
+          targetY: 2,
+          rect: { minX: 18.9, maxX: 21.1, minY: 19.1, maxY: 20 },
+          edge: 'south',
+          style: 'path'
         }
       ]
     },
     spawns: [
-      // Focused 2-type roster (5 melee vs 2 ranged)
       { templateId: 'orc_marauder', x: 7, y: 6 },
       { templateId: 'orc_marauder', x: 16, y: 6 },
       { templateId: 'orc_marauder', x: 7, y: 13 },
       { templateId: 'orc_marauder', x: 16, y: 13 },
       { templateId: 'orc_marauder', x: 20, y: 12 },
       { templateId: 'ember_imp', x: 19, y: 6 },
-      { templateId: 'ember_imp', x: 14, y: 16 }
+      { templateId: 'ashen_scout', x: 4, y: 6 }
     ]
   };
 }
@@ -7106,6 +7136,8 @@ function buildAshenCitadel(): ZoneBlueprint {
   // Open north (Ashen Ruins) and east (Sunscorched Dunes) gates
   tiles[0][13] = 'stone';
   tiles[0][14] = 'stone';
+  tiles[9][0] = 'stone';
+  tiles[10][0] = 'stone';
   tiles[9][27] = 'sand';
   tiles[10][27] = 'sand';
 
@@ -7113,14 +7145,25 @@ function buildAshenCitadel(): ZoneBlueprint {
     map: {
       id: 'ashen_citadel',
       name: 'Ashen Citadel',
-      subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 51–60 Crypt Dreadblades & Iron Golems',
+      subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 51–60 Crypt Dreadblades, Executioners & Iron Golems',
       width: w,
       height: h,
       isSafeZone: false,
       spawnX: 13,
       spawnY: 2,
       tiles,
-      npcs: [],
+      npcs: [
+        {
+          id: 'npc_citadel_watcher_drake',
+          name: 'Citadel Watcher Drake',
+          role: 'explorer',
+          x: 13,
+          y: 4,
+          sprite: 'npc_instructor_knight',
+          dialogue:
+            'Keep your lantern high, Vanguard! Beyond these scorched bastions stand the Dread Executioners and the inner breach of Ashen Citadel.'
+        }
+      ],
       resourceNodes: [
         {
           id: 'herb_emberroot_citadel_1',
@@ -7176,6 +7219,18 @@ function buildAshenCitadel(): ZoneBlueprint {
           style: 'path'
         },
         {
+          id: 'portal_citadel_crucible',
+          x: 1,
+          y: 9,
+          label: 'Ash Crucible Causeway (Lv. 53–60)',
+          targetZoneId: 'crucible_approaches',
+          targetX: 35,
+          targetY: 12,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
           id: 'portal_citadel_dunes',
           x: 26,
           y: 9,
@@ -7190,13 +7245,678 @@ function buildAshenCitadel(): ZoneBlueprint {
       ]
     },
     spawns: [
-      // Focused 2-type heavy melee fortress (6 melee)
       { templateId: 'dread_knight', x: 8, y: 7 },
       { templateId: 'dread_knight', x: 19, y: 7 },
       { templateId: 'dread_knight', x: 9, y: 14 },
-      { templateId: 'dread_knight', x: 20, y: 14 },
       { templateId: 'iron_golem', x: 14, y: 10 },
-      { templateId: 'iron_golem', x: 22, y: 10 }
+      { templateId: 'iron_golem', x: 22, y: 10 },
+      { templateId: 'citadel_executioner', x: 17, y: 16 },
+      { templateId: 'citadel_executioner', x: 20, y: 14 }
+    ]
+  };
+}
+
+function buildVanguardBase(): ZoneBlueprint {
+  const w = 36;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'path', 'cliff');
+
+  // Fortified basalt plaza & warfront supply roads
+  paintRect(tiles, 4, 3, 31, 20, 'path');
+  paintRect(tiles, 6, 7, 29, 17, 'stone');
+  paintWindingPath(tiles, [
+    [29, 11],
+    [35, 11]
+  ], 2, 'stone');
+  paintWindingPath(tiles, [
+    [17, 17],
+    [17, 23]
+  ], 2, 'stone');
+
+  // Solid 2-row building footprints matching VANGUARD_BASE_BUILDINGS in scenery.ts
+  // 1. Vanguard Command Tent & Vault (4x2 at x=6..9, y=4..5, door at x=8, y=6)
+  paintRect(tiles, 6, 4, 9, 5, 'wall');
+  // 2. Vanguard Ash-Foundry (3x2 at x=16..18, y=4..5, door at x=17, y=6)
+  paintRect(tiles, 16, 4, 18, 5, 'wall');
+  // 3. Vanguard Apothecary & Mess (3x2 at x=25..27, y=4..5, door at x=26, y=6)
+  paintRect(tiles, 25, 4, 27, 5, 'wall');
+
+  // Central warfront fountain basin
+  tiles[12][17] = 'fountain';
+  tiles[12][18] = 'fountain';
+
+  // Open East (Ashen Ruins) & South (Cinderstep Siegefield) gates
+  tiles[11][35] = 'stone';
+  tiles[12][35] = 'stone';
+  tiles[23][17] = 'stone';
+  tiles[23][18] = 'stone';
+
+  return {
+    map: {
+      id: 'vanguard_base',
+      name: 'Vanguard Base',
+      subtitle: 'Era 3 Forward Warfront Hub (Safe) • Command Vault, Ash-Foundry, Apothecary & Raid Staging',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 17,
+      spawnY: 14,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_vanguard_healer',
+          name: 'Sister Calista',
+          role: 'healer',
+          x: 13,
+          y: 12,
+          sprite: 'npc_healer',
+          dialogue:
+            'Catch your breath at the Vanguard Basin, champion. I soothe magma burns from the Siegefield and mend Starloom fatigue from the Causeway.'
+        },
+        {
+          id: 'npc_vanguard_pq_guide',
+          name: 'Captain Rourke',
+          role: 'pq_guide',
+          x: 22,
+          y: 12,
+          sprite: 'npc_pq',
+          dialogue:
+            'Ready to break the Ashen siege line? Rally a squad into the Ashen Bastion PQ—or prepare your guild for the Citadel assault!'
+        },
+        {
+          id: 'npc_vanguard_archivist',
+          name: 'Scholar Thaddeus',
+          role: 'librarian',
+          x: 18,
+          y: 17,
+          sprite: 'npc_librarian',
+          dialogue:
+            'The Founders’ Half-Cipher points straight beneath the Ash Crucible Causeway—Anchor #3 is humming louder every hour!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'campfire_vanguard_plaza',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Vanguard Courtyard Hearth',
+          x: 10,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        makeTreeNode('tree_vanguard_willow_nw', 'willow_tree', 3, 4),
+        makeTreeNode('tree_vanguard_elder_ne', 'elderwood_tree', 32, 4),
+        makeTreeNode('tree_vanguard_willow_sw', 'willow_tree', 3, 19),
+        makeTreeNode('tree_vanguard_elder_se', 'elderwood_tree', 32, 19),
+        {
+          id: 'cauldron_vanguard_base',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Vanguard Field Cauldron',
+          x: 11,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'farm_vanguard_allotment',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Vanguard Supply Plot (Lv.42)',
+          x: 5,
+          y: 8,
+          reqLevel: 42,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_vanguard_corral',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Vanguard Warhorse Corral (Lv.44)',
+          x: 29,
+          y: 6,
+          reqLevel: 44,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_vanguard_ruins',
+          x: 34,
+          y: 11,
+          label: 'Ashen Ruins (Lv. 41–50)',
+          targetZoneId: 'ruins',
+          targetX: 2,
+          targetY: 9,
+          rect: { minX: 35.1, maxX: 36, minY: 10.9, maxY: 13.1 },
+          edge: 'east',
+          style: 'path'
+        },
+        {
+          id: 'portal_vanguard_cinder',
+          x: 17,
+          y: 22,
+          label: 'Cinderstep Siegefield (Lv. 43–51)',
+          targetZoneId: 'cinder_flats',
+          targetX: 10,
+          targetY: 2,
+          rect: { minX: 16.9, maxX: 19.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_vanguard_command',
+          x: 8,
+          y: 6,
+          label: 'Vanguard Command Tent & Vault',
+          targetZoneId: 'vanguard_base_command',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 7.4, maxX: 8.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_vanguard_foundry',
+          x: 17,
+          y: 6,
+          label: 'Vanguard Ash-Foundry',
+          targetZoneId: 'vanguard_base_foundry',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 16.4, maxX: 17.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_vanguard_mess',
+          x: 26,
+          y: 6,
+          label: 'Vanguard Apothecary & Mess',
+          targetZoneId: 'vanguard_base_mess',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 25.4, maxX: 26.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
+function buildCinderFlats(): ZoneBlueprint {
+  const w = 38;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'path', 'cliff');
+
+  paintWindingPath(tiles, [
+    [10, 0],
+    [11, 10],
+    [19, 15],
+    [24, 23]
+  ], 2, 'stone');
+  paintWindingPath(tiles, [
+    [28, 7],
+    [26, 11],
+    [19, 15]
+  ], 2, 'stone');
+
+  // Scorched trench craters & lava fissures
+  tiles[8][15] = 'lava_crack';
+  tiles[13][8] = 'lava_crack';
+  tiles[16][22] = 'lava_crack';
+  tiles[10][29] = 'lava_crack';
+
+  // Open NW (Vanguard Base) & SE (Ash Crucible Causeway) gates
+  tiles[0][9] = 'stone';
+  tiles[0][10] = 'stone';
+  tiles[23][24] = 'stone';
+  tiles[23][25] = 'stone';
+
+  return {
+    map: {
+      id: 'cinder_flats',
+      name: 'Cinderstep Siegefield',
+      subtitle: 'Era 3 Artillery Trenches • Lv. 43–51 Berserkers, Pyromancers, Bombardiers & Foundry Vault Lair',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 10,
+      spawnY: 3,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_siege_engineer_brenna',
+          name: 'Siege Engineer Brenna',
+          role: 'explorer',
+          x: 13,
+          y: 4,
+          sprite: 'npc_blacksmith',
+          dialogue:
+            'Keep your head down—Cinderstep Bombardiers have been lobbing blast kegs from the Ember Foundry Vault to the southeast all morning!'
+        }
+      ],
+      resourceNodes: [
+        makeTreeNode('tree_cinder_willow_1', 'willow_tree', 5, 6),
+        makeTreeNode('tree_cinder_elder_1', 'elderwood_tree', 6, 17),
+        makeTreeNode('tree_cinder_elder_2', 'elderwood_tree', 33, 12),
+        {
+          id: 'ore_mithril_cinder_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Siegefield Mithril Seam (Lv.5)',
+          x: 20,
+          y: 6,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_emberroot_cinder_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Cinderstep Emberroot (Lv.5)',
+          x: 15,
+          y: 19,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_cinder_vanguard',
+          x: 10,
+          y: 1,
+          label: 'Vanguard Base (Safe Hub)',
+          targetZoneId: 'vanguard_base',
+          targetX: 17,
+          targetY: 21,
+          rect: { minX: 8.9, maxX: 11.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_cinder_crucible',
+          x: 24,
+          y: 22,
+          label: 'Ash Crucible Causeway (Lv. 53–60)',
+          targetZoneId: 'crucible_approaches',
+          targetX: 9,
+          targetY: 2,
+          rect: { minX: 23.9, maxX: 26.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_ember_foundry_vault',
+          x: 29,
+          y: 17,
+          label: 'Ember Foundry Vault (Lv. 45–51 Lair)',
+          targetZoneId: 'lair_ember_foundry_vault',
+          targetX: 11,
+          targetY: 13,
+          rect: { minX: 28.1, maxX: 29.9, minY: 16.1, maxY: 17.9 },
+          edge: 'east',
+          style: 'lair'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'ashen_scout', x: 7, y: 11 },
+      { templateId: 'cinder_hound', x: 14, y: 12 },
+      { templateId: 'ashen_berserker', x: 11, y: 17 },
+      { templateId: 'ashen_berserker', x: 22, y: 11 },
+      { templateId: 'siege_pyromancer', x: 19, y: 18 },
+      { templateId: 'siege_pyromancer', x: 28, y: 8 },
+      { templateId: 'ember_sapper', x: 26, y: 14 },
+      { templateId: 'ember_sapper', x: 32, y: 18 }
+    ]
+  };
+}
+
+function buildSlagQuarry(): ZoneBlueprint {
+  const w = 38;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'stone', 'cliff');
+
+  paintWindingPath(tiles, [
+    [19, 0],
+    [19, 11],
+    [11, 23]
+  ], 2, 'path');
+  paintRect(tiles, 7, 6, 30, 17, 'stone');
+
+  // Volcanic fissures along quarry terraces
+  tiles[7][10] = 'lava_crack';
+  tiles[12][25] = 'lava_crack';
+  tiles[17][22] = 'lava_crack';
+  tiles[9][31] = 'lava_crack';
+
+  // Open North (Ashen Ruins) & South-West (Ash Crucible Causeway) gates
+  tiles[0][18] = 'path';
+  tiles[0][19] = 'path';
+  tiles[23][11] = 'path';
+  tiles[23][12] = 'path';
+
+  return {
+    map: {
+      id: 'slag_quarry',
+      name: 'Blackslag Caldera Rim',
+      subtitle: 'Era 3 Volcanic Quarry • Lv. 48–56 Stalkers, Cinderdrakes, Sentinels & Cinderbound Ossuary',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 19,
+      spawnY: 3,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_slag_prospector_kor',
+          name: 'Prospector Kor',
+          role: 'explorer',
+          x: 15,
+          y: 4,
+          sprite: 'npc_miner',
+          dialogue:
+            'Richest Mithril and Starlight seams south of Ironpeak—if you can survive the Cinderdrakes and whatever crawled out of the Cinderbound Ossuary!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'ore_mithril_slag_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Blackslag Mithril Seam (Lv.5)',
+          x: 7,
+          y: 9,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_mithril_slag_2',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Terrace Mithril Seam (Lv.5)',
+          x: 27,
+          y: 7,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_starlight_slag_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Caldera Rim Starlight Seam (Lv.7)',
+          x: 33,
+          y: 12,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        },
+        {
+          id: 'essence_slag_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Blackslag Rune Monolith (Lv.1)',
+          x: 18,
+          y: 19,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'herb_emberroot_slag_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Quarry Emberroot (Lv.5)',
+          x: 6,
+          y: 18,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_slag_ruins',
+          x: 19,
+          y: 1,
+          label: 'Ashen Ruins (Lv. 41–50)',
+          targetZoneId: 'ruins',
+          targetX: 20,
+          targetY: 17,
+          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_slag_crucible',
+          x: 11,
+          y: 22,
+          label: 'Ash Crucible Causeway (Lv. 53–60)',
+          targetZoneId: 'crucible_approaches',
+          targetX: 28,
+          targetY: 2,
+          rect: { minX: 10.9, maxX: 13.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_ash_catacomb',
+          x: 30,
+          y: 16,
+          label: 'Cinderbound Ossuary (Lv. 50–56 Lair)',
+          targetZoneId: 'lair_ash_catacomb',
+          targetX: 11,
+          targetY: 13,
+          rect: { minX: 29.1, maxX: 30.9, minY: 15.1, maxY: 16.9 },
+          edge: 'east',
+          style: 'lair'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'slag_stalker', x: 9, y: 12 },
+      { templateId: 'slag_stalker', x: 24, y: 10 },
+      { templateId: 'cinder_drake', x: 14, y: 15 },
+      { templateId: 'cinder_drake', x: 28, y: 11 },
+      { templateId: 'obsidian_sentinel', x: 20, y: 12 },
+      { templateId: 'obsidian_sentinel', x: 25, y: 18 },
+      { templateId: 'ash_revenant', x: 12, y: 19 },
+      { templateId: 'ash_revenant', x: 31, y: 19 }
+    ]
+  };
+}
+
+function buildCrucibleApproaches(): ZoneBlueprint {
+  const w = 38;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+
+  // Grand obsidian causeway & flanking magma bridges
+  paintRect(tiles, 15, 2, 22, 20, 'stone');
+  paintWindingPath(tiles, [
+    [9, 0],
+    [13, 8],
+    [18, 12]
+  ], 2, 'stone');
+  paintWindingPath(tiles, [
+    [28, 0],
+    [24, 8],
+    [20, 12]
+  ], 2, 'stone');
+  paintRect(tiles, 6, 9, 31, 18, 'stone');
+  paintRect(tiles, 31, 11, 36, 14, 'stone');
+
+  // Glowing ember chasms flanking the obsidian bridge
+  tiles[7][6] = 'lava_crack';
+  tiles[7][31] = 'lava_crack';
+  tiles[19][11] = 'lava_crack';
+  tiles[19][26] = 'lava_crack';
+
+  // Open NW (Cinderstep), NE (Blackslag) & East (Ashen Citadel) gates
+  tiles[0][8] = 'stone';
+  tiles[0][9] = 'stone';
+  tiles[0][27] = 'stone';
+  tiles[0][28] = 'stone';
+  tiles[12][37] = 'stone';
+  tiles[13][37] = 'stone';
+
+  return {
+    map: {
+      id: 'crucible_approaches',
+      name: 'Ash Crucible Causeway',
+      subtitle: 'Era 3 Obsidian Bridge • Lv. 53–60 Crucible Knights, Spellweavers, Magma Colossi & Sanctum Lair',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 19,
+      spawnY: 12,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_crucible_warden_lysa',
+          name: 'Crucible Warden Lysa',
+          role: 'explorer',
+          x: 17,
+          y: 5,
+          sprite: 'npc_healer',
+          dialogue:
+            'Anchor #3 pulses directly beneath this obsidian bridge! Hold back the Crucible Spellweavers and guard the sanctum entrance to the southeast.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'essence_crucible_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Crucible Starloom Monolith (Lv.1)',
+          x: 19,
+          y: 8,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'ore_starlight_crucible_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Causeway Starlight Seam (Lv.7)',
+          x: 7,
+          y: 14,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        },
+        {
+          id: 'herb_emberroot_crucible_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Causeway Emberroot (Lv.5)',
+          x: 32,
+          y: 8,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_crucible_cinder',
+          x: 9,
+          y: 1,
+          label: 'Cinderstep Siegefield (Lv. 43–51)',
+          targetZoneId: 'cinder_flats',
+          targetX: 24,
+          targetY: 21,
+          rect: { minX: 7.9, maxX: 10.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_crucible_slag',
+          x: 28,
+          y: 1,
+          label: 'Blackslag Caldera Rim (Lv. 48–56)',
+          targetZoneId: 'slag_quarry',
+          targetX: 11,
+          targetY: 21,
+          rect: { minX: 26.9, maxX: 29.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_crucible_citadel',
+          x: 36,
+          y: 12,
+          label: 'Ashen Citadel (Lv. 51–60)',
+          targetZoneId: 'ashen_citadel',
+          targetX: 2,
+          targetY: 9,
+          rect: { minX: 37.1, maxX: 38, minY: 11.9, maxY: 14.1 },
+          edge: 'east',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_crucible_sanctum',
+          x: 29,
+          y: 17,
+          label: 'Inner Crucible Sanctum (Lv. 56–60 Lair)',
+          targetZoneId: 'lair_crucible_sanctum',
+          targetX: 11,
+          targetY: 13,
+          rect: { minX: 28.1, maxX: 29.9, minY: 16.1, maxY: 17.9 },
+          edge: 'east',
+          style: 'lair'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'cinder_drake', x: 11, y: 11 },
+      { templateId: 'crucible_vanguard', x: 14, y: 15 },
+      { templateId: 'crucible_vanguard', x: 24, y: 12 },
+      { templateId: 'ash_spellweaver', x: 10, y: 17 },
+      { templateId: 'ash_spellweaver', x: 26, y: 15 },
+      { templateId: 'magma_colossus', x: 19, y: 17 },
+      { templateId: 'magma_colossus', x: 29, y: 13 }
     ]
   };
 }
@@ -9659,6 +10379,287 @@ function buildLairBoneReliquary(): ZoneBlueprint {
 export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialIsland();
 export const TUTORIAL_GROVE_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialGrove();
 export const TUTORIAL_RUINS_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialRuins();
+function buildVanguardBaseCommandInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'vanguard_base_command',
+    'Vanguard Command Tent & Vault',
+    'Era 3 Garrison Vault & Raid War Room • Speak with Vaultkeeper Doran or Raid Marshal Valen',
+    18,
+    14,
+    'stone',
+    8,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 6, 9, 12, 'bridge');
+      paintRect(tiles, 3, 2, 14, 5, 'floor_sanctum');
+    },
+    [
+      {
+        id: 'npc_vanguard_banker',
+        name: 'Vaultkeeper Doran',
+        role: 'banker',
+        x: 6,
+        y: 4,
+        sprite: 'npc_banker',
+        dialogue:
+          'Vanguard Base’s iron war-vault links straight to Valenhold’s Royal Ledger! Bank your Mithril, Starlight Ore, and Titan Cores before marching into the Causeway or Citadel.'
+      },
+      {
+        id: 'npc_vanguard_commander',
+        name: 'Raid Marshal Valen',
+        role: 'explorer',
+        x: 11,
+        y: 4,
+        sprite: 'npc_instructor_knight',
+        dialogue:
+          'Welcome to Vanguard Command, Steward! Marshal Kaelen holds the Ashen Ruins crossroads while I coordinate our supply lines, Blackslag scouts, and the 8-player Ashen Citadel assault.'
+      }
+    ],
+    [],
+    { zoneId: 'vanguard_base', label: 'Exit to Vanguard Base' }
+  );
+}
+
+function buildVanguardBaseFoundryInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'vanguard_base_foundry',
+    'Vanguard Ash-Foundry',
+    'Era 3 Master Foundry (Tier 3) • Mithril & Starlight Smelting, Titan Masterworks & Enhancing',
+    18,
+    14,
+    'stone',
+    17,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 8, 9, 12, 'bridge');
+      paintRect(tiles, 3, 3, 6, 7, 'path');
+      tiles[2][3] = 'lava_crack';
+      tiles[2][14] = 'lava_crack';
+    },
+    [
+      {
+        id: 'npc_vanguard_smith',
+        name: 'Forgemaster Torvald',
+        role: 'blacksmith',
+        x: 5,
+        y: 5,
+        sprite: 'npc_blacksmith',
+        dialogue:
+          'The volcanic vents beneath Vanguard Base keep this Ash-Foundry roaring white-hot! Bring me Mithril, Starlight, and Emberforged Titan Cores and we will forge Era 3 legends.'
+      }
+    ],
+    [
+      {
+        id: 'anvil_vanguard_foundry',
+        kind: 'anvil',
+        tierId: 'foundry_t3',
+        name: "Torvald's Ash-Foundry (Tier 3)",
+        x: 11,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ],
+    { zoneId: 'vanguard_base', label: 'Exit to Vanguard Base' }
+  );
+}
+
+function buildVanguardBaseMessInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'vanguard_base_mess',
+    'Vanguard Apothecary & Mess',
+    'Era 3 Provisioner, Field Apothecary & Mess Kitchen (Tier 3) • Brews, Meals & Warfront Gear',
+    18,
+    14,
+    'path',
+    26,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 7, 9, 12, 'bridge');
+      paintRect(tiles, 3, 3, 14, 6, 'stone');
+    },
+    [
+      {
+        id: 'npc_vanguard_merchant',
+        name: 'Quartermaster Sera',
+        role: 'merchant',
+        x: 5,
+        y: 5,
+        sprite: 'npc_merchant',
+        dialogue:
+          'Hot stew on the range and ember-salves on the shelf! Stock up on potions, arrows, and cooking supplies before pushing toward Ashen Citadel.'
+      }
+    ],
+    [
+      {
+        id: 'campfire_vanguard_kitchen',
+        kind: 'campfire',
+        tierId: 'kitchen_t3',
+        name: 'Vanguard Mess Kitchen (Tier 3)',
+        x: 12,
+        y: 5,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      },
+      {
+        id: 'cauldron_vanguard_mess',
+        kind: 'cauldron',
+        tierId: 'cauldron',
+        name: 'Vanguard Apothecary Cauldron',
+        x: 14,
+        y: 5,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ],
+    { zoneId: 'vanguard_base', label: 'Exit to Vanguard Base' }
+  );
+}
+
+function buildLairEmberFoundryVault(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_ember_foundry_vault',
+    name: 'Ember Foundry Vault',
+    subtitle: 'Subterranean Siege Armory • Lv. 45–51 Berserkers, Bombardiers & Molten Foundry Juggernaut',
+    w: 22,
+    h: 16,
+    floorTile: 'stone',
+    exitFloorTile: 'stone',
+    parentZoneId: 'cinder_flats',
+    parentLabel: 'Cinderstep Siegefield',
+    exitX: 26,
+    exitY: 17,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'floor_crypt');
+      tiles[4][6] = 'lava_crack';
+      tiles[4][15] = 'lava_crack';
+      tiles[10][6] = 'lava_crack';
+      tiles[10][15] = 'lava_crack';
+    },
+    resourceNodes: [
+      {
+        id: 'ore_foundry_vault_mithril',
+        kind: 'ore_vein',
+        tierId: 'mithril_vein',
+        name: 'Vault Mithril Seam (Lv.5)',
+        x: 4,
+        y: 4,
+        reqLevel: 5,
+        hp: 4,
+        maxHp: 4,
+        depletedUntil: 0,
+        respawnMs: 20_000
+      }
+    ],
+    spawns: [
+      { templateId: 'ashen_berserker', x: 7, y: 10 },
+      { templateId: 'ashen_berserker', x: 14, y: 10 },
+      { templateId: 'siege_pyromancer', x: 6, y: 6 },
+      { templateId: 'ember_sapper', x: 15, y: 6 },
+      { templateId: 'foundry_juggernaut', x: 11, y: 5 }
+    ]
+  });
+}
+
+function buildLairAshCatacomb(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_ash_catacomb',
+    name: 'Cinderbound Ossuary',
+    subtitle: 'Scorched Volcanic Tomb • Lv. 50–56 Sentinels, Revenants & Cinderbound Necrolord',
+    w: 22,
+    h: 16,
+    floorTile: 'floor_crypt',
+    exitFloorTile: 'stone',
+    parentZoneId: 'slag_quarry',
+    parentLabel: 'Blackslag Caldera Rim',
+    exitX: 27,
+    exitY: 16,
+    customize: (tiles) => {
+      paintRect(tiles, 7, 3, 14, 11, 'stone');
+      tiles[5][5] = 'wall';
+      tiles[5][16] = 'wall';
+      tiles[10][5] = 'wall';
+      tiles[10][16] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'essence_ash_catacomb',
+        kind: 'rune_essence_rock',
+        tierId: 'rune_essence_rock',
+        name: 'Ossuary Ember Monolith (Lv.1)',
+        x: 17,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 14_000
+      }
+    ],
+    spawns: [
+      { templateId: 'obsidian_sentinel', x: 7, y: 10 },
+      { templateId: 'obsidian_sentinel', x: 14, y: 10 },
+      { templateId: 'ash_revenant', x: 6, y: 6 },
+      { templateId: 'ash_revenant', x: 15, y: 6 },
+      { templateId: 'ember_necrolord', x: 11, y: 5 }
+    ]
+  });
+}
+
+function buildLairCrucibleSanctum(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_crucible_sanctum',
+    name: 'Inner Crucible Sanctum',
+    subtitle: 'Anchor #3 Vault Chamber • Lv. 56–60 Colossi, Executioners & Crucible Arch-Warden',
+    w: 22,
+    h: 16,
+    floorTile: 'floor_sanctum',
+    exitFloorTile: 'stone',
+    parentZoneId: 'crucible_approaches',
+    parentLabel: 'Ash Crucible Causeway',
+    exitX: 26,
+    exitY: 17,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'stone');
+      tiles[4][6] = 'lava_crack';
+      tiles[4][15] = 'lava_crack';
+      tiles[11][6] = 'lava_crack';
+      tiles[11][15] = 'lava_crack';
+    },
+    resourceNodes: [
+      {
+        id: 'ore_crucible_sanctum_starlight',
+        kind: 'ore_vein',
+        tierId: 'starlight_vein',
+        name: 'Sanctum Starlight Seam (Lv.7)',
+        x: 4,
+        y: 4,
+        reqLevel: 7,
+        hp: 5,
+        maxHp: 5,
+        depletedUntil: 0,
+        respawnMs: 26_000
+      }
+    ],
+    spawns: [
+      { templateId: 'magma_colossus', x: 7, y: 10 },
+      { templateId: 'citadel_executioner', x: 14, y: 10 },
+      { templateId: 'ash_spellweaver', x: 6, y: 6 },
+      { templateId: 'citadel_executioner', x: 15, y: 6 },
+      { templateId: 'crucible_archwarden', x: 11, y: 5 }
+    ]
+  });
+}
+
 export const TUTORIAL_HARBOR_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialHarbor();
 
 export const TUTORIAL_BLUEPRINTS: Record<string, ZoneBlueprint> = {
@@ -9686,7 +10687,10 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ 
   briarwood_chapel: buildBriarwoodChapelInterior(),
   frontier_outpost_barracks: buildFrontierOutpostBarracksInterior(),
   frontier_outpost_smithy: buildFrontierOutpostSmithyInterior(),
-  frontier_outpost_tavern: buildFrontierOutpostTavernInterior()
+  frontier_outpost_tavern: buildFrontierOutpostTavernInterior(),
+  vanguard_base_command: buildVanguardBaseCommandInterior(),
+  vanguard_base_foundry: buildVanguardBaseFoundryInterior(),
+  vanguard_base_mess: buildVanguardBaseMessInterior()
 });
 
 export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({
@@ -9699,7 +10703,10 @@ export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ sync
   lair_blight_burrow: buildLairBlightBurrow(),
   lair_goblin_war_tunnel: buildLairGoblinWarTunnel(),
   lair_ironfang_mine: buildLairIronfangMine(),
-  lair_bone_reliquary: buildLairBoneReliquary()
+  lair_bone_reliquary: buildLairBoneReliquary(),
+  lair_ember_foundry_vault: buildLairEmberFoundryVault(),
+  lair_ash_catacomb: buildLairAshCatacomb(),
+  lair_crucible_sanctum: buildLairCrucibleSanctum()
 });
 
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({
@@ -9724,7 +10731,11 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/
   bonechill_barrows: buildBonechillBarrows(),
   ironfang_fortress: buildIronfangFortress(),
   sunken_catacombs: buildSunkenCatacombs(),
+  vanguard_base: buildVanguardBase(),
   ruins: buildRuins(),
+  cinder_flats: buildCinderFlats(),
+  slag_quarry: buildSlagQuarry(),
+  crucible_approaches: buildCrucibleApproaches(),
   ashen_citadel: buildAshenCitadel(),
   sunscorched_dunes: buildSunscorchedDunes(),
   mirage_canyon: buildMirageCanyon(),

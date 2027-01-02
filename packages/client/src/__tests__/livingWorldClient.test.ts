@@ -89,8 +89,8 @@ describe('Living World Client — Hero-Centered Camera Overscroll, Proximity Res
     ).toBe(0);
   });
 
-  it('routes navigation compass, World Map region lookup, and ambient soundtracks seamlessly for all 10 micro-lairs', () => {
-    expect(Object.keys(LAIR_BLUEPRINTS).length).toBe(10);
+  it('routes navigation compass, World Map region lookup, and ambient soundtracks seamlessly for all 13 micro-lairs', () => {
+    expect(Object.keys(LAIR_BLUEPRINTS).length).toBe(13);
 
     // Routing into a lair from Valenhold steps through parent zone first, then straight into the lair
     expect(findNextZoneHop('valenhold', 'lair_mill_cellar')).toBe('meadows');

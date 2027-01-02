@@ -2523,6 +2523,502 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  // === Era 3: Ashen Borderlands Living NPCs (11 New Characters) ===
+  npc_vanguard_healer: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Welcome behind the basalt wall, {playerName}! I'm Sister Calista—field medic for Vanguard Base. Breathe deep; our hearth wards keep the cinder-cough out of this courtyard.",
+        replies: [
+          {
+            id: 'calista_intro_1',
+            label: 'How are the Vanguard defenders holding up out here?',
+            playerLine: "Glad to see a sanctuary medic this far out, Sister Calista. How are the garrison holding up?",
+            npcReaction: "Stubborn as Valenhold oak! Between Siegefield burns and caldera ash, my kettle never cools—tap me whenever you need a full restore."
+          },
+          {
+            id: 'calista_intro_2',
+            label: 'Do you know Sister Elara back in Valenhold?',
+            playerLine: "You wear the Starlight Sanctuary mantle—did you train with Sister Elara in Valenhold?",
+            npcReaction: "She taught me half my poultices! Tell her the Vanguard herbs grow twice as spicy in volcanic soil—Emberroot mends marrow faster than anything in the valleys."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Patch up before stepping past the south breach, {playerName}. Ash-burns linger if you rush into the Siegefield tired.",
+        replies: [
+          {
+            id: 'calista_chat_1',
+            label: 'Any tips for surviving the Ash Crucible?',
+            playerLine: "What should a {classTitle} pack before marching down toward Ash Crucible Causeway?",
+            npcReaction: "Hot meals from Sera's Mess Kitchen and fresh potions! The Spellweavers on that obsidian bridge hit like furnace bellows."
+          },
+          {
+            id: 'calista_chat_2',
+            label: 'Thanks for keeping the courtyard patched up.',
+            playerLine: "Thanks, Sister Calista—having a warm hearth out in the Borderlands makes all the difference.",
+            npcReaction: "Anytime, friend. Come back in one piece—or close enough that I can stitch the rest!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_pq_guide: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Stand tall, {playerName}! Captain Rourke—expedition master for the Ashen Bastion Party Quest and forward staging officer for our upcoming 8-hero Citadel raids.",
+        replies: [
+          {
+            id: 'rourke_intro_1',
+            label: 'Tell me about the Ashen Bastion Party Quest.',
+            playerLine: "What kind of fight awaits inside the Ashen Bastion expedition, Captain?",
+            npcReaction: "Molten grates, ironbound shock troops, and an ash-forged commander at the summit! Bring sharp steel—or a tight party—and we'll make you rich in Warfront tokens."
+          },
+          {
+            id: 'rourke_intro_2',
+            label: 'Are the Citadel raid gates ready yet?',
+            playerLine: "Raid Marshal Valen mentioned staging an 8-hero push into Ashen Citadel—how close are we?",
+            npcReaction: "Every banner is stitched and our breach rams are iron-shod! Sharpen your kit in Ashen Bastion first so you're ready when the inner raid horns blow."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Ready to drill with the expedition squads, {playerName}? Ashen Bastion waits for no one!",
+        replies: [
+          {
+            id: 'rourke_chat_1',
+            label: 'What level do you recommend for Ashen Bastion?',
+            playerLine: "What gear or level should our squad hit before storming Ashen Bastion?",
+            npcReaction: "Lv. 45+ with tempered Mithril or Cinderstep armor—and don't forget to check the Vanguard Board in Ashen Ruins for bonus contracts!"
+          },
+          {
+            id: 'rourke_chat_2',
+            label: 'I will keep my party sharp.',
+            playerLine: "Count on it, Captain Rourke—I'll rally my squad and hit the ramparts.",
+            npcReaction: "That's the Vanguard roar I like to hear!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_archivist: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Ah—the Steward who cracked the Bronze Half-Cipher! Scholar Thaddeus, First Guild Historian attached to Vanguard Base. Look at these basalt rubbings—Anchor #3 is singing!",
+        replies: [
+          {
+            id: 'thaddeus_intro_1',
+            label: 'What exactly is Anchor #3?',
+            playerLine: "Archivist Mira said Anchor #3 is called the Ash Crucible—what did the First Guilds build it for?",
+            npcReaction: "A geothermal governor! Centuries ago, the First Smiths drove a giant obsidian tuning-pin through the volcanic rift so the Borderlands wouldn't tear open—and Vesper wants to unpin it!"
+          },
+          {
+            id: 'thaddeus_intro_2',
+            label: 'Have you spotted Vesper out here?',
+            playerLine: "Has anyone at Vanguard Base actually seen the Pale Cartographer in person?",
+            npcReaction: "Only his calling cards—violet chord-resonators planted in Cinderstep mortar shells and deep inside the Cinderbound Ossuary. Subtle as a falling anvil!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Every shard of basalt around this caldera carries First Guild chisel marks, {playerName}. History here isn't dusty—it's still glowing.",
+        replies: [
+          {
+            id: 'thaddeus_chat_1',
+            label: 'Where does the Starloom lead after Anchor #3?',
+            playerLine: "Once we stabilize the Ash Crucible, where is Anchor #4 on the bronze cipher?",
+            npcReaction: "Straight east beyond Ashen Citadel into Sunscorched Dunes! Nomad Sage Zahra keeps the desert records there—she'll want word the instant our front holds."
+          },
+          {
+            id: 'thaddeus_chat_2',
+            label: 'Keep those ley-charts safe, Thaddeus.',
+            playerLine: "Hold tight to those rubbings, Scholar—I'll bring you whatever fragments Vesper drops.",
+            npcReaction: "My quill is inked and waiting, {playerName}!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_banker: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Basalt vault doors six inches thick, {playerName}! Vaultkeeper Doran at your service—linked straight back to Valenhold Royal Bank by First Guild ward-seals.",
+        replies: [
+          {
+            id: 'doran_intro_1',
+            label: 'My Valenhold items are accessible right here?',
+            playerLine: "Wait—you mean my Valenhold vault and Frontier deposits are all right here in Vanguard Base?",
+            npcReaction: "Every coin, ore, and Masterwork! Drop your bulky Mithril and Starlight Ore before marching south—no sense fighting Ember Imps with a sixty-pound pack."
+          },
+          {
+            id: 'doran_intro_2',
+            label: 'Smart to build a vault inside the Command Tent.',
+            playerLine: "Smart spot for a vault—right beside Raid Marshal Valen's war table.",
+            npcReaction: "Nothing steals from a vault guarded by basalt wards and a veteran Raid Marshal!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Need a fresh ledger line or a quick ore drop-off, {playerName}? The basalt vault never sleeps.",
+        replies: [
+          {
+            id: 'doran_chat_1',
+            label: 'How do you keep ash out of the coin chests?',
+            playerLine: "How do you keep volcanic soot out of everybody's vaulted armor?",
+            npcReaction: "Cedar-wax gaskets and a quiet Enchanting rune on every lid. Valenhold Vaultkeepers take pride in spotless steel!"
+          },
+          {
+            id: 'doran_chat_2',
+            label: 'Appreciate the quick vault access.',
+            playerLine: "Having a vault right on the Era 3 front line saves a massive trek—thanks, Doran.",
+            npcReaction: "Anytime, Steward. Pack light and strike hard!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_commander: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Step up to the sand-table, {playerName}. I'm Raid Marshal Valen, commander of Vanguard Base. Marshal Kaelen sent word from Ashen Ruins that you're the sharp edge we've been waiting for.",
+        replies: [
+          {
+            id: 'valen_intro_1',
+            label: 'Give me the tactical picture across the Borderlands.',
+            playerLine: "What are we facing across the Ashen Borderlands, Raid Marshal?",
+            npcReaction: "Four hot fronts: Siegefield artillery to the south, Blackslag Caldera quarry to the southeast, the obsidian Ash Crucible Causeway below, and Ashen Citadel looming over the eastern pass."
+          },
+          {
+            id: 'valen_intro_2',
+            label: 'I helped Marshal Vance hold Frontier Bastion.',
+            playerLine: "Marshal Vance and Archivist Mira sent me west with the Founders' Half-Cipher—ready for orders.",
+            npcReaction: "Good—Vance doesn't praise lightly. Keep your steel sharp at Torvald's Ash-Foundry, fuel up at Sera's Mess, and we'll break Vesper's hold on Anchor #3."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Every ridge we clear buys the Heartland another century of peace, {playerName}. What's your next push?",
+        replies: [
+          {
+            id: 'valen_chat_1',
+            label: 'Any word on the Emberforged Titan?',
+            playerLine: "Have your scouts spotted the Emberforged Titan stirring in Ashen Ruins?",
+            npcReaction: "Whenever the ash clouds glow bronze, it rises! Bring a squad—its Emberforged Titan Core is the key to Torvald's finest Lv. 58 Masterwork armor."
+          },
+          {
+            id: 'valen_chat_2',
+            label: 'Ready to push deeper toward Ashen Citadel.',
+            playerLine: "Vanguard Base is solid—I'm heading back out to press the front lines.",
+            npcReaction: "Go with iron discipline, {classTitle}. Report back when the banners rise!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_smith: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Ha! Smell that coal-draft, {playerName}? Forgemaster Torvald—master of the Tier 3 Ash-Foundry! Nothing tempers Mithril and Starlight steel like a true volcanic flue.",
+        replies: [
+          {
+            id: 'torvald_intro_1',
+            label: 'What Masterworks can I craft on your Ash-Foundry?',
+            playerLine: "What sets your Tier 3 Ash-Foundry apart from Valenhold's anvil?",
+            npcReaction: "You can stitch Vanguard Quartermaster gear from Willow & Mithril at Lv. 42, or hammer Emberforged Titan Cores with Elderwood & Starlight Bars into Lv. 58 Titan Regalia!"
+          },
+          {
+            id: 'torvald_intro_2',
+            label: 'Do you know Orin back in Valenhold?',
+            playerLine: "You talk just like Orin at Valenhold Smithy—old guild rivals?",
+            npcReaction: "Ha! Orin taught me how to fold my first broadsword, though don't tell him I said so. Wait till he sees what volcanic bellows do to a blade edge!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Anvil's hot and the quench-trough is hissing, {playerName}. Got Mithril or a fresh Titan Core to hammer?",
+        replies: [
+          {
+            id: 'torvald_chat_1',
+            label: 'Where is the richest ore vein near Vanguard Base?',
+            playerLine: "Where should I swing my pickaxe for the best Mithril and Starlight veins?",
+            npcReaction: "Cinderstep Siegefield has clean Mithril ledges, and Blackslag Caldera Rim holds both terraced Mithril and glowing Starlight seams—watch out for Cinderdrakes!"
+          },
+          {
+            id: 'torvald_chat_2',
+            label: 'Keep the bellows pumping, Torvald.',
+            playerLine: "Your Ash-Foundry keeps half the Borderlands armed—keep the coals roaring!",
+            npcReaction: "Always, {playerName}! Bring me good ore and I'll turn it into legends!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_merchant: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Step inside before the ash gets in the stew, {playerName}! I'm Quartermaster Sera—keeper of the Vanguard Apothecary, Tier 3 Mess Kitchen, and warfront supply ledger.",
+        replies: [
+          {
+            id: 'sera_intro_1',
+            label: 'What supplies do you stock for Borderlands runs?',
+            playerLine: "What potions and provisions can I pick up from your Apothecary & Mess?",
+            npcReaction: "Fresh Crimson and Sapphire potions, crisp cooking ingredients, and a roaring Tier 3 Mess Kitchen + Apothecary Cauldron right behind my counter!"
+          },
+          {
+            id: 'sera_intro_2',
+            label: 'How do you keep rations moving past the Siegefield?',
+            playerLine: "Running supplies all the way out to Vanguard Base can't be easy.",
+            npcReaction: "Fast warhorses, iron ration tins, and heroes like you clearing Cinderstep Warhounds off our wagon road!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Never march onto the obsidian bridge on an empty stomach, {playerName}. Need potions or a hot hearth?",
+        replies: [
+          {
+            id: 'sera_chat_1',
+            label: 'Is Emberroot good for high-level Herblore?',
+            playerLine: "I noticed Emberroot growing along the volcanic ledges—worth gathering?",
+            npcReaction: "Every sprig! Emberroot brews potent combat elixirs on my Apothecary Cauldron—every veteran heading for Ashen Citadel carries a belt full."
+          },
+          {
+            id: 'sera_chat_2',
+            label: 'Thanks for keeping the Mess lit, Sera.',
+            playerLine: "The hot stew smells amazing after a fight in Cinderstep—thanks, Sera!",
+            npcReaction: "Ladle's always full for a Defender of the Borderlands!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_siege_engineer_brenna: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Heads down by the parapet, {playerName}! Siege Engineer Brenna—holding the north trench of Cinderstep Siegefield. Those violet-etched mortar shells aren't ordinary warfront iron.",
+        replies: [
+          {
+            id: 'brenna_intro_1',
+            label: 'What makes those siege shells different?',
+            playerLine: "Violet runes on artillery shells? Sounds like Vesper's handiwork.",
+            npcReaction: "Spot on! Every shell rings like a cracked tuning-fork when it lands—driving the Ashen Berserkers and Pyromancers into a frenzy."
+          },
+          {
+            id: 'brenna_intro_2',
+            label: 'What is that barred bunker in the southeast corner?',
+            playerLine: "I noticed heavy iron blast doors in the southeast trench—what's down there?",
+            npcReaction: "The Ember Foundry Vault! An old First Guild siege armory overrun by Bombardiers and a massive Molten Foundry Juggernaut. Tread lightly if you go inside."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Keep moving between the timber barricades, {playerName}. Standing still lets Siege Pyromancers zero their fire-arcs.",
+        replies: [
+          {
+            id: 'brenna_chat_1',
+            label: 'Which way leads to Blackslag and the Causeway?',
+            playerLine: "If I push past the trenches, where do the Siegefield gates lead?",
+            npcReaction: "North climbs straight back into Vanguard Base (and east from there to Ashen Ruins), while our southeast breach road runs straight to Ash Crucible Causeway!"
+          },
+          {
+            id: 'brenna_chat_2',
+            label: 'Hold the trench line, Brenna.',
+            playerLine: "Stay sharp behind those barricades—I'll keep the Pyromancers off your back.",
+            npcReaction: "Give 'em iron from me, {playerName}!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_slag_prospector_kor: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Careful where you plant your boots on the obsidian rim, {playerName}! Prospector Kor—surveying the Blackslag Caldera veins. Richest Mithril and Starlight ledges in Era 3, if the Cinderdrakes let you swing a pick!",
+        replies: [
+          {
+            id: 'kor_intro_1',
+            label: 'What is shaking the quarry walls?',
+            playerLine: "I felt a low hum right through the basalt floor—is the caldera waking up?",
+            npcReaction: "Not lava—ley-siphons! Someone dropped violet resonators down into the Cinderbound Ossuary at the south rim, and the basalt Sentinels have been marching nonstop ever since."
+          },
+          {
+            id: 'kor_intro_2',
+            label: 'Are the Starlight veins here safe to mine?',
+            playerLine: "Torvald mentioned Starlight seams out here—where should a miner look?",
+            npcReaction: "East ledge above the magma pools! Clear the Blackslag Stalkers first and your Miner's Ore Sack will sing all the way back to Vanguard Base."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Hear that ringing pick-tone on basalt, {playerName}? Blackslag Rim rewards steady hands and sharp eyes.",
+        replies: [
+          {
+            id: 'kor_chat_1',
+            label: 'How tough are the Cinderbound Ossuary undead?',
+            playerLine: "What should I expect if I step down into the Cinderbound Ossuary lair?",
+            npcReaction: "Ash Revenants and a fierce Lv. 56 Cinderbound Necrolord! Bring radiant burst or solid Magic defense before breaking that tomb seal."
+          },
+          {
+            id: 'kor_chat_2',
+            label: 'Watch the skies for Cinderdrakes, Kor.',
+            playerLine: "Keep an eye on the caldera updrafts, Prospector—I'll thin out the drakes for you.",
+            npcReaction: "Hah! Now that's a neighbor worth sharing a Mithril seam with!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_crucible_warden_lysa: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Hold at the bridgehead, {playerName}. I am Crucible Warden Lysa, sworn keeper of the Ash Crucible Causeway. Below these obsidian arches burns Anchor #3—and Vesper's vanguard is trying to shatter its prism seal.",
+        replies: [
+          {
+            id: 'lysa_intro_1',
+            label: 'How close is Anchor #3 to breaking?',
+            playerLine: "Tell me straight, Warden—is the Ash Crucible seal holding?",
+            npcReaction: "By a hair's breadth! Crucible Knights, Ash Spellweavers, and Magma Colossi swarm the bridge, while the Crucible Arch-Warden in the Inner Sanctum below has been driven berserk."
+          },
+          {
+            id: 'lysa_intro_2',
+            label: 'Where does the east end of this bridge lead?',
+            playerLine: "Does this obsidian span connect straight to Ashen Citadel?",
+            npcReaction: "Directly to Ashen Citadel's western war-gate! Clear the Causeway and you'll hold the shortest strategic road straight to the Citadel's front door."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Listen to the deep chime beneath the obsidian stones, {playerName}. That's the Starloom fighting to stay in tune.",
+        replies: [
+          {
+            id: 'lysa_chat_1',
+            label: 'Any weakness I should exploit on the bridge?',
+            playerLine: "What combat tactics work best against the Crucible Knights and Magma Colossi?",
+            npcReaction: "Break their rhythm with interrupts and frost or arcane bursts! The Colossi telegraph heavy lava slams—step clean out of the blast ring and punish them."
+          },
+          {
+            id: 'lysa_chat_2',
+            label: 'I will keep the Ash Crucible standing.',
+            playerLine: "Anchor #3 won't fall on our watch, Warden Lysa.",
+            npcReaction: "Stand steady, Steward. The whole Borderlands leans on this span."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_citadel_watcher_drake: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Easy on the draw, {playerName}—friendlies on the north watchpost! Citadel Watcher Drake. If you've walked all the way into Ashen Citadel's courtyard, you've got steel in your spine.",
+        replies: [
+          {
+            id: 'drake_intro_1',
+            label: 'What guards the Citadel courtyards now?',
+            playerLine: "I can feel the heat radiating off these inner walls—what's patrolling inside?",
+            npcReaction: "Crypt Dreadblades, Iron Golems, and Vesper's elite Citadel Dread Executioners! Beyond that sealed inner keep waits the heart of Ashen Citadel itself."
+          },
+          {
+            id: 'drake_intro_2',
+            label: 'Is the eastern pass to Sunscorched Dunes open?',
+            playerLine: "Once we clear the Executioners, can travelers pass east into Sunscorched Desert?",
+            npcReaction: "Aye—straight through the eastern canyon arch to Nomad Sage Zahra's camp! Though don't forget to rally when the Emberforged Titan stomps into Ashen Ruins behind us."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Sharp steel and steady nerves, {playerName}. Nobody reaches Ashen Citadel by accident.",
+        replies: [
+          {
+            id: 'drake_chat_1',
+            label: 'Tell me about the Emberforged Titan drops.',
+            playerLine: "What makes hunting the Emberforged Titan World Boss worth the rally?",
+            npcReaction: "Its Emberforged Titan Core and rare Titan Regalia pieces! Forgemaster Torvald back at Vanguard Base can hammer a Core straight into Lv. 58 Masterwork gear."
+          },
+          {
+            id: 'drake_chat_2',
+            label: 'Keep watch over the Citadel gate, Drake.',
+            playerLine: "Hold the north watchpost, Drake—I'll clear the inner courtyard.",
+            npcReaction: "I'll keep the signal brazier lit for you, Steward!"
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -7193,6 +7689,804 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Frontier & Crypts stands safe—ready for Ashen Borderlands!",
           playerLine: "Good to fight beside you again, Marshal Kaelen. Vesper won't take Anchor #3 either!",
           npcReaction: "To the First Guilds and the Starloom, Steward!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 3 Act 3 Starloom Storyline: The Ash Crucible (Ch. 1–5) ===
+  'accept:quest_e3_ch1_ashen_banner': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "The bronze Half-Cipher proves Vesper is targeting Anchor #3—the Ash Crucible right beneath this frontier! Before you step west into Vanguard Base, push back 6 Ashen Skirmishers clogging the western approach, then brief Raid Marshal Valen inside Command Tent.",
+      replies: [
+        {
+          id: 'e3_ch1_acc_1',
+          label: 'Consider the western road cleared, Marshal Kaelen.',
+          playerLine: "I'll sweep those 6 Ashen Skirmishers off the road and deliver Archivist Mira's cipher straight to Raid Marshal Valen.",
+          npcReaction: "Good! Step west past the basalt wall once the road clears—Valen runs our whole Borderlands command from inside the Command Tent."
+        },
+        {
+          id: 'e3_ch1_acc_2',
+          label: 'What makes Anchor #3 so dangerous if Vesper unpins it?',
+          playerLine: "Wait—what happens to the Borderlands if Vesper unpins the Ash Crucible?",
+          npcReaction: "Scholar Thaddeus says the whole caldera rim would fracture! Break those Skirmishers and get inside Vanguard Base fast."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch1_ashen_banner:brief_valen_anchor3': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Raid Marshal Valen! Marshal Kaelen sent me from Ashen Ruins with Archivist Mira's decoded Half-Cipher—Vesper is actively hunting Anchor #3!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Well marched, {playerName}! Clearing the western road bought our supply wagons breathing room—and this cipher confirms our worst fears. Meet Scholar Thaddeus outside by the courtyard brazier; he just pulled violet rune-rubbings off Cinderstep Siegefield!",
+      replies: [
+        {
+          id: 'e3_ch1_fin_1',
+          label: "I'll speak with Scholar Thaddeus right away.",
+          playerLine: "Understood, Marshal Valen—I'll report straight to Scholar Thaddeus in the courtyard!",
+          npcReaction: "Take these vanguard supplies—and welcome to Vanguard Base!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch2_cinderstep_sabotage': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Look at these basalt rubbings, {playerName}—Vesper's agents etched Starloom fracture-runes directly onto Cinderstep mortar shells! March south into Cinderstep Siegefield, meet Siege Engineer Brenna at the north trench, and shatter 8 Ashen Berserkers guarding the batteries!",
+      replies: [
+        {
+          id: 'e3_ch2_acc_1',
+          label: "Heading south to Cinderstep Siegefield now.",
+          playerLine: "Violet fracture-runes on artillery shells? I'll meet Brenna at the trenches and stop those Berserkers.",
+          npcReaction: "Bring me back a casing fragment once Brenna's line is safe!"
+        },
+        {
+          id: 'e3_ch2_acc_2',
+          label: 'Why is Vesper bombing Cinderstep instead of attacking directly?',
+          playerLine: "Why shell the Siegefield trenches if Anchor #3 is further south?",
+          npcReaction: "Resonance! Every mortar impact rattles the caldera bedrock like a hammer on a tuning-fork. Cut off his Berserkers and ask Brenna what else she found!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch2_cinderstep_sabotage:meet_brenna_cinderstep': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Siege Engineer Brenna! Scholar Thaddeus sent me down from Vanguard Base to trace the violet runes on those mortar shells!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Thank the First Smiths—reinforcements! Every shell landing out here carries a humming violet sigil that whips the Ashen Berserkers into a rage. Break 8 Ashen Berserkers across the trenches and bring a cracked shell casing straight back to Thaddeus!",
+      replies: [
+        {
+          id: 'e3_ch2_brenna_1',
+          label: "I'll push those Berserkers off your line.",
+          playerLine: "Hold the north parapet, Brenna—8 Ashen Berserkers coming down right now!",
+          npcReaction: "Watch the crossfire from the Pyromancers behind them!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch2_cinderstep_sabotage:report_thaddeus_shells': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Scholar Thaddeus! Brenna's trench is holding and I broke 8 Ashen Berserkers—here's one of the violet-etched mortar fragments!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Aha! Look at the slag crystal fused inside this iron casing, {playerName}—it wasn't mined in Cinderstep! It came straight from Blackslag Caldera Rim! Report immediately to Raid Marshal Valen inside Command Tent—Vesper has built a deep siphon in the quarry!",
+      replies: [
+        {
+          id: 'e3_ch2_fin_1',
+          label: "Blackslag Caldera Rim—I'll brief Marshal Valen!",
+          playerLine: "A ley-siphon in Blackslag Quarry? I'm heading straight into Command Tent to brief Raid Marshal Valen!",
+          npcReaction: "Take these Vanguard stones and keep that cipher safe!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch3_blackslag_veins': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Thaddeus's slag match is airtight, {playerName}—Vesper is tapping Starlight veins inside Blackslag Caldera Rim to overload Anchor #3! Ride east through Ashen Ruins to Blackslag, meet Prospector Kor, descend into the Cinderbound Ossuary, and banish 6 Ash Revenants guarding the siphon!",
+      replies: [
+        {
+          id: 'e3_ch3_acc_1',
+          label: "I'll link up with Prospector Kor on Blackslag Rim.",
+          playerLine: "Count on me, Raid Marshal—I'll find Kor at Blackslag Quarry and clear those Ash Revenants from the Ossuary.",
+          npcReaction: "Watch your footing around the magma terrace, Steward!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch3_blackslag_veins:meet_kor_blackslag': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Prospector Kor! Raid Marshal Valen sent me from Vanguard Base—we traced Vesper's mortar resonance right here to Blackslag Caldera Rim!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Knew those hums weren't natural lava, {playerName}! Follow the violet sparks down to the south rim—there's a hidden tomb entrance into the Cinderbound Ossuary. Step inside, banish 6 Ash Revenants feeding Vesper's siphon, and haul back their sigil!",
+      replies: [
+        {
+          id: 'e3_ch3_kor_1',
+          label: "Heading into the Cinderbound Ossuary now.",
+          playerLine: "I see the south tomb arch—I'll purge 6 Ash Revenants and shut that siphon down!",
+          npcReaction: "Keep your guard up down there—that ash-fog bites!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch3_blackslag_veins:report_kor_siphon': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Prospector Kor! I broke into the Cinderbound Ossuary and banished 6 Ash Revenants—the quarry ley-siphon is dead!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Listen to that—the basalt floor finally stopped humming! Look at the seal you pulled off that siphon, {playerName}: it points straight southwest to Ash Crucible Causeway! Hurry south to Crucible Warden Lysa before Vesper reaches the obsidian bridge itself!",
+      replies: [
+        {
+          id: 'e3_ch3_fin_1',
+          label: "Onward to Crucible Warden Lysa on the Causeway!",
+          playerLine: "Got it, Kor—I'll take the southwest road down to Ash Crucible Causeway and meet Warden Lysa!",
+          npcReaction: "Strike true, Steward—here's your quarry bounty!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch4_crucible_seal': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "You arrived just in time, {playerName}! Vesper's Crucible Knights and Ash Spellweavers are swarming the obsidian arches trying to rip out Anchor #3's focus lens! Break 6 Crucible Knights and 5 Ash Spellweavers on the Causeway, then carry our salvaged lens straight to Scholar Thaddeus at Vanguard Base!",
+      replies: [
+        {
+          id: 'e3_ch4_acc_1',
+          label: "We'll hold the obsidian bridge and protect the lens!",
+          playerLine: "Anchor #3 stays locked, Warden Lysa—I'll clear those Knights and Spellweavers off your bridge!",
+          npcReaction: "Do not let the Spellweavers finish their channeling—interrupt them hard!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch4_crucible_seal:deliver_lens_thaddeus': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Scholar Thaddeus! Crucible Warden Lysa and I broke Vesper's assault on the Causeway—here's the intact Anchor #3 Prism Lens!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Magnificent! With the Prism Lens tuned, Anchor #3's geothermal seal is singing true again—Vesper failed to shatter the Ash Crucible! My scrying needle shows him retreating east right through Ashen Citadel toward the desert! Report to Marshal Kaelen in Ashen Ruins for the final Era 3 push!",
+      replies: [
+        {
+          id: 'e3_ch4_fin_1',
+          label: "Anchor #3 is secure—time to confront the Citadel guard!",
+          playerLine: "Vesper is fleeing east through Ashen Citadel? I'll rally with Marshal Kaelen in Ashen Ruins right away!",
+          npcReaction: "Take these Starloom enchantments—finish his rear guard at the Citadel!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch5_crucible_reckoning': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Three Starloom Anchors saved, {playerName}—and Vesper's running east! He left his fiercest Citadel Dread Executioners sealing Ashen Citadel's eastern canyon pass. March into Ashen Citadel, shatter 6 Citadel Dread Executioners, and return here so we can hand off the desert charter to Era 4!",
+      replies: [
+        {
+          id: 'e3_ch5_acc_1',
+          label: "Let's break the Citadel's rear guard and open the desert road!",
+          playerLine: "Six Citadel Dread Executioners won't stop the Vanguard—I'm marching into Ashen Citadel now!",
+          npcReaction: "Show 'em what a Steward of Valenhold is made of, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch5_crucible_reckoning:report_kaelen_victory': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Kaelen! Six Citadel Dread Executioners are down—Ashen Citadel's eastern road is wide open!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ashen Borderlands stands unbroken, {playerName}! Gather your guild whenever you're ready to storm the inner Ashen Citadel Raid—and step east past the Citadel gate into Sunscorched Dunes to deliver this sealed Vanguard Charter to Nomad Sage Zahra!",
+      replies: [
+        {
+          id: 'e3_ch5_kaelen_1',
+          label: "I'll carry the Vanguard Charter east to Nomad Sage Zahra!",
+          playerLine: "Honor fighting beside you again, Marshal Kaelen—I'll warn Sage Zahra across Sunscorched Dunes!",
+          npcReaction: "Safe trails across the sands, Steward!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch5_crucible_reckoning:handoff_zahra_desert': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Nomad Sage Zahra! Vanguard Marshal Kaelen sends this sealed charter from Ashen Borderlands—Anchor #3 held, and the Pale Cartographer is riding across your dunes toward Anchor #4!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "So the Pale Cartographer dares disturb our golden sands in search of Anchor #4! Welcome to Sunscorched Desert, Steward of Valenhold—you have earned the gratitude of both the Vanguard and the Nomad Guilds!",
+      replies: [
+        {
+          id: 'e3_ch5_fin_1',
+          label: "Ashen Borderlands is saved—onward to Sunscorched Desert!",
+          playerLine: "The Starloom stands firm from Valenhold to the dunes—thank you, Sage Zahra!",
+          npcReaction: "May the oasis winds cool your blade, hero!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 3 Regional Quests (14 Handcrafted Quests) ===
+  'accept:quest_e3_vanguard_muster': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Before you march deep into the Borderlands, {playerName}, get on first-name terms with our two forward lifelines—Forgemaster Torvald inside the Ash-Foundry and Quartermaster Sera inside the Apothecary & Mess!",
+      replies: [
+        {
+          id: 'e3_muster_acc_1',
+          label: "I'll inspect both the Ash-Foundry and Apothecary Mess.",
+          playerLine: "Smart idea, Raid Marshal—I'll greet Torvald and Sera and report back here.",
+          npcReaction: "Both doors open right off our safe courtyard!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_vanguard_muster:greet_torvald_foundry': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Forgemaster Torvald! Raid Marshal Valen sent me by to check in at the Ash-Foundry."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Good steel and steady hands—always welcome in my Ash-Foundry! Tell Valen our volcanic blast vents are white-hot and ready for Mithril, Starlight, and Emberforged Titan Masterworks!",
+      replies: [
+        {
+          id: 'e3_muster_torvald_1',
+          label: "Awesome—next stop is Quartermaster Sera's Mess.",
+          playerLine: "Will do, Torvald! I'll check in with Quartermaster Sera across the yard next.",
+          npcReaction: "Tell her to save me a bowl of peppered stew!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_vanguard_muster:greet_sera_mess': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Quartermaster Sera! Raid Marshal Valen asked me to verify the Mess Kitchen and Apothecary stock."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Tier 3 Mess Kitchen is roaring and our Apothecary Cauldron is stocked with Emberroot salves! Let Raid Marshal Valen know we can outfit a full 8-hero raid squad without breaking a sweat.",
+      replies: [
+        {
+          id: 'e3_muster_sera_1',
+          label: "I'll report back to Raid Marshal Valen right now.",
+          playerLine: "Glad to hear it, Sera—heading back to Command Tent with the good news!",
+          npcReaction: "Come back hungry anytime, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_vanguard_muster:return_valen_muster': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Raid Marshal Valen! Both Torvald's Ash-Foundry and Sera's Apothecary Mess are at full operational readiness."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Music to a marshal's ears, {playerName}! Take this forward potion stipend and make Vanguard Base your home on the front line.",
+      replies: [
+        {
+          id: 'e3_muster_fin_1',
+          label: "Thanks, Raid Marshal!",
+          playerLine: "Appreciate the supplies—Vanguard Base is built to last.",
+          npcReaction: "Dismissed, Steward—go give the Borderlands hell!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_warhound_packs': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Packs of Cinderstep Warhounds have been snapping at our supply wagons between Ashen Ruins and Cinderstep Siegefield! Cull 8 Cinderstep Warhounds so our riders can breathe.",
+      replies: [
+        {
+          id: 'e3_hounds_acc_1',
+          label: "I'll thin out 8 Cinderstep Warhounds.",
+          playerLine: "No problem, Marshal Kaelen—I'll clear those Warhounds off the courier road!",
+          npcReaction: "Watch their burning lunges and report back here!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_warhound_packs:return_kaelen_hounds': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Kaelen! Eight Cinderstep Warhounds are down—the supply road is clear."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Clean work, {playerName}! Quartermaster Sera's ration wagons can roll straight to Vanguard Base again. Here's your coin and Starlight bounty.",
+      replies: [
+        {
+          id: 'e3_hounds_fin_1',
+          label: "Glad to keep the convoys moving!",
+          playerLine: "Happy to help keep Vanguard Base supplied, Marshal.",
+          npcReaction: "Steady boots out there, friend!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ash_foundry_smelt': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Our volcanic bellows chew through Mithril faster than my apprentices can haul it, {playerName}! Mine 6 fresh ore loads across Cinderstep Siegefield or Blackslag Caldera Rim and report back to my Ash-Foundry!",
+      replies: [
+        {
+          id: 'e3_ore_acc_1',
+          label: "My pickaxe is ready—6 ore veins coming up!",
+          playerLine: "You've got a deal, Torvald—I'll chip 6 fresh ore seams out in the Borderlands!",
+          npcReaction: "Bring back good volcanic veins and I'll reward you handsomely!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ash_foundry_smelt:return_torvald_ore': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Forgemaster Torvald! Six fresh Borderlands ore loads mined and logged!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Now THAT is proper volcanic iron, {playerName}! Take these Starlight Stones and a fresh 60% Weapon Scroll for your own gear!",
+      replies: [
+        {
+          id: 'e3_ore_fin_1',
+          label: "Appreciate the scroll, Torvald!",
+          playerLine: "Putting this straight into my weapon—keep that furnace blazing!",
+          npcReaction: "Always, friend!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_mess_hall_rations': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Two full watch-shifts just rotated off Cinderstep trenches starving, {playerName}! Step over to my Tier 3 Mess Kitchen behind the counter, cook 5 hot meals, and I'll pay top coin for the help!",
+      replies: [
+        {
+          id: 'e3_cook_acc_1',
+          label: "I'll fire up 5 hot meals on your Mess Kitchen!",
+          playerLine: "Count me in, Sera—five hot trail rations coming right off the Tier 3 stove!",
+          npcReaction: "Don't skimp on the seasoning—the guards love it spicy!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_mess_hall_rations:return_sera_rations': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Quartermaster Sera! Five hot meals fresh off the Vanguard Mess Kitchen!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Smells like Valenhold Feast Day in here, {playerName}! The Cinderstep scouts will fight twice as hard on full bellies—take your coin and fresh potion stock!",
+      replies: [
+        {
+          id: 'e3_cook_fin_1',
+          label: "Happy to keep the garrison fed!",
+          playerLine: "Anytime, Sera—nothing beats hot food on the warfront.",
+          npcReaction: "My stove is yours whenever you pass through!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ember_foundry_vault_lair': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "See those blasted iron bunker doors in southeast Cinderstep Siegefield? Beneath them sits the Ember Foundry Vault—and a rogue Lv. 51 Molten Foundry Juggernaut is forging siege shells down there! Enter the vault and smash that construct!",
+      replies: [
+        {
+          id: 'e3_vault_acc_1',
+          label: "I'll breach the Ember Foundry Vault and drop the Juggernaut.",
+          playerLine: "Leave that bunker to me, Brenna—I'm heading down to shut the Juggernaut off for good!",
+          npcReaction: "Dodge its slag-slam and hit it hard while its vents cool!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ember_foundry_vault_lair:return_brenna_juggernaut': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Siege Engineer Brenna! I cleared the Ember Foundry Vault and scrapped the Molten Foundry Juggernaut!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Hoo-rah! The ground stopped shaking under my trenches the second that iron hulk went down, {playerName}! Take this salvage pay and Starlight stock—you earned every piece!",
+      replies: [
+        {
+          id: 'e3_vault_fin_1',
+          label: "The trenches are safe from underground ambush now!",
+          playerLine: "Glad to take the heat off your line, Brenna!",
+          npcReaction: "Best ally an engineer could ask for!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_cinderstep_artillery': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Siege Pyromancers and Ember Bombardiers are zeroing in on our timber barricades, {playerName}! Clear 6 Siege Pyromancers and 6 Ember Bombardiers across Cinderstep Siegefield so my sappers can spike their mortars!",
+      replies: [
+        {
+          id: 'e3_art_acc_1',
+          label: "I'll silence both the Pyromancers and Bombardiers.",
+          playerLine: "Six Pyromancers and six Bombardiers—consider Cinderstep's artillery silenced!",
+          npcReaction: "Watch the blast circles around the Bombardiers' satchels!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_cinderstep_artillery:return_brenna_batteries': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Brenna! Six Siege Pyromancers and six Ember Bombardiers are down—the mortar ridge is quiet!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Cleanest quiet we've heard all week, {playerName}! My engineers already spiked their powder kegs—take this armor scroll and Vanguard bounty!",
+      replies: [
+        {
+          id: 'e3_art_fin_1',
+          label: "Enjoy the quiet trenches, Brenna!",
+          playerLine: "Always glad to shut down enemy artillery—see you around the parapet!",
+          npcReaction: "Keep your head low and your steel sharp!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ashen_bastion_pq': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ready to test your mettle inside the Ashen Bastion Party Quest, {playerName}? Queue up right here at my banner, fight through the molten bastion chambers, defeat the expedition boss, and report back to me!",
+      replies: [
+        {
+          id: 'e3_pq_acc_1',
+          label: "Sign me up for the Ashen Bastion expedition!",
+          playerLine: "Let's do it, Captain Rourke—I'll clear Ashen Bastion and report straight back!",
+          npcReaction: "Bring a friend or brave it bold—glory awaits inside!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ashen_bastion_pq:return_rourke_bastion': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Captain Rourke! Ashen Bastion is cleared from gate to summit!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Outstanding expedition work, {playerName}! You've got the grit for our toughest Borderlands pushes—take these Starlight Stones and Warding Charm!",
+      replies: [
+        {
+          id: 'e3_pq_fin_1',
+          label: "Ready for whatever the Citadel throws next!",
+          playerLine: "Great drill, Captain—bring on the inner Citadel!",
+          npcReaction: "That's the Vanguard spirit!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_blackslag_stalkers': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Blackslag Stalkers have been ambushing my ore-haulers out of the basalt cracks, {playerName}! Sweep 8 Blackslag Stalkers off Blackslag Caldera Rim so our miners can reach the eastern ledges safely.",
+      replies: [
+        {
+          id: 'e3_stalk_acc_1',
+          label: "I'll clear 8 Blackslag Stalkers off the quarry rim.",
+          playerLine: "Leave those ambushers to me, Kor—eight Stalkers coming down!",
+          npcReaction: "Watch the shadowed ledges near the Mithril seams!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_blackslag_stalkers:return_kor_stalkers': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Prospector Kor! Eight Blackslag Stalkers cleared—your ore trails are safe."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Ha! Already hear my crew's pickaxes ringing across the rim again, {playerName}! Here's your hard-earned quarry gold and Starlight share.",
+      replies: [
+        {
+          id: 'e3_stalk_fin_1',
+          label: "Happy mining, Prospector!",
+          playerLine: "Glad to keep the veins clear—save me a Starlight seam!",
+          npcReaction: "East ledge is yours anytime!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_drake_skies': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Caldera Cinderdrakes have been swooping down onto our Starlight ledges and scorching ore carts, {playerName}! Bring down 6 Caldera Cinderdrakes across Blackslag Caldera Rim to clear the skies!",
+      replies: [
+        {
+          id: 'e3_drake_acc_1',
+          label: "I'll ground 6 Caldera Cinderdrakes.",
+          playerLine: "Six Cinderdrakes? I'll clear the airspace over Blackslag Rim!",
+          npcReaction: "Sidestep their flame-breath cones—they roast plate armor quick!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_drake_skies:return_kor_drakes': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Prospector Kor! Six Caldera Cinderdrakes downed—the caldera skies are clear!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Not a scorched wing in sight, {playerName}! Take this Starlight bounty and 60% Weapon Scroll—you just saved our whole Starlight harvest!",
+      replies: [
+        {
+          id: 'e3_drake_fin_1',
+          label: "Always happy to clip a drake's wings!",
+          playerLine: "Enjoy the clear skies, Kor—good luck with the Starlight seams!",
+          npcReaction: "Cheers, Steward!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ash_catacomb_lair': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Even after breaking Vesper's siphon, {playerName}, my wards still register a fierce Lv. 56 Cinderbound Necrolord lurking deep inside the Cinderbound Ossuary beneath Blackslag Rim! Enter the Ossuary and lay that Necrolord to rest.",
+      replies: [
+        {
+          id: 'e3_necro_acc_1',
+          label: "I'll return to the Cinderbound Ossuary and stop the Necrolord.",
+          playerLine: "Understood, Scholar Thaddeus—I'll descend into the Ossuary and put the Necrolord down for good!",
+          npcReaction: "Interrupt its violet death-bolts and bring peace back to those First Guild tombs!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ash_catacomb_lair:return_thaddeus_necrolord': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Scholar Thaddeus! The Cinderbound Necrolord has fallen—the Ossuary is quiet at last!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "My scrying prism turned clear emerald the moment it fell, {playerName}! The ancient First Guild builders can rest in peace again—take these Starlight Stones and Warding Charm!",
+      replies: [
+        {
+          id: 'e3_necro_fin_1',
+          label: "One less threat beneath Blackslag!",
+          playerLine: "Glad to quiet the Ossuary for good, Thaddeus.",
+          npcReaction: "The realm owes you another chapter in the Grand Library!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_caldera_sentinel_core': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Want to see how First Guild basalt plates survive magma heat, {playerName}? Smash 6 Obsidian Sentinels on Blackslag Caldera Rim and bring me their fracture readouts so I can refine my Ash-Foundry quenching oil!",
+      replies: [
+        {
+          id: 'e3_sent_acc_1',
+          label: "I'll test my blade against 6 Obsidian Sentinels.",
+          playerLine: "Six Obsidian Sentinels coming down, Torvald—I'll bring you the basalt plating notes!",
+          npcReaction: "Hit 'em hard—obsidian cracks clean when you catch the seam!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_caldera_sentinel_core:return_torvald_sentinels': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Forgemaster Torvald! Six Obsidian Sentinels shattered—here are the basalt plating samples!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By the anvil—layered volcanic glass over Mithril ribbing! No wonder they hit like siege rams! Take these Starlight Stones and coin, {playerName}—my next Masterwork batch just got twice as tough!",
+      replies: [
+        {
+          id: 'e3_sent_fin_1',
+          label: "Glad to upgrade the Ash-Foundry!",
+          playerLine: "Put that volcanic trick to work, Torvald!",
+          npcReaction: "You'll feel the difference on your next forge strike!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_magma_colossus_bridge': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Crucible Magma Colossi are pounding the obsidian arches of Ash Crucible Causeway until the stone groans, {playerName}! Topple 6 Crucible Magma Colossi before they collapse our bridge into the chasm!",
+      replies: [
+        {
+          id: 'e3_col_acc_1',
+          label: "I'll topple 6 Magma Colossi and save the bridge.",
+          playerLine: "This obsidian bridge isn't falling today, Warden Lysa—I'm on those Colossi!",
+          npcReaction: "Clear their slam rings and shatter their glowing cores!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_magma_colossus_bridge:return_lysa_colossi': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Crucible Warden Lysa! Six Magma Colossi toppled—the obsidian arches are holding steady!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The tremor in the bridge stones stopped completely, {playerName}! Take these Starlight Stones and a 60% Armor Scroll—Ash Crucible Causeway stands because of you.",
+      replies: [
+        {
+          id: 'e3_col_fin_1',
+          label: "Always ready to hold the Causeway!",
+          playerLine: "Glad to keep Anchor #3's bridge standing strong, Warden!",
+          npcReaction: "May the Starloom steady your stride!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_crucible_sanctum_lair': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Beneath the southeast span hides the Inner Crucible Sanctum—and Anchor #3's ancient Lv. 60 Crucible Arch-Warden has been driven berserk by Vesper's chords! Step into the Sanctum, defeat the Crucible Arch-Warden, and restore silence to the vault.",
+      replies: [
+        {
+          id: 'e3_arch_acc_1',
+          label: "I'll enter the Inner Crucible Sanctum and face the Arch-Warden.",
+          playerLine: "Lv. 60 Arch-Warden? I'm ready, Warden Lysa—I'll quiet the Inner Sanctum!",
+          npcReaction: "Pack full potions and watch its enrage slams—you're facing a true Era 3 titan!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_crucible_sanctum_lair:return_lysa_archwarden': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Warden Lysa! I entered the Inner Crucible Sanctum and laid the Lv. 60 Crucible Arch-Warden to rest!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Few heroes in the entire realm could stand toe-to-toe with the Arch-Warden, {playerName}! The Sanctum hums in pure gold again—take every coin, Starlight Stone, and Warding Charm of this reward!",
+      replies: [
+        {
+          id: 'e3_arch_fin_1',
+          label: "Anchor #3's deepest vault is peaceful once more!",
+          playerLine: "What a fight—glad to restore calm to the Inner Sanctum, Warden!",
+          npcReaction: "Your name belongs alongside the First Guilds, Steward!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_emberforged_titan_slayer': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Whenever the ash clouds over Ashen Ruins glow molten orange, the Lv. 56 World Boss Emberforged Titan stomps into the Scorched Crossroads! Join the realm rally, shatter the Emberforged Titan, and bring me word of its fall!",
+      replies: [
+        {
+          id: 'e3_wb_acc_1',
+          label: "Count me in for the Emberforged Titan rally!",
+          playerLine: "Next time the Emberforged Titan wakes in Ashen Ruins, I'll help bring it down and report back to you, Drake!",
+          npcReaction: "Watch for its colossal ground slams—and save the Titan Core for Torvald's Ash-Foundry!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_emberforged_titan_slayer:return_drake_titan': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Citadel Watcher Drake! The Emberforged Titan fell at the Scorched Crossroads!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "I saw its furnace-heart go dark all the way from the Citadel walls, {playerName}! Take that Emberforged Titan Core straight to Torvald's Ash-Foundry—you've earned your place among Era 3's greatest legends!",
+      replies: [
+        {
+          id: 'e3_wb_fin_1',
+          label: "Onward to Masterwork steel and the inner Citadel!",
+          playerLine: "Thanks, Drake—time to hammer that Titan Core into Era 3 Masterwork plate!",
+          npcReaction: "To victory, Steward!"
         }
       ]
     }

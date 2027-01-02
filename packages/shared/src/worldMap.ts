@@ -174,23 +174,30 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
     id: 'ashen_borderlands',
     name: 'Ashen Borderlands',
     shortName: 'Ashen Lands',
-    subtitle: 'Scorched Warfront Ruins, Emberforged Titan & Cursed Citadel',
-    levelLabel: 'Lv.41–60',
+    subtitle: '6 Interconnected Era 3 Zones — Vanguard Base Hub, Ashen Ruins, Cinderstep Siegefield, Blackslag Caldera Rim, Ash Crucible Causeway & Ashen Citadel',
+    levelLabel: 'Safe • Lv.41–60',
     eraLabel: 'Era 3',
     accentColor: '#f87171',
     continentX: 42,
     continentY: 80,
-    zoneIds: ['ruins', 'ashen_citadel'],
-    cropBox: { x0: 20, y0: 54, span: 44 },
+    zoneIds: [
+      'vanguard_base',
+      'ruins',
+      'cinder_flats',
+      'slag_quarry',
+      'crucible_approaches',
+      'ashen_citadel'
+    ],
+    hasCustomArtwork: true,
     borderExits: [
       {
         targetRegionId: 'frontier_crypts',
         targetZoneId: 'sunken_catacombs',
         fromZoneId: 'ruins',
         label: 'Frontier & Crypts',
-        arrow: '→',
-        x: 87,
-        y: 37
+        arrow: '↗',
+        x: 82.0,
+        y: 8.5
       },
       {
         targetRegionId: 'sunscorched_desert',
@@ -198,8 +205,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ashen_citadel',
         label: 'Sunscorched Desert',
         arrow: '→',
-        x: 87,
-        y: 72
+        x: 91.5,
+        y: 85.0
       }
     ]
   },
@@ -747,7 +754,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'ruins',
     name: 'Ashen Ruins',
     shortName: 'Ashen Ruins',
-    subtitle: 'Era 3 Warfront Battlegrounds — Ashen Orc Marauders & Ember Imps',
+    subtitle: 'Era 3 Warfront Battlegrounds — Ashen Orc Marauders, Skirmishers, Cinderhounds & Ember Imps',
     levelLabel: 'Lv.41–50',
     era: 3,
     kind: 'combat',
@@ -755,9 +762,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'ashen_borderlands',
     mapX: 46,
     mapY: 75,
-    regionX: 59.1,
-    regionY: 47.7,
-    activities: ['Era 3 • Orc Marauders (Lv.42) & Ember Imps (Lv.47)', 'Emberforged Titan World Boss & Enchanting Unlock (Lv.40+)', 'South Gate to Ashen Citadel (Lv.51–60)']
+    regionX: 64.5,
+    regionY: 24.0,
+    activities: ['Era 3 • Marshal Kaelen, Warboard & Emberforged Titan (Lv.56)', 'West Road to Vanguard Base (Safe Hub)', 'South Roads to Siegefield, Blackslag Rim & Citadel']
   },
   {
     id: 'sunken_catacombs',
@@ -856,12 +863,76 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     activities: ['Era 2 World Boss • Warlord Krag (Lv.36)', 'Warlord Ironfang Core & Apex Mithril Veins', 'Elites: Warhounds, Legionnaires & Reavers (Lv.35–39)']
   },
 
-  // Far South Citadel (Era 3) & Sunscorched Desert Cape (Era 4, Lv.61–80)
+  // Era 3 Ashen Borderlands Multi-Zone Network (Lv.41–60) & Sunscorched Desert Cape (Era 4, Lv.61–80)
+  {
+    id: 'vanguard_base',
+    name: 'Vanguard Base',
+    shortName: 'Vanguard Base',
+    subtitle: 'Era 3 Forward Warfront Hub (Safe) — Command Vault, Ash-Foundry, Apothecary Mess & Raid Staging',
+    levelLabel: 'Safe • Era 3',
+    era: 3,
+    kind: 'town',
+    accentColor: '#facc15',
+    regionId: 'ashen_borderlands',
+    mapX: 35,
+    mapY: 66,
+    regionX: 23.5,
+    regionY: 24.5,
+    activities: ['Safe Hub • Command Vault, Ash-Foundry & Field Apothecary', 'Captain Rourke (Ashen Bastion PQ & Raid Staging)', 'East Road to Ashen Ruins • South to Cinderstep Siegefield']
+  },
+  {
+    id: 'cinder_flats',
+    name: 'Cinderstep Siegefield',
+    shortName: 'Siegefield',
+    subtitle: 'Era 3 Artillery Trenches — Siege Berserkers, Pyromancers, Bombardiers & Ashwood Timber',
+    levelLabel: 'Lv.43–51',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#fb923c',
+    regionId: 'ashen_borderlands',
+    mapX: 28,
+    mapY: 77,
+    regionX: 20.5,
+    regionY: 63.5,
+    activities: ['Era 3 • Siege Engineer Brenna & Artillery Trenches', 'Ember Foundry Vault Lair (Lv.45–51)', 'Ashwood Timber, Mithril Seams & South-East to Causeway']
+  },
+  {
+    id: 'slag_quarry',
+    name: 'Blackslag Caldera Rim',
+    shortName: 'Blackslag Rim',
+    subtitle: 'Era 3 Volcanic Quarry — Blackslag Stalkers, Cinderdrakes, Sentinels & High-Tier Ore Veins',
+    levelLabel: 'Lv.48–56',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#f97316',
+    regionId: 'ashen_borderlands',
+    mapX: 54,
+    mapY: 85,
+    regionX: 80.5,
+    regionY: 47.5,
+    activities: ['Era 3 • Prospector Kor & Mithril/Starlight Quarry', 'Cinderbound Ossuary Lair (Lv.50–56)', 'South-West Lava Trail to Ash Crucible Causeway']
+  },
+  {
+    id: 'crucible_approaches',
+    name: 'Ash Crucible Causeway',
+    shortName: 'Crucible Bridge',
+    subtitle: 'Era 3 Obsidian Bridge — Crucible War-Knights, Spellweavers, Magma Colossi & Anchor #3 Rift',
+    levelLabel: 'Lv.53–60',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#e879f9',
+    regionId: 'ashen_borderlands',
+    mapX: 45,
+    mapY: 90,
+    regionX: 46.5,
+    regionY: 70.5,
+    activities: ['Era 3 • Crucible Warden Lysa & Anchor #3 Causeway', 'Inner Crucible Sanctum Lair (Lv.56–60)', 'South Bridge into Ashen Citadel (Lv.51–60)']
+  },
   {
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
     shortName: 'Citadel',
-    subtitle: 'Era 3 Cursed Sanctum Keep — Crypt Dreadblades & Iron Golems',
+    subtitle: 'Era 3 Cursed Sanctum Keep — Crypt Dreadblades, Citadel Executioners & Iron Golems',
     levelLabel: 'Lv.51–60',
     era: 3,
     kind: 'combat',
@@ -869,9 +940,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'ashen_borderlands',
     mapX: 36,
     mapY: 84,
-    regionX: 36.4,
-    regionY: 68.2,
-    activities: ['Era 3 • Dread Knights (Lv.52) & Iron Golems (Lv.58)', 'Ashen Warband & Citadel Gear Sets', 'East Gate to Sunscorched Dunes (Lv.61–70)']
+    regionX: 68.5,
+    regionY: 76.5,
+    activities: ['Era 3 • Dread Knights (Lv.54), Executioners (Lv.58) & Iron Golems', 'Ashen Citadel 8-Player Raid Gateway & Citadel Gear Sets', 'East Gate to Sunscorched Dunes (Lv.61–70)']
   },
   {
     id: 'sunscorched_dunes',
@@ -943,7 +1014,13 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   ['bonechill_barrows', 'sunken_catacombs'],
   ['bonechill_barrows', 'ironfang_fortress'],
   ['sunken_catacombs', 'ruins'],
+  ['ruins', 'vanguard_base'],
+  ['ruins', 'slag_quarry'],
   ['ruins', 'ashen_citadel'],
+  ['vanguard_base', 'cinder_flats'],
+  ['cinder_flats', 'crucible_approaches'],
+  ['slag_quarry', 'crucible_approaches'],
+  ['crucible_approaches', 'ashen_citadel'],
   ['ashen_citadel', 'sunscorched_dunes'],
   ['sunscorched_dunes', 'mirage_canyon'],
   // Ironpeak Mountain Lift -> Era 5 Frostpeak -> Era 7 Caldera
@@ -1059,10 +1136,20 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'cat_crypt', zoneId: 'sunken_catacombs', name: 'Hall of Bones', x: 14, y: 9, radius: 7, tag: 'Lv.31–40 Undead' },
   { id: 'cat_monolith', zoneId: 'sunken_catacombs', name: 'Crypt Monolith', x: 13, y: 16, radius: 5, tag: 'Rune Essence' },
 
-  // Ashen Borderlands
+  // Ashen Borderlands (Era 3, 6 Overworld Zones)
+  { id: 'van_plaza', zoneId: 'vanguard_base', name: 'Vanguard Square', x: 17, y: 13, radius: 7, tag: 'Safe Hub & Raid Staging' },
+  { id: 'van_command', zoneId: 'vanguard_base', name: 'Command Tent & Vault', x: 8, y: 7, radius: 5, tag: 'Bank & Command' },
+  { id: 'van_foundry', zoneId: 'vanguard_base', name: 'Ash-Foundry', x: 17, y: 7, radius: 5, tag: 'Tier 3/4 Smithing' },
+  { id: 'van_mess', zoneId: 'vanguard_base', name: 'Apothecary & Mess', x: 26, y: 7, radius: 5, tag: 'Shop, Alchemy & Kitchen' },
   { id: 'rui_square', zoneId: 'ruins', name: 'Scorched Crossroads', x: 12, y: 9, radius: 7, tag: 'Emberforged Titan' },
   { id: 'rui_monolith', zoneId: 'ruins', name: 'Ashen Monolith', x: 21, y: 15, radius: 5, tag: 'Rune Essence' },
-  { id: 'cit_keep', zoneId: 'ashen_citadel', name: 'Cursed Sanctum', x: 14, y: 10, radius: 8, tag: 'Lv.51–60 Keep' },
+  { id: 'cin_trenches', zoneId: 'cinder_flats', name: 'Artillery Trenches', x: 17, y: 11, radius: 8, tag: 'Lv.43–51 Siegefield' },
+  { id: 'cin_vault', zoneId: 'cinder_flats', name: 'Ember Foundry Vault', x: 29, y: 17, radius: 6, tag: 'Lv.45–51 Lair' },
+  { id: 'sla_quarry', zoneId: 'slag_quarry', name: 'Blackslag Terraces', x: 18, y: 12, radius: 8, tag: 'Mithril & Starlight Ore' },
+  { id: 'sla_catacomb', zoneId: 'slag_quarry', name: 'Cinderbound Ossuary', x: 30, y: 16, radius: 6, tag: 'Lv.50–56 Lair' },
+  { id: 'cru_bridge', zoneId: 'crucible_approaches', name: 'Obsidian Causeway', x: 19, y: 12, radius: 8, tag: 'Anchor #3 Crossing' },
+  { id: 'cru_sanctum', zoneId: 'crucible_approaches', name: 'Inner Crucible Sanctum', x: 29, y: 17, radius: 6, tag: 'Lv.56–60 Lair' },
+  { id: 'cit_keep', zoneId: 'ashen_citadel', name: 'Cursed Sanctum', x: 14, y: 10, radius: 8, tag: 'Lv.51–60 Keep & Raid' },
 
   // Sunscorched Desert
   { id: 'dun_oasis', zoneId: 'sunscorched_dunes', name: 'Nomad Oasis', x: 13, y: 10, radius: 6, tag: 'Sage Zahra' },

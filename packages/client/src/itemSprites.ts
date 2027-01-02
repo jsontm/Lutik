@@ -1121,7 +1121,41 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'bonechill_barrows_diary_cape':
       return drawCape24('crypt');
     case 'ironfang_fortress_diary_cape':
+    case 'vanguard_base_diary_cape':
+    case 'cinder_flats_diary_cape':
+    case 'ashen_titan_mantle':
       return drawCape24('crimson');
+    case 'ashen_ruins_diary_cape':
+    case 'slag_quarry_diary_cape':
+      return drawCape24('starlight');
+    case 'crucible_approaches_diary_cape':
+      return drawCape24('crypt');
+    case 'vanguard_artisan_hood':
+    case 'cinderstep_cowl':
+    case 'crucible_circlet':
+      return drawHelm24('coif');
+    case 'blackslag_greathelm':
+    case 'dreadblade_visor':
+    case 'ashen_titan_crown':
+      return drawHelm24('ember_crown');
+    case 'vanguard_artisan_coat':
+    case 'cinderstep_jerkin':
+      return drawArmor24('jerkin');
+    case 'crucible_vestment':
+      return drawArmor24('robe');
+    case 'blackslag_cuirass':
+    case 'dreadblade_hauberk':
+    case 'ashen_titan_warplate':
+      return drawArmor24('warden');
+    case 'cinderstep_boots':
+    case 'blackslag_greaves':
+      return drawBoots24();
+    case 'vanguard_artisan_band':
+    case 'dreadblade_signet':
+    case 'ashen_titan_signet':
+      return drawRing24();
+    case 'crucible_talisman':
+      return drawAmulet24('starlight');
     case 'warlord_ironfang_core':
       return drawOre24('magma');
     case 'frontier_artisan_hood':

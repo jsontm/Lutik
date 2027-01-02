@@ -174,6 +174,9 @@ async function runSubclassSimulation(spec: SubclassSimSpec, numTargets: number):
 
   p.zoneId = 'ironfang_fortress';
   const zones = (world as unknown as { zones: Map<string, { monsters: Map<string, LiveMon> }> }).zones;
+  for (const [zId, z] of zones.entries()) {
+    if (zId !== 'ironfang_fortress') z.monsters.clear();
+  }
   const zone = zones.get('ironfang_fortress')!;
   const allMons = Array.from(zone.monsters.values());
   const targets = allMons.slice(0, numTargets);
@@ -202,6 +205,8 @@ async function runSubclassSimulation(spec: SubclassSimSpec, numTargets: number):
     mon.aiState = 'idle';
   });
 
+  // Isolate combat simulation RNG from world zone initialization counts
+  step = 1;
   let now = Date.now() + 2_000;
   let totalDmg = 0;
   const initialStats = computePlayerStats(p, now);

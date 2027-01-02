@@ -2899,7 +2899,9 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   ashen_warfront_surge: 'citadel_broadsword',
   starlight_tide_surge: 'astral_tideblade',
   ironfang_warfront_surge: 'ironfang_warcleaver',
-  timberland_iron_boom: 'iron_ore'
+  timberland_iron_boom: 'iron_ore',
+  cinderstep_siege_surge: 'cinderstep_jerkin',
+  blackslag_mithril_eruption: 'mithril_ore'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;

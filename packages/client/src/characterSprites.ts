@@ -3249,6 +3249,204 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
     legBack: '#2b0808',
     kneeTrim: '#fbbf24'
   },
+  vanguard_artisan_coat: {
+    silhouette: 'leather',
+    bodyM: '#78350f',
+    bodyH: '#d97706',
+    bodyD: '#451a03',
+    yokeM: '#92400e',
+    yokeH: '#fbbf24',
+    emblemA: '#f59e0b',
+    emblemB: '#fef3c7',
+    emblemShape: 'bandolier',
+    beltM: '#451a03',
+    buckle: '#fde047',
+    skirtM: '#5c280c',
+    skirtH: '#b45309',
+    skirtD: '#2e1305',
+    armM: '#78350f',
+    armH: '#b45309',
+    armD: '#451a03',
+    armBack: '#5c280c',
+    defaultCuff: '#facc15',
+    handM: '#ecc39e',
+    handH: '#ffe3c7',
+    handD: '#b5845d',
+    pauldronM: '#b45309',
+    pauldronH: '#fbbf24',
+    pauldronD: '#78350f',
+    pauldronBack: '#92400e',
+    legM: '#451a03',
+    legH: '#78350f',
+    legD: '#290f02',
+    legBack: '#381503'
+  },
+  cinderstep_jerkin: {
+    silhouette: 'leather',
+    bodyM: '#7c2d12',
+    bodyH: '#ea580c',
+    bodyD: '#431407',
+    yokeM: '#9a3412',
+    yokeH: '#fb923c',
+    emblemA: '#f97316',
+    emblemB: '#fed7aa',
+    emblemShape: 'bandolier',
+    beltM: '#292524',
+    buckle: '#fb923c',
+    skirtM: '#57200d',
+    skirtH: '#c2410c',
+    skirtD: '#2e1006',
+    armM: '#7c2d12',
+    armH: '#c2410c',
+    armD: '#431407',
+    armBack: '#57200d',
+    defaultCuff: '#fb923c',
+    handM: '#ecc39e',
+    handH: '#ffe3c7',
+    handD: '#b5845d',
+    pauldronM: '#44403c',
+    pauldronH: '#78716c',
+    pauldronD: '#1c1917',
+    pauldronBack: '#292524',
+    legM: '#292524',
+    legH: '#57534e',
+    legD: '#1c1917',
+    legBack: '#221f1d'
+  },
+  blackslag_cuirass: {
+    silhouette: 'plate',
+    bodyM: '#334155',
+    bodyH: '#64748b',
+    bodyD: '#0f172a',
+    yokeM: '#475569',
+    yokeH: '#f59e0b',
+    emblemA: '#f97316',
+    emblemB: '#fef08a',
+    emblemShape: 'chevron',
+    beltM: '#1e293b',
+    buckle: '#fb923c',
+    skirtM: '#1e293b',
+    skirtH: '#475569',
+    skirtD: '#0f172a',
+    armM: '#334155',
+    armH: '#94a3b8',
+    armD: '#0f172a',
+    armBack: '#1e293b',
+    defaultCuff: '#f97316',
+    handM: '#475569',
+    handH: '#94a3b8',
+    handD: '#1e293b',
+    pauldronM: '#1e293b',
+    pauldronH: '#f97316',
+    pauldronD: '#0f172a',
+    pauldronW: '#fbbf24',
+    pauldronBack: '#0f172a',
+    legM: '#1e293b',
+    legH: '#475569',
+    legD: '#0f172a',
+    legBack: '#172033',
+    kneeTrim: '#f97316'
+  },
+  crucible_vestment: {
+    silhouette: 'robe',
+    bodyM: '#4c1d95',
+    bodyH: '#a855f7',
+    bodyD: '#2e1065',
+    yokeM: '#7e22ce',
+    yokeH: '#e879f9',
+    emblemA: '#f0abfc',
+    emblemB: '#fef08a',
+    emblemShape: 'chevron',
+    beltM: '#3b0764',
+    buckle: '#e879f9',
+    skirtM: '#3b0764',
+    skirtH: '#9333ea',
+    skirtD: '#1e0538',
+    armM: '#581c87',
+    armH: '#c084fc',
+    armD: '#2e1065',
+    armBack: '#3b0764',
+    defaultCuff: '#e879f9',
+    handM: '#ecc39e',
+    handH: '#ffe3c7',
+    handD: '#b5845d',
+    pauldronM: '#6b21a8',
+    pauldronH: '#e879f9',
+    pauldronD: '#3b0764',
+    pauldronBack: '#4c1d95',
+    legM: '#2e1065',
+    legH: '#581c87',
+    legD: '#1a063b',
+    legBack: '#240b4d'
+  },
+  dreadblade_hauberk: {
+    silhouette: 'plate',
+    bodyM: '#3f1d2e',
+    bodyH: '#9f1239',
+    bodyD: '#1f0b15',
+    yokeM: '#881337',
+    yokeH: '#fb7185',
+    emblemA: '#f43f5e',
+    emblemB: '#e879f9',
+    emblemShape: 'chevron',
+    beltM: '#27272a',
+    buckle: '#f43f5e',
+    skirtM: '#311322',
+    skirtH: '#881337',
+    skirtD: '#180810',
+    armM: '#3f3f46',
+    armH: '#a1a1aa',
+    armD: '#18181b',
+    armBack: '#27272a',
+    defaultCuff: '#fb7185',
+    handM: '#52525b',
+    handH: '#d4d4d8',
+    handD: '#27272a',
+    pauldronM: '#881337',
+    pauldronH: '#fda4af',
+    pauldronD: '#4c0519',
+    pauldronW: '#e879f9',
+    pauldronBack: '#640d28',
+    legM: '#27272a',
+    legH: '#52525b',
+    legD: '#18181b',
+    legBack: '#1f1f23',
+    kneeTrim: '#f43f5e'
+  },
+  ashen_titan_warplate: {
+    silhouette: 'plate',
+    bodyM: '#7f1d1d',
+    bodyH: '#f97316',
+    bodyD: '#3b0a0a',
+    yokeM: '#c2410c',
+    yokeH: '#fde047',
+    emblemA: '#fb923c',
+    emblemB: '#fef9c3',
+    emblemShape: 'chevron',
+    beltM: '#450a0a',
+    buckle: '#facc15',
+    skirtM: '#7c2d12',
+    skirtH: '#ea580c',
+    skirtD: '#431407',
+    armM: '#44403c',
+    armH: '#fbbf24',
+    armD: '#1c1917',
+    armBack: '#292524',
+    defaultCuff: '#fde047',
+    handM: '#9a3412',
+    handH: '#fdba74',
+    handD: '#431407',
+    pauldronM: '#b91c1c',
+    pauldronH: '#fde047',
+    pauldronD: '#450a0a',
+    pauldronW: '#fef08a',
+    pauldronBack: '#7f1d1d',
+    legM: '#431407',
+    legH: '#9a3412',
+    legD: '#1f0803',
+    legBack: '#2e0e05',
+    kneeTrim: '#fde047'
+  },
   boarhide_vest: {
     silhouette: 'leather',
     bodyM: '#6e4024',
@@ -4659,6 +4857,18 @@ function drawLegsAndBoots(
       bootH = '#7dd3fc';
       bootD = '#1e1633';
       bootCuff = '#c084fc';
+      break;
+    case 'cinderstep_boots':
+      bootM = '#7c2d12';
+      bootH = '#fb923c';
+      bootD = '#431407';
+      bootCuff = '#fdba74';
+      break;
+    case 'blackslag_greaves':
+      bootM = '#334155';
+      bootH = '#94a3b8';
+      bootD = '#0f172a';
+      bootCuff = '#f97316';
       break;
     default:
       if (boots && (boots.includes('magma') || boots.includes('caldera'))) {
@@ -6420,17 +6630,24 @@ function drawHeadAndHelm(
     (helm === 'iron_coif' ||
       helm === 'vanguard_helm' ||
       helm === 'ironfang_vanguard_helm' ||
-      helm === 'siegebreaker_helm') &&
+      helm === 'siegebreaker_helm' ||
+      helm === 'blackslag_greathelm' ||
+      helm === 'dreadblade_visor') &&
     !customStyle
   ) {
     const isVanguard =
-      helm === 'vanguard_helm' || helm === 'ironfang_vanguard_helm' || helm === 'siegebreaker_helm';
-    const isSiegebreaker = helm === 'siegebreaker_helm';
-    const domeM = isSiegebreaker ? '#52525b' : isVanguard ? '#dce6f5' : FORGED_STEEL.lit;
-    const domeH = isSiegebreaker ? '#a1a1aa' : isVanguard ? '#ffffff' : FORGED_STEEL.hi;
-    const domeD = isSiegebreaker ? '#27272a' : isVanguard ? '#7c8ea8' : FORGED_STEEL.dark;
+      helm === 'vanguard_helm' ||
+      helm === 'ironfang_vanguard_helm' ||
+      helm === 'siegebreaker_helm' ||
+      helm === 'blackslag_greathelm' ||
+      helm === 'dreadblade_visor';
+    const isSiegebreaker = helm === 'siegebreaker_helm' || helm === 'blackslag_greathelm';
+    const isDreadblade = helm === 'dreadblade_visor';
+    const domeM = isDreadblade ? '#3f1d2e' : isSiegebreaker ? '#52525b' : isVanguard ? '#dce6f5' : FORGED_STEEL.lit;
+    const domeH = isDreadblade ? '#f43f5e' : isSiegebreaker ? '#a1a1aa' : isVanguard ? '#ffffff' : FORGED_STEEL.hi;
+    const domeD = isDreadblade ? '#1f0b15' : isSiegebreaker ? '#27272a' : isVanguard ? '#7c8ea8' : FORGED_STEEL.dark;
     const steelSeam = shadeHex(domeD, 0.65);
-    const plumeM = isSiegebreaker ? '#991b1b' : isVanguard ? '#dc2626' : '#c9382e';
+    const plumeM = isDreadblade ? '#e879f9' : helm === 'blackslag_greathelm' ? '#f97316' : isSiegebreaker ? '#991b1b' : isVanguard ? '#dc2626' : '#c9382e';
     const plumeH = isVanguard ? WARM_BRASS.hi : WARM_BRASS.lit;
     if (isFront || isBack) {
       px(ctx, hx + 4, hy - (isVanguard ? 4 : 3), shadeHex(plumeM, 0.55), 4, isVanguard ? 5 : 4);
@@ -6709,23 +6926,26 @@ function drawHeadAndHelm(
     return;
   }
 
-  // 1e. Woodland Hoods, Runewoven Cowls, Herbalist Hood & Era 2 Frontier Hoods
+  // 1e. Woodland Hoods, Runewoven Cowls, Herbalist Hood & Era 2–3 Hoods
   if (
     (helm === 'briarstalker_hood' ||
       helm === 'oak_runecowl' ||
       helm === 'herbalist_hood' ||
       helm === 'frontier_artisan_hood' ||
       helm === 'hexweave_hood' ||
-      helm === 'timberland_stalker_cap') &&
+      helm === 'timberland_stalker_cap' ||
+      helm === 'vanguard_artisan_hood' ||
+      helm === 'cinderstep_cowl') &&
     !customStyle
   ) {
-    const isOak = helm === 'oak_runecowl' || helm === 'frontier_artisan_hood';
+    const isOak = helm === 'oak_runecowl' || helm === 'frontier_artisan_hood' || helm === 'vanguard_artisan_hood';
     const isHerbalist = helm === 'herbalist_hood' || helm === 'timberland_stalker_cap';
     const isHexweave = helm === 'hexweave_hood';
-    const hoodM = isHexweave ? '#2d4a22' : isOak ? '#5c3d24' : isHerbalist ? '#3a6e4c' : '#25422c';
-    const hoodH = isHexweave ? '#65a30d' : isOak ? '#8c5f3a' : isHerbalist ? '#62a878' : '#3d6e48';
-    const hoodD = isHexweave ? '#1a2e14' : isOak ? '#362212' : isHerbalist ? '#21422c' : '#142618';
-    const trimCol = isHexweave ? '#bef264' : isOak ? '#f59e0b' : isHerbalist ? '#fde047' : '#eab308';
+    const isCinderstep = helm === 'cinderstep_cowl';
+    const hoodM = isCinderstep ? '#7c2d12' : isHexweave ? '#2d4a22' : isOak ? '#5c3d24' : isHerbalist ? '#3a6e4c' : '#25422c';
+    const hoodH = isCinderstep ? '#ea580c' : isHexweave ? '#65a30d' : isOak ? '#8c5f3a' : isHerbalist ? '#62a878' : '#3d6e48';
+    const hoodD = isCinderstep ? '#431407' : isHexweave ? '#1a2e14' : isOak ? '#362212' : isHerbalist ? '#21422c' : '#142618';
+    const trimCol = isCinderstep ? '#fb923c' : isHexweave ? '#bef264' : isOak ? '#f59e0b' : isHerbalist ? '#fde047' : '#eab308';
     const hoodSeam = shadeHex(hoodD, 0.72);
     if (!isFront && !isBack) {
       const tailW = isFrontDiag ? 3 : 4;
@@ -7169,12 +7389,14 @@ function drawHeadAndHelm(
     helm === 'iron_runecirclet' ||
     helm === 'starlight_spellcrown' ||
     helm === 'barrowbound_mask' ||
-    helm === 'warlord_ironfang_crown'
+    helm === 'warlord_ironfang_crown' ||
+    helm === 'crucible_circlet' ||
+    helm === 'ashen_titan_crown'
   ) {
     const isStarlight = helm === 'starlight_sovereign_helm' || helm === 'starlight_spellcrown';
-    const isEmberglass = helm === 'emberglass_diadem' || helm === 'barrowbound_mask';
+    const isEmberglass = helm === 'emberglass_diadem' || helm === 'barrowbound_mask' || helm === 'crucible_circlet';
     const isIronCirclet = helm === 'iron_runecirclet';
-    const isWarlord = helm === 'warlord_ironfang_crown';
+    const isWarlord = helm === 'warlord_ironfang_crown' || helm === 'ashen_titan_crown';
     const bandM = isWarlord ? '#b91c1c' : isStarlight ? '#94a8d9' : isEmberglass ? '#9333ea' : isIronCirclet ? '#94a3b8' : '#f5c94c';
     const bandSeam = isWarlord ? '#450a0a' : isStarlight ? '#364573' : isEmberglass ? '#4c1d95' : isIronCirclet ? '#334155' : '#854d0e';
     const spikeM = isWarlord ? '#fbbf24' : isStarlight ? '#e0f2fe' : isEmberglass ? '#e9d5ff' : isIronCirclet ? '#cbd5e1' : '#e5b94c';
@@ -9390,7 +9612,13 @@ const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
   timberlands_diary_cape: { dark: '#143b24', mid: '#1f663c', hi: '#4ade80', trim: '#94a3b8', accent: 'fur' },
   bonechill_barrows_diary_cape: { dark: '#1f1b38', mid: '#433878', hi: '#a78bfa', trim: '#e2e8f0', accent: 'stars' },
   ironfang_fortress_diary_cape: { dark: '#291217', mid: '#7f1d1d', hi: '#f43f5e', trim: '#fbbf24', accent: 'embers' },
-  warlord_ironfang_mantle: { dark: '#450a0a', mid: '#991b1b', hi: '#ef4444', trim: '#fbbf24', accent: 'embers' }
+  warlord_ironfang_mantle: { dark: '#450a0a', mid: '#991b1b', hi: '#ef4444', trim: '#fbbf24', accent: 'embers' },
+  vanguard_base_diary_cape: { dark: '#450a0a', mid: '#b91c1c', hi: '#f87171', trim: '#facc15', accent: 'herald' },
+  ashen_ruins_diary_cape: { dark: '#1c1917', mid: '#57534e', hi: '#a8a29e', trim: '#f97316', accent: 'embers' },
+  cinder_flats_diary_cape: { dark: '#431407', mid: '#c2410c', hi: '#fb923c', trim: '#fde047', accent: 'embers' },
+  slag_quarry_diary_cape: { dark: '#18181b', mid: '#52525b', hi: '#f97316', trim: '#fbbf24', accent: 'embers' },
+  crucible_approaches_diary_cape: { dark: '#2e1065', mid: '#7e22ce', hi: '#e879f9', trim: '#fb923c', accent: 'stars' },
+  ashen_titan_mantle: { dark: '#450a0a', mid: '#dc2626', hi: '#fb923c', trim: '#fef08a', accent: 'embers' }
 };
 
 function drawCapeAndQuiverBehind(
@@ -10471,7 +10699,13 @@ const DEDICATED_HELM_VISUALS = new Set<string>([
   'timberland_stalker_cap',
   'siegebreaker_helm',
   'barrowbound_mask',
-  'warlord_ironfang_crown'
+  'warlord_ironfang_crown',
+  'vanguard_artisan_hood',
+  'cinderstep_cowl',
+  'blackslag_greathelm',
+  'crucible_circlet',
+  'dreadblade_visor',
+  'ashen_titan_crown'
 ]);
 
 const DEDICATED_BOOT_VISUALS = new Set<string>([
@@ -10492,7 +10726,9 @@ const DEDICATED_BOOT_VISUALS = new Set<string>([
   'wayfarer_stride_boots',
   'ironfang_vanguard_greaves',
   'timberland_stalker_treads',
-  'barrowbound_greaves'
+  'barrowbound_greaves',
+  'cinderstep_boots',
+  'blackslag_greaves'
 ]);
 
 const DEDICATED_GLOVE_VISUALS = new Set<string>([

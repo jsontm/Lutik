@@ -2283,6 +2283,87 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     ],
     summary: 'Era 3 Masterwork Lv.56 Wizard Ashen Sovereign Scepter (Requires Tier 3 Master Foundry!).'
   },
+  // === Era 3 Vanguard Quartermaster & Emberforged Titan Masterwork Recipes (Lv.42–58) ===
+  {
+    id: 'craft_vanguard_artisan_hood',
+    category: 'forge',
+    outputTemplateId: 'vanguard_artisan_hood',
+    reqLevel: 42,
+    xp: 410,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'willow_log', quantity: 3 },
+      { templateId: 'emberroot', quantity: 2 }
+    ],
+    summary: 'Era 3 Vanguard Quartermaster Hood (+Skilling XP & Double Gather Set).'
+  },
+  {
+    id: 'craft_vanguard_artisan_coat',
+    category: 'forge',
+    outputTemplateId: 'vanguard_artisan_coat',
+    reqLevel: 43,
+    xp: 460,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'emberroot', quantity: 3 }
+    ],
+    summary: 'Era 3 Vanguard Quartermaster Coat (+Skilling XP & Double Gather Set).'
+  },
+  {
+    id: 'craft_vanguard_artisan_band',
+    category: 'forge',
+    outputTemplateId: 'vanguard_artisan_band',
+    reqLevel: 42,
+    xp: 390,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'emberroot', quantity: 3 }
+    ],
+    summary: 'Era 3 Vanguard Quartermaster Band (+Skilling XP & Move Speed Set).'
+  },
+  {
+    id: 'smith_ashen_titan_crown',
+    category: 'forge',
+    outputTemplateId: 'ashen_titan_crown',
+    reqLevel: 56,
+    xp: 1120,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 7 },
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'ashen_titan_core', quantity: 1 }
+    ],
+    summary: 'Era 3 Masterwork Lv.58 Emberforged Titan Crown (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ashen_titan_warplate',
+    category: 'forge',
+    outputTemplateId: 'ashen_titan_warplate',
+    reqLevel: 58,
+    xp: 1260,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 8 },
+      { templateId: 'starlight_bar', quantity: 4 },
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'ashen_titan_core', quantity: 1 }
+    ],
+    summary: 'Era 3 Masterwork Lv.58 Emberforged Titan Warplate (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ashen_titan_mantle',
+    category: 'forge',
+    outputTemplateId: 'ashen_titan_mantle',
+    reqLevel: 57,
+    xp: 1180,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'emberroot', quantity: 5 },
+      { templateId: 'ashen_titan_core', quantity: 1 }
+    ],
+    summary: 'Era 3 Masterwork Lv.58 Emberforged Titan Mantle (Requires Tier 3 Master Foundry!).'
+  },
   // === Era 3 Ashen Borderlands Smithing Recipes (Lv.44–54) ===
   {
     id: 'smith_citadel_broadsword',

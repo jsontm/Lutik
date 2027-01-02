@@ -188,6 +188,9 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const hasBlightwoodDiary = claimedDiaries.includes('diary_blightwood');
   const hasBarrowsDiary = claimedDiaries.includes('diary_bonechill_barrows');
   const hasIronfangFortressDiary = claimedDiaries.includes('diary_ironfang_fortress');
+  const hasVanguardBaseDiary = claimedDiaries.includes('diary_vanguard_base');
+  const hasSlagQuarryDiary = claimedDiaries.includes('diary_slag_quarry');
+  const hasCrucibleCausewayDiary = claimedDiaries.includes('diary_crucible_approaches');
 
   // Core stat allocation bonuses (scaled from points invested above base 4)
   const strPts = Math.max(0, core.str - DEFAULT_CORE_STATS.str);
@@ -219,7 +222,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
       talents.maxHpFlat +
       milestones.maxHpFlat +
       (hasBlightwoodDiary ? 20 : 0) +
-      (hasBarrowsDiary ? 25 : 0)
+      (hasBarrowsDiary ? 25 : 0) +
+      (hasVanguardBaseDiary ? 35 : 0)
   );
   const maxMp = Math.round(cls.baseMp * beginnerVitalMult + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
@@ -232,7 +236,13 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const attackPower = Math.round(rawAttack * (1 + talents.attackPct));
   const magicPower = Math.round(rawMagic * (1 + talents.magicPct));
   const defense = Math.round(
-    cls.baseDefense * (isBeginner ? 0.82 : 1) + lvlDelta * 1.0 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat
+    cls.baseDefense * (isBeginner ? 0.82 : 1) +
+      lvlDelta * 1.0 +
+      skillDefenseBonus +
+      bonusDefense +
+      apDefense +
+      talents.defenseFlat +
+      (hasSlagQuarryDiary ? 8 : 0)
   );
   const hasFrostpeakDiary = (player.claimedDiaries ?? []).includes('diary_frostpeak');
   const rawCrit =
@@ -266,7 +276,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     1.5 +
     (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 +
     (hasFrostpeakDiary ? 0.08 : 0) +
-    (hasIronfangFortressDiary ? 0.04 : 0);
+    (hasIronfangFortressDiary ? 0.04 : 0) +
+    (hasCrucibleCausewayDiary ? 0.04 : 0);
   const critDamageMultiplier = Number(Math.min(2.15, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));

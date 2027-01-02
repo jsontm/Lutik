@@ -7620,7 +7620,1105 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['3 Quest Points & 19,000 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '2,100 Gold & Era 3 Ashen Handoff']
     },
-    completionSummary: 'You recovered the Founders’ Half-Cipher, stabilized Anchor #2, and completed the Era 2 Frontier Saga—onward to Ashen Borderlands!'
+    completionSummary: 'You recovered the Founders’ Half-Cipher, stabilized Anchor #2, and completed the Era 2 Frontier Saga—onward to Ashen Borderlands!',
+    nextQuestId: 'quest_e3_ch1_ashen_banner'
+  },
+
+  // === Era 3 Starloom Main Storyline — Act 3: The Ash Crucible (Ch. 1–5, Lv.40–58) ===
+  quest_e3_ch1_ashen_banner: {
+    id: 'quest_e3_ch1_ashen_banner',
+    order: 4.1,
+    name: 'Ashen Ch. 1: Banners of Vanguard Base',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    nextQuestId: 'quest_e3_ch2_cinderstep_sabotage',
+    questPoints: 2,
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Scorched Crossroads',
+    startHint: 'Speak with Vanguard Marshal Kaelen in Ashen Ruins (Lv. 40+) to open Act 3 of the Starloom saga.',
+    shortSummary:
+      'Push back the Ashen Skirmishers harassing Kaelen’s supply convoy in Ashen Ruins, march west into Vanguard Base, and report to Raid Marshal Valen inside Vanguard Command Tent.',
+    requirements: { minLevel: 40 },
+    acceptDialogue: {
+      greeting:
+        'Anchor #3 lies buried beneath the Ash Crucible Causeway—and Vesper’s scouts have already turned Ashen Skirmishers loose on our western supply road! Clear 6 Ashen Skirmishers here in Ashen Ruins, then march west to Vanguard Base and brief Raid Marshal Valen inside Command Tent.',
+      acceptLabel: 'Accept: Ashen Ch. 1 — Banners of Vanguard Base',
+      acceptedReply: 'Sweep 6 Ashen Skirmishers along the crossroads, then head straight west into Vanguard Base!'
+    },
+    stages: [
+      {
+        id: 'clear_ashen_skirmishers',
+        journalEntry: 'Marshal Kaelen tasked me with breaking the skirmisher ambush choking the road to Vanguard Base.',
+        objectiveLabel: 'Defeat 6 Ashen Skirmishers in Ashen Ruins or Cinderstep Siegefield',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ashen_scout', count: 6, targetName: 'Ashen Skirmishers' }
+      },
+      {
+        id: 'enter_vanguard_base',
+        journalEntry: 'The western road is open! I should march west into Vanguard Base to meet the Era 3 command garrison.',
+        objectiveLabel: 'Travel west to Vanguard Base (Safe Hub)',
+        objective: { kind: 'visit_zone', zoneId: 'vanguard_base', zoneName: 'Vanguard Base' }
+      },
+      {
+        id: 'brief_valen_anchor3',
+        journalEntry: 'I reached Vanguard Base! I should step inside Vanguard Command Tent & Vault and brief Raid Marshal Valen.',
+        objectiveLabel: 'Report to Raid Marshal Valen inside Vanguard Command Tent',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_commander',
+          buttonLabel: '[Story] Deliver Kaelen’s Anchor #3 cipher briefing to Valen',
+          npcReply: 'Well marched, Steward! With the supply road clear, Scholar Thaddeus outside can finally compare the Founders’ Half-Cipher against the tremor readings pouring out of Cinderstep Siegefield. Go speak with him right away!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1950,
+      xp: 22000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'health_potion', quantity: 6 }
+      ],
+      summaryLines: ['2 Quest Points & 22,000 Hero XP', '4× Starlight Stone, 6× Crimson Potion & 1,950 Gold']
+    },
+    completionSummary: 'You broke the Ashen Ruins ambush and rallied with Raid Marshal Valen at Vanguard Base!'
+  },
+
+  quest_e3_ch2_cinderstep_sabotage: {
+    id: 'quest_e3_ch2_cinderstep_sabotage',
+    order: 4.14,
+    name: 'Ashen Ch. 2: Cinderstep Sabotage',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    nextQuestId: 'quest_e3_ch3_blackslag_veins',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_archivist',
+    startNpcName: 'Scholar Thaddeus',
+    startZoneId: 'vanguard_base',
+    startLocationHint: 'Vanguard Base — Courtyard Plaza',
+    startHint: 'Speak with Scholar Thaddeus in Vanguard Base (Lv. 44+) after Ashen Ch. 1.',
+    shortSummary:
+      'Meet Siege Engineer Brenna south in Cinderstep Siegefield, cut through the Orc Siege Berserkers guarding Vesper’s resonant powder drums, and return the scorched runes to Scholar Thaddeus.',
+    requirements: { minLevel: 44, completedQuests: ['quest_e3_ch1_ashen_banner'] },
+    acceptDialogue: {
+      greeting:
+        'Look at these readings from the Half-Cipher! Someone is firing starloom-laced powder mortars from Cinderstep Siegefield to fracture the bedrock beneath Anchor #3! Head south to Siege Engineer Brenna, halt the Orc Siege Berserkers holding their batteries, and bring me a fragment of those shells.',
+      acceptLabel: 'Accept: Ashen Ch. 2 — Cinderstep Sabotage',
+      acceptedReply: 'Take the south gate out of Vanguard Base into Cinderstep Siegefield and find Siege Engineer Brenna!'
+    },
+    stages: [
+      {
+        id: 'meet_brenna_cinderstep',
+        journalEntry: 'Scholar Thaddeus detected starloom-laced artillery in Cinderstep Siegefield. I should coordinate with Siege Engineer Brenna.',
+        objectiveLabel: 'Speak with Siege Engineer Brenna in Cinderstep Siegefield',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_siege_engineer_brenna',
+          buttonLabel: '[Story] Ask Brenna about the violet-glowing artillery shells',
+          npcReply: 'Those shells aren’t ordinary black powder—the Orc Siege Berserkers hauled crates stamped with a pale compass seal out of the trenches! Smash 6 Orc Siege Berserkers and pull one of those rune-plates off their drums!'
+        }
+      },
+      {
+        id: 'halt_siege_berserkers',
+        journalEntry: 'Siege Engineer Brenna pinpointed the berserker battery crews. I need to defeat 6 Orc Siege Berserkers in Cinderstep Siegefield.',
+        objectiveLabel: 'Defeat 6 Orc Siege Berserkers in Cinderstep Siegefield',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ashen_berserker', count: 6, targetName: 'Orc Siege Berserkers' }
+      },
+      {
+        id: 'report_thaddeus_shells',
+        journalEntry: 'I broke the berserker crews and recovered a violet-etched mortar rune. I should return to Scholar Thaddeus in Vanguard Base.',
+        objectiveLabel: 'Return to Scholar Thaddeus in Vanguard Base',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_archivist',
+          buttonLabel: '[Story] Hand the violet mortar rune to Scholar Thaddeus',
+          npcReply: 'Vesper’s mark—no mistaking it! He is funneling magma pressure from Blackslag Caldera Rim straight under the Ash Crucible Causeway. Alert Raid Marshal Valen inside Command Tent immediately!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2350,
+      xp: 26000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 26,000 Hero XP', '5× Starlight Stone, 1× Warding Charm & 2,350 Gold']
+    },
+    completionSummary: 'You silenced the starloom artillery in Cinderstep Siegefield and traced Vesper’s conduits to Blackslag Caldera Rim!'
+  },
+
+  quest_e3_ch3_blackslag_veins: {
+    id: 'quest_e3_ch3_blackslag_veins',
+    order: 4.18,
+    name: 'Ashen Ch. 3: Veins of Blackslag',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    nextQuestId: 'quest_e3_ch4_crucible_seal',
+    questPoints: 3,
+    startNpcId: 'npc_vanguard_commander',
+    startNpcName: 'Raid Marshal Valen',
+    startZoneId: 'vanguard_base_command',
+    startLocationHint: 'Vanguard Base — Command Tent & Vault',
+    startHint: 'Speak with Raid Marshal Valen inside Vanguard Command Tent (Lv. 48+) after Ashen Ch. 2.',
+    shortSummary:
+      'March east to Blackslag Caldera Rim, assist Prospector Kor in uncovering the Cinderbound Ossuary lair, banish 6 Cinderbound Revenants channeling Vesper’s heat-siphons, and seal the quarry conduit.',
+    requirements: { minLevel: 48, completedQuests: ['quest_e3_ch2_cinderstep_sabotage'] },
+    acceptDialogue: {
+      greeting:
+        'Thaddeus sent word—if Vesper bleeds Blackslag’s volcanic vents into the Ash Crucible, the entire Causeway will crack wide open! Ride east past Ashen Ruins to Blackslag Caldera Rim, find Prospector Kor, and purge the Cinderbound Ossuary before they finish tuning the siphons.',
+      acceptLabel: 'Accept: Ashen Ch. 3 — Veins of Blackslag',
+      acceptedReply: 'Cross Ashen Ruins heading southeast into Blackslag Caldera Rim and meet Prospector Kor!'
+    },
+    stages: [
+      {
+        id: 'meet_kor_blackslag',
+        journalEntry: 'Raid Marshal Valen dispatched me to Blackslag Caldera Rim to stop Vesper’s volcanic siphons.',
+        objectiveLabel: 'Speak with Prospector Kor in Blackslag Caldera Rim',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slag_prospector_kor',
+          buttonLabel: '[Story] Ask Prospector Kor where the magma tremors originate',
+          npcReply: 'Right out of the Cinderbound Ossuary on our eastern rim! Pale-cloaked envoy slipped inside at dusk, and minutes later Cinderbound Revenants poured out chanting in violet fire. Descend into that lair and banish 6 Cinderbound Revenants!'
+        }
+      },
+      {
+        id: 'enter_ash_catacomb_story',
+        journalEntry: 'Prospector Kor pointed me toward the hidden Cinderbound Ossuary cave on the eastern quarry rim.',
+        objectiveLabel: 'Enter the Cinderbound Ossuary Lair (East Blackslag Rim)',
+        objective: { kind: 'visit_zone', zoneId: 'lair_ash_catacomb', zoneName: 'Cinderbound Ossuary' }
+      },
+      {
+        id: 'banish_ash_revenants',
+        journalEntry: 'Inside the Cinderbound Ossuary, violet siphons hum along the basalt pillars. I must defeat 6 Cinderbound Revenants.',
+        objectiveLabel: 'Defeat 6 Cinderbound Revenants in Blackslag Rim or Cinderbound Ossuary',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ash_revenant', count: 6, targetName: 'Cinderbound Revenants' }
+      },
+      {
+        id: 'report_kor_siphon',
+        journalEntry: 'The Cinderbound Revenants are banished and the quarry siphon has cooled! I should report back to Prospector Kor.',
+        objectiveLabel: 'Return to Prospector Kor in Blackslag Caldera Rim',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slag_prospector_kor',
+          buttonLabel: '[Story] Report the shattered quarry siphon to Kor',
+          npcReply: 'The tremors stopped—brilliant work! But Vesper’s coven already retreated south onto the Ash Crucible Causeway itself. Hurry south-west and stand with Crucible Warden Lysa!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2750,
+      xp: 31000,
+      skillXp: { mining: 900 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 31,000 Hero XP', '+900 Mining XP', '5× Starlight Stone, 1× 60% Weapon Scroll & 2,750 Gold']
+    },
+    completionSummary: 'You shut down Vesper’s magma siphons beneath Blackslag Caldera Rim and opened the final push onto Ash Crucible Causeway!'
+  },
+
+  quest_e3_ch4_crucible_seal: {
+    id: 'quest_e3_ch4_crucible_seal',
+    order: 4.22,
+    name: 'Ashen Ch. 4: Bridge of the Ash Crucible',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    nextQuestId: 'quest_e3_ch5_crucible_reckoning',
+    questPoints: 3,
+    startNpcId: 'npc_crucible_warden_lysa',
+    startNpcName: 'Crucible Warden Lysa',
+    startZoneId: 'crucible_approaches',
+    startLocationHint: 'Ash Crucible Causeway — North Bridgehead',
+    startHint: 'Speak with Crucible Warden Lysa on Ash Crucible Causeway (Lv. 53+) after Ashen Ch. 3.',
+    shortSummary:
+      'Hold the obsidian span of Ash Crucible Causeway with Warden Lysa, shatter the Crucible War-Knights and Spellweavers draining Anchor #3, and carry the stabilized ward-lens back to Scholar Thaddeus.',
+    requirements: { minLevel: 53, completedQuests: ['quest_e3_ch3_blackslag_veins'] },
+    acceptDialogue: {
+      greeting:
+        'You made it just in time! Vesper is standing at the Citadel gates beyond this bridge, letting his Crucible War-Knights and Spellweavers bleed Anchor #3 dry right beneath our boots! Break 6 War-Knights and 6 Spellweavers so I can lock the Starloom ward-lens!',
+      acceptLabel: 'Accept: Ashen Ch. 4 — Bridge of the Ash Crucible',
+      acceptedReply: 'Clear 6 Crucible War-Knights and 6 Crucible Spellweavers across the Causeway, then carry the ward-lens to Scholar Thaddeus!'
+    },
+    stages: [
+      {
+        id: 'clear_crucible_knights',
+        journalEntry: 'Crucible Warden Lysa needs breathing room to lock Anchor #3’s ward-lens. I must defeat 6 Crucible War-Knights.',
+        objectiveLabel: 'Defeat 6 Crucible War-Knights on Ash Crucible Causeway',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'crucible_vanguard', count: 6, targetName: 'Crucible War-Knights' }
+      },
+      {
+        id: 'clear_crucible_spellweavers',
+        journalEntry: 'The War-Knights’ shield wall is cracked—now I must silence 6 Crucible Spellweavers draining Anchor #3.',
+        objectiveLabel: 'Defeat 6 Crucible Spellweavers on Ash Crucible Causeway',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ash_spellweaver', count: 6, targetName: 'Crucible Spellweavers' }
+      },
+      {
+        id: 'deliver_lens_thaddeus',
+        journalEntry: 'Anchor #3’s tremor is subsiding! I should bring the resonance readings back to Scholar Thaddeus in Vanguard Base.',
+        objectiveLabel: 'Report to Scholar Thaddeus in Vanguard Base',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_archivist',
+          buttonLabel: '[Story] Deliver the stabilized Anchor #3 ward-lens to Thaddeus',
+          npcReply: 'Anchor #3 holds fast! Even better—the residual resonance revealed Vesper’s next destination: Anchor #4, buried beneath the golden sands of Sunscorched Dunes! Marshal Kaelen in Ashen Ruins is assembling the final Citadel push—go meet him!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 3150,
+      xp: 36000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 6 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 36,000 Hero XP', '6× Starlight Stone, 1× Warding Charm & 3,150 Gold']
+    },
+    completionSummary: 'You broke the Spellweaver ritual along Ash Crucible Causeway and locked Anchor #3 against Vesper’s tether!'
+  },
+
+  quest_e3_ch5_crucible_reckoning: {
+    id: 'quest_e3_ch5_crucible_reckoning',
+    order: 4.26,
+    name: 'Ashen Ch. 5: Reckoning at the Citadel',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Finale',
+    questPoints: 4,
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Scorched Crossroads',
+    startHint: 'Speak with Vanguard Marshal Kaelen in Ashen Ruins (Lv. 57+) to conclude the Era 3 Ashen Borderlands Saga.',
+    shortSummary:
+      'Storm the black-iron ramparts of Ashen Citadel to topple 6 Citadel Dread Executioners, secure the eastern desert pass with Marshal Kaelen, and carry the Starloom warning east to Nomad Sage Zahra in Sunscorched Dunes.',
+    requirements: { minLevel: 57, completedQuests: ['quest_e3_ch4_crucible_seal'] },
+    acceptDialogue: {
+      greeting:
+        'Anchor #3 is secure thanks to you, Steward—yet Vesper left his fiercest Citadel Dread Executioners blocking the eastern desert gate while he slipped into Sunscorched Dunes! Storm Ashen Citadel, cut down 6 Dread Executioners, report back to me, and carry our warning to Nomad Sage Zahra!',
+      acceptLabel: 'Accept: Ashen Ch. 5 — Reckoning at the Citadel',
+      acceptedReply: 'March into Ashen Citadel and break 6 Citadel Dread Executioners, then report back so we can open the Era 4 chase!'
+    },
+    stages: [
+      {
+        id: 'slay_citadel_executioners',
+        journalEntry: 'Vesper left Citadel Dread Executioners guarding the eastern pass inside Ashen Citadel. I must defeat 6 of them.',
+        objectiveLabel: 'Defeat 6 Citadel Dread Executioners in Ashen Citadel',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'citadel_executioner', count: 6, targetName: 'Citadel Dread Executioners' }
+      },
+      {
+        id: 'report_kaelen_victory',
+        journalEntry: 'The Citadel Executioners are broken and the eastern desert road lies open! I should return to Marshal Kaelen in Ashen Ruins.',
+        objectiveLabel: 'Report to Vanguard Marshal Kaelen in Ashen Ruins',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: '[Story] Report the Citadel victory to Marshal Kaelen',
+          npcReply: 'Ashen Borderlands stands unbroken, Steward! Gather your guild when you’re ready to storm the inner Ashen Citadel Raid—and whenever you step east past the Citadel gate into Sunscorched Dunes, deliver this sealed Vanguard Charter to Nomad Sage Zahra!'
+        }
+      },
+      {
+        id: 'handoff_zahra_desert',
+        journalEntry: 'Marshal Kaelen entrusted me with the Vanguard Charter for Era 4. I should travel east past Ashen Citadel into Sunscorched Dunes and speak with Nomad Sage Zahra.',
+        objectiveLabel: 'Deliver the Vanguard Charter to Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Story] Deliver Marshal Kaelen’s Vanguard Charter to Sage Zahra',
+          npcReply: 'So the Pale Cartographer rides across our golden dunes in search of Anchor #4! Welcome to Sunscorched Desert, Steward of Valenhold—the oasis stands ready for you!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 4,
+      gold: 3800,
+      xp: 42000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 8 },
+        { templateId: 'safe_charm', quantity: 2 },
+        { templateId: 'scroll_60_armor', quantity: 1 }
+      ],
+      summaryLines: ['4 Quest Points & 42,000 Hero XP', '8× Starlight Stone, 2× Warding Charm & 1× 60% Armor Scroll', '3,800 Gold & Era 4 Desert Handoff']
+    },
+    completionSummary: 'You shattered Ashen Citadel’s rear guard, stabilized Anchor #3, and completed the Era 3 Ashen Borderlands Saga—onward to Sunscorched Desert!'
+  },
+
+  // === Era 3 Ashen Borderlands Regional Quests (14 Handcrafted Quests, Lv.41–58) ===
+  quest_e3_vanguard_muster: {
+    id: 'quest_e3_vanguard_muster',
+    order: 4.3,
+    name: 'Muster of Vanguard Base',
+    category: 'exploration',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_vanguard_commander',
+    startNpcName: 'Raid Marshal Valen',
+    startZoneId: 'vanguard_base_command',
+    startLocationHint: 'Vanguard Base — Command Tent & Vault',
+    startHint: 'Speak with Raid Marshal Valen inside Vanguard Command Tent (Lv. 41+).',
+    shortSummary:
+      'Tour Vanguard Base’s forward warfront services—check in with Forgemaster Torvald at the Ash-Foundry and Quartermaster Sera at the Apothecary & Mess.',
+    requirements: { minLevel: 41 },
+    acceptDialogue: {
+      greeting:
+        'If you plan to survive the Ashen Borderlands, you’ll want our forward smithy and field mess on first-name terms! Drop into the Ash-Foundry to greet Forgemaster Torvald, check our medical stock with Quartermaster Sera, and report back to me.',
+      acceptLabel: 'Accept: Muster of Vanguard Base',
+      acceptedReply: 'Visit Torvald in the Ash-Foundry and Sera in the Apothecary & Mess, then circle back to Command Tent!'
+    },
+    stages: [
+      {
+        id: 'greet_torvald_foundry',
+        journalEntry: 'Raid Marshal Valen asked me to check in with Forgemaster Torvald inside Vanguard Ash-Foundry.',
+        objectiveLabel: 'Speak with Forgemaster Torvald inside Vanguard Ash-Foundry',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_smith',
+          buttonLabel: '[Quest] Report for foundry inspection',
+          npcReply: 'Good steel and steady hands—always welcome in my Ash-Foundry! Tell Valen our blast vents are primed for Mithril, Starlight, and Titan Core Masterworks.'
+        }
+      },
+      {
+        id: 'greet_sera_mess',
+        journalEntry: 'Torvald’s Ash-Foundry is running white-hot. Next, I should check supplies with Quartermaster Sera inside Vanguard Apothecary & Mess.',
+        objectiveLabel: 'Speak with Quartermaster Sera inside Vanguard Apothecary & Mess',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_merchant',
+          buttonLabel: '[Quest] Check Vanguard Mess & Apothecary readiness',
+          npcReply: 'Tier 3 Mess Kitchen is blazing and our Apothecary Cauldron is stocked with Emberroot salves! Let Raid Marshal Valen know we can feed a full 8-hero raid squad.'
+        }
+      },
+      {
+        id: 'return_valen_muster',
+        journalEntry: 'Both the Ash-Foundry and Apothecary Mess are ready for full operations. I should report back to Raid Marshal Valen.',
+        objectiveLabel: 'Return to Raid Marshal Valen inside Vanguard Command Tent',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_commander',
+          buttonLabel: '[Quest] Confirm Vanguard Base readiness',
+          npcReply: 'Music to a marshal’s ears! Take this forward stipend and put our Foundry and Mess to good use.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 1600,
+      xp: 14500,
+      items: [{ templateId: 'health_potion', quantity: 6 }, { templateId: 'mana_potion', quantity: 6 }],
+      summaryLines: ['1 Quest Point & 14,500 Hero XP', '6× Crimson Potion, 6× Sapphire Potion & 1,600 Gold']
+    },
+    completionSummary: 'You inspected Vanguard Base’s Ash-Foundry and Apothecary Mess and logged in with forward command!'
+  },
+
+  quest_e3_warhound_packs: {
+    id: 'quest_e3_warhound_packs',
+    order: 4.32,
+    name: 'Hounds of the Scorched Road',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Scorched Crossroads',
+    startHint: 'Speak with Vanguard Marshal Kaelen in Ashen Ruins (Lv. 42+).',
+    shortSummary: 'Cull 8 Cinderstep Warhounds ambushing supply carts between Ashen Ruins and Cinderstep Siegefield.',
+    requirements: { minLevel: 42 },
+    acceptDialogue: {
+      greeting:
+        'Packs of Cinderstep Warhounds have been nipping at our courier wagons along the southwest arch! Thin out 8 Cinderstep Warhounds across Ashen Ruins or Cinderstep Siegefield so our riders can get through.',
+      acceptLabel: 'Accept: Hounds of the Scorched Road',
+      acceptedReply: 'Clear 8 Cinderstep Warhounds and report back here at the crossroads!'
+    },
+    stages: [
+      {
+        id: 'slay_cinder_hounds',
+        journalEntry: 'Marshal Kaelen asked me to cull 8 Cinderstep Warhounds raiding supply carts.',
+        objectiveLabel: 'Defeat 8 Cinderstep Warhounds in Ashen Ruins or Cinderstep Siegefield',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'cinder_hound', count: 8, targetName: 'Cinderstep Warhounds' }
+      },
+      {
+        id: 'return_kaelen_hounds',
+        journalEntry: 'I culled 8 Cinderstep Warhounds. I should report back to Marshal Kaelen.',
+        objectiveLabel: 'Return to Vanguard Marshal Kaelen in Ashen Ruins',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: '[Quest] Report the cleared supply road',
+          npcReply: 'Our supply carts just rolled past the arch without a scratch—solid work, Vanguard!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 1750,
+      xp: 17500,
+      items: [{ templateId: 'starlight_stone', quantity: 3 }],
+      summaryLines: ['1 Quest Point & 17,500 Hero XP', '3× Starlight Stone & 1,750 Gold']
+    },
+    completionSummary: 'You cleared the Cinderstep Warhound packs threatening Vanguard supply wagons!'
+  },
+
+  quest_e3_ash_foundry_smelt: {
+    id: 'quest_e3_ash_foundry_smelt',
+    order: 4.34,
+    name: 'Ore for the Ash-Foundry',
+    category: 'skilling',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_vanguard_smith',
+    startNpcName: 'Forgemaster Torvald',
+    startZoneId: 'vanguard_base_foundry',
+    startLocationHint: 'Vanguard Base — Ash-Foundry',
+    startHint: 'Speak with Forgemaster Torvald inside Vanguard Ash-Foundry (Lv. 43+).',
+    shortSummary: 'Mine 6 ore seams across the Ashen Borderlands to keep Torvald’s Vanguard Ash-Foundry stoked.',
+    requirements: { minLevel: 43 },
+    acceptDialogue: {
+      greeting:
+        'Half the garrison bent their shields on Orc Berserker cleavers this week! Go mine 6 ore seams out across the Borderlands—Ashen Ruins, Siegefield, or Blackslag Rim—so we can hammer fresh Mithril plates.',
+      acceptLabel: 'Accept: Ore for the Ash-Foundry',
+      acceptedReply: 'Crack 6 ore veins across the Borderlands and check back with me at the Foundry!'
+    },
+    stages: [
+      {
+        id: 'mine_borderlands_ore',
+        journalEntry: 'Forgemaster Torvald needs fresh ore extracted from the Borderlands seams.',
+        objectiveLabel: 'Mine 6 Ore Veins',
+        objective: { kind: 'mine_ore', count: 6, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'return_torvald_ore',
+        journalEntry: 'I mined 6 ore seams! I should check back in with Forgemaster Torvald.',
+        objectiveLabel: 'Return to Forgemaster Torvald inside Vanguard Ash-Foundry',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_smith',
+          buttonLabel: '[Quest] Report the fresh ore haul',
+          npcReply: 'Prime slag-free veins! Keep those ores for your own Vanguard Quartermaster or Titan Masterwork crafts—here is your smithing bounty.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 1850,
+      xp: 16500,
+      skillXp: { mining: 950, smithing: 950 },
+      items: [{ templateId: 'mithril_bar', quantity: 3 }],
+      summaryLines: ['1 Quest Point & 16,500 Hero XP', '+950 Mining & +950 Smithing XP', '3× Mithril Bar & 1,850 Gold']
+    },
+    completionSummary: 'You helped keep Vanguard Base’s Ash-Foundry stocked with high-grade Borderlands ore!'
+  },
+
+  quest_e3_mess_hall_rations: {
+    id: 'quest_e3_mess_hall_rations',
+    order: 4.36,
+    name: 'Hot Rations for the Trenches',
+    category: 'skilling',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_vanguard_merchant',
+    startNpcName: 'Quartermaster Sera',
+    startZoneId: 'vanguard_base_mess',
+    startLocationHint: 'Vanguard Base — Apothecary & Mess',
+    startHint: 'Speak with Quartermaster Sera inside Vanguard Apothecary & Mess (Lv. 44+).',
+    shortSummary: 'Cook 4 hot meals over the Vanguard Mess Kitchen range to support troops heading into Cinderstep Siegefield.',
+    requirements: { minLevel: 44 },
+    acceptDialogue: {
+      greeting:
+        'An army marches on hot stew, not dry hardtack! Put our Tier 3 Mess Kitchen to work—cook 4 dishes over any range and I’ll cut you a hefty quartermaster stipend plus cooking mastery.',
+      acceptLabel: 'Accept: Hot Rations for the Trenches',
+      acceptedReply: 'Cook 4 dishes on the Vanguard Mess range right beside me and let me know when they’re sizzling!'
+    },
+    stages: [
+      {
+        id: 'cook_vanguard_rations',
+        journalEntry: 'Quartermaster Sera asked me to cook 4 meals to keep Vanguard scouts fed.',
+        objectiveLabel: 'Cook 4 Meals',
+        objective: { kind: 'cook_recipe', count: 4, targetName: 'Meals' }
+      },
+      {
+        id: 'return_sera_rations',
+        journalEntry: 'I cooked 4 hot dishes! I should report back to Quartermaster Sera.',
+        objectiveLabel: 'Return to Quartermaster Sera inside Vanguard Apothecary & Mess',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_merchant',
+          buttonLabel: '[Quest] Report the cooked trench rations',
+          npcReply: 'Smells heavenly! Keep your cooked dishes for your own quick-bar—here’s your Vanguard provision bonus!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 1850,
+      xp: 16000,
+      skillXp: { cooking: 1100 },
+      items: [{ templateId: 'health_potion', quantity: 5 }],
+      summaryLines: ['1 Quest Point & 16,000 Hero XP', '+1,100 Cooking XP', '5× Crimson Potion & 1,850 Gold']
+    },
+    completionSummary: 'You cooked hot trench rations on Vanguard Base’s Tier 3 Mess Kitchen!'
+  },
+
+  quest_e3_ember_foundry_vault_lair: {
+    id: 'quest_e3_ember_foundry_vault_lair',
+    order: 4.38,
+    name: 'Heart of the Ember Vault',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_siege_engineer_brenna',
+    startNpcName: 'Siege Engineer Brenna',
+    startZoneId: 'cinder_flats',
+    startLocationHint: 'Cinderstep Siegefield — North Trench',
+    startHint: 'Speak with Siege Engineer Brenna in Cinderstep Siegefield (Lv. 46+).',
+    shortSummary: 'Infiltrate the hidden Ember Foundry Vault lair beneath Cinderstep Siegefield and topple the Molten Foundry Juggernaut.',
+    requirements: { minLevel: 46 },
+    acceptDialogue: {
+      greeting:
+        'See that smoking mine-mouth in the southeast trench? That’s the Ember Foundry Vault—an underground armory guarded by a towering Molten Foundry Juggernaut! Slip inside, bring that Juggernaut down, and report back to me.',
+      acceptLabel: 'Accept: Heart of the Ember Vault',
+      acceptedReply: 'Enter the Ember Foundry Vault in southeast Cinderstep Siegefield and defeat the Molten Foundry Juggernaut!'
+    },
+    stages: [
+      {
+        id: 'enter_foundry_vault_lair',
+        journalEntry: 'Siege Engineer Brenna pinpointed the Ember Foundry Vault in southeast Cinderstep Siegefield.',
+        objectiveLabel: 'Enter the Ember Foundry Vault Lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_ember_foundry_vault', zoneName: 'Ember Foundry Vault' }
+      },
+      {
+        id: 'slay_foundry_juggernaut',
+        journalEntry: 'Inside the Ember Foundry Vault looms the Molten Foundry Juggernaut! I must defeat it.',
+        objectiveLabel: 'Defeat the Molten Foundry Juggernaut',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'foundry_juggernaut', count: 1, targetName: 'Molten Foundry Juggernaut' }
+      },
+      {
+        id: 'return_brenna_juggernaut',
+        journalEntry: 'The Molten Foundry Juggernaut is scrap iron! I should report back to Siege Engineer Brenna.',
+        objectiveLabel: 'Return to Siege Engineer Brenna in Cinderstep Siegefield',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_siege_engineer_brenna',
+          buttonLabel: '[Quest] Report the Juggernaut’s defeat',
+          npcReply: 'You actually cracked that walking furnace in half?! That buys Vanguard Base weeks of breathing room—take these spoils!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2450,
+      xp: 25500,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }, { templateId: 'safe_charm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 25,500 Hero XP', '5× Starlight Stone, 1× Warding Charm & 2,450 Gold']
+    },
+    completionSummary: 'You raided the Ember Foundry Vault lair and dismantled the Molten Foundry Juggernaut!'
+  },
+
+  quest_e3_cinderstep_artillery: {
+    id: 'quest_e3_cinderstep_artillery',
+    order: 4.4,
+    name: 'Silence the Siege Batteries',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_siege_engineer_brenna',
+    startNpcName: 'Siege Engineer Brenna',
+    startZoneId: 'cinder_flats',
+    startLocationHint: 'Cinderstep Siegefield — North Trench',
+    startHint: 'Speak with Siege Engineer Brenna in Cinderstep Siegefield (Lv. 47+).',
+    shortSummary: 'Eliminate 6 Ashen Pyromancers and 6 Cinderstep Bombardiers shelling Vanguard Base’s southern palisade.',
+    requirements: { minLevel: 47 },
+    acceptDialogue: {
+      greeting:
+        'Ashen Pyromancers are lighting fuses while Cinderstep Bombardiers lob blast kegs across our trenches! Take out 6 Pyromancers and 6 Bombardiers to silence the barrage.',
+      acceptLabel: 'Accept: Silence the Siege Batteries',
+      acceptedReply: 'Clear 6 Ashen Pyromancers and 6 Cinderstep Bombardiers across the Siegefield!'
+    },
+    stages: [
+      {
+        id: 'slay_siege_pyromancers',
+        journalEntry: 'Brenna asked me to clear 6 Ashen Pyromancers lighting artillery fuses.',
+        objectiveLabel: 'Defeat 6 Ashen Pyromancers in Cinderstep Siegefield',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'siege_pyromancer', count: 6, targetName: 'Ashen Pyromancers' }
+      },
+      {
+        id: 'slay_ember_sappers',
+        journalEntry: 'Next, I need to knock out 6 Cinderstep Bombardiers lobbing blast kegs.',
+        objectiveLabel: 'Defeat 6 Cinderstep Bombardiers in Cinderstep Siegefield',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ember_sapper', count: 6, targetName: 'Cinderstep Bombardiers' }
+      },
+      {
+        id: 'return_brenna_batteries',
+        journalEntry: 'The artillery trenches have gone quiet! I should report back to Siege Engineer Brenna.',
+        objectiveLabel: 'Return to Siege Engineer Brenna in Cinderstep Siegefield',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_siege_engineer_brenna',
+          buttonLabel: '[Quest] Report the silenced artillery line',
+          npcReply: 'Peace and quiet on Cinderstep for the first time in a month! Well earned, champion!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2500,
+      xp: 26500,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }, { templateId: 'scroll_60_atk', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 26,500 Hero XP', '5× Starlight Stone, 1× 60% Weapon Scroll & 2,500 Gold']
+    },
+    completionSummary: 'You silenced the Ashen Pyromancers and Cinderstep Bombardiers shelling Vanguard Base!'
+  },
+
+  quest_e3_ashen_bastion_pq: {
+    id: 'quest_e3_ashen_bastion_pq',
+    order: 4.42,
+    name: 'Trial of the Ashen Bastion',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_pq_guide',
+    startNpcName: 'Captain Rourke',
+    startZoneId: 'vanguard_base',
+    startLocationHint: 'Vanguard Base — Courtyard Plaza',
+    startHint: 'Speak with Captain Rourke in Vanguard Base (Lv. 48+).',
+    shortSummary: 'Storm the Ashen Bastion Party Quest and defeat the Ashen Siege Warlord for Captain Rourke.',
+    requirements: { minLevel: 48 },
+    acceptDialogue: {
+      greeting:
+        'Want to test your mettle before the 8-player Citadel assault? Queue into the Ashen Bastion Party Quest with a party—or solo if you’ve got the steel—topple the Ashen Siege Warlord, and come collect your commendation!',
+      acceptLabel: 'Accept: Trial of the Ashen Bastion',
+      acceptedReply: 'Clear the Ashen Bastion PQ right through my Party Quest menu, then report back!'
+    },
+    stages: [
+      {
+        id: 'clear_ashen_bastion_pq',
+        journalEntry: 'Captain Rourke challenged me to clear the Ashen Bastion Party Quest.',
+        objectiveLabel: 'Complete the Ashen Bastion Party Quest (Lv. 45–58)',
+        objective: { kind: 'complete_pq', pqId: 'ashen_bastion', count: 1, targetName: 'Ashen Bastion PQ' }
+      },
+      {
+        id: 'return_rourke_bastion',
+        journalEntry: 'I cleared the Ashen Bastion PQ! I should claim my Vanguard commendation from Captain Rourke.',
+        objectiveLabel: 'Return to Captain Rourke in Vanguard Base',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_pq_guide',
+          buttonLabel: '[Quest] Report the Ashen Bastion PQ clear',
+          npcReply: 'Clean execution—you’re more than ready for the inner Citadel raid! Take these warfront commendation spoils.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2700,
+      xp: 28000,
+      items: [{ templateId: 'starlight_stone', quantity: 6 }, { templateId: 'safe_charm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 28,000 Hero XP', '6× Starlight Stone, 1× Warding Charm & 2,700 Gold']
+    },
+    completionSummary: 'You conquered the Ashen Bastion Party Quest and earned Captain Rourke’s Vanguard commendation!'
+  },
+
+  quest_e3_blackslag_stalkers: {
+    id: 'quest_e3_blackslag_stalkers',
+    order: 4.44,
+    name: 'Shadows on Blackslag Rim',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_slag_prospector_kor',
+    startNpcName: 'Prospector Kor',
+    startZoneId: 'slag_quarry',
+    startLocationHint: 'Blackslag Caldera Rim — North Overlook',
+    startHint: 'Speak with Prospector Kor in Blackslag Caldera Rim (Lv. 49+).',
+    shortSummary: 'Clear 8 Blackslag Stalkers ambushing ore haulers along the volcanic quarry terraces.',
+    requirements: { minLevel: 49 },
+    acceptDialogue: {
+      greeting:
+        'Can’t swing a pickaxe down on the lower terraces without a Blackslag Stalker lunging out of the soot! Drive back 8 Blackslag Stalkers so my miners can work those Starlight seams.',
+      acceptLabel: 'Accept: Shadows on Blackslag Rim',
+      acceptedReply: 'Clear 8 Blackslag Stalkers across the quarry terraces and return to me!'
+    },
+    stages: [
+      {
+        id: 'slay_slag_stalkers',
+        journalEntry: 'Prospector Kor asked me to clear 8 Blackslag Stalkers prowling the quarry terraces.',
+        objectiveLabel: 'Defeat 8 Blackslag Stalkers in Blackslag Caldera Rim',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'slag_stalker', count: 8, targetName: 'Blackslag Stalkers' }
+      },
+      {
+        id: 'return_kor_stalkers',
+        journalEntry: 'I cleared 8 Blackslag Stalkers! I should check back with Prospector Kor.',
+        objectiveLabel: 'Return to Prospector Kor in Blackslag Caldera Rim',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slag_prospector_kor',
+          buttonLabel: '[Quest] Report the cleared quarry terraces',
+          npcReply: 'Now that’s what I call hazard pay well spent—thank you, Vanguard!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 2300,
+      xp: 23500,
+      items: [{ templateId: 'starlight_stone', quantity: 4 }],
+      summaryLines: ['1 Quest Point & 23,500 Hero XP', '4× Starlight Stone & 2,300 Gold']
+    },
+    completionSummary: 'You cleared the Blackslag Stalkers prowling the caldera mining terraces!'
+  },
+
+  quest_e3_drake_skies: {
+    id: 'quest_e3_drake_skies',
+    order: 4.46,
+    name: 'Wings Over Blackslag',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_slag_prospector_kor',
+    startNpcName: 'Prospector Kor',
+    startZoneId: 'slag_quarry',
+    startLocationHint: 'Blackslag Caldera Rim — North Overlook',
+    startHint: 'Speak with Prospector Kor in Blackslag Caldera Rim (Lv. 51+).',
+    shortSummary: 'Ground 8 Ashwing Cinderdrakes scorching the volcanic cliffs of Blackslag Caldera Rim and Ash Crucible Causeway.',
+    requirements: { minLevel: 51 },
+    acceptDialogue: {
+      greeting:
+        'If it isn’t stalkers on the ground, it’s Ashwing Cinderdrakes roasting our crane ropes from overhead! Ground 8 Ashwing Cinderdrakes across Blackslag Rim or the Causeway and I’ll share our finest ore bounty.',
+      acceptLabel: 'Accept: Wings Over Blackslag',
+      acceptedReply: 'Defeat 8 Ashwing Cinderdrakes and return to my overlook!'
+    },
+    stages: [
+      {
+        id: 'slay_cinder_drakes',
+        journalEntry: 'Prospector Kor wants 8 Ashwing Cinderdrakes cleared from the skies above Blackslag.',
+        objectiveLabel: 'Defeat 8 Ashwing Cinderdrakes in Blackslag Rim or Ash Crucible Causeway',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'cinder_drake', count: 8, targetName: 'Ashwing Cinderdrakes' }
+      },
+      {
+        id: 'return_kor_drakes',
+        journalEntry: 'I grounded 8 Ashwing Cinderdrakes! I should return to Prospector Kor.',
+        objectiveLabel: 'Return to Prospector Kor in Blackslag Caldera Rim',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slag_prospector_kor',
+          buttonLabel: '[Quest] Report the cleared caldera skies',
+          npcReply: 'Skies are clear and the winch ropes are intact—here is your bounty!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 2550,
+      xp: 26500,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: ['1 Quest Point & 26,500 Hero XP', '5× Starlight Stone & 2,550 Gold']
+    },
+    completionSummary: 'You drove back the Ashwing Cinderdrakes scorching Blackslag Caldera Rim!'
+  },
+
+  quest_e3_ash_catacomb_lair: {
+    id: 'quest_e3_ash_catacomb_lair',
+    order: 4.48,
+    name: 'Master of the Cinderbound Ossuary',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_archivist',
+    startNpcName: 'Scholar Thaddeus',
+    startZoneId: 'vanguard_base',
+    startLocationHint: 'Vanguard Base — Courtyard Plaza',
+    startHint: 'Speak with Scholar Thaddeus in Vanguard Base (Lv. 53+).',
+    shortSummary: 'Descend into the Cinderbound Ossuary beneath Blackslag Caldera Rim and banish the Cinderbound Necrolord.',
+    requirements: { minLevel: 53 },
+    acceptDialogue: {
+      greeting:
+        'A Cinderbound Necrolord still presides over the inner altar of the Cinderbound Ossuary beneath Blackslag Rim, feeding ash-echoes back toward Anchor #3. Venture into that lair, defeat the Necrolord, and bring me confirmation.',
+      acceptLabel: 'Accept: Master of the Cinderbound Ossuary',
+      acceptedReply: 'Descend into Cinderbound Ossuary east of Blackslag Caldera Rim and vanquish the Cinderbound Necrolord!'
+    },
+    stages: [
+      {
+        id: 'enter_ash_catacomb_side',
+        journalEntry: 'Scholar Thaddeus tasked me with entering the Cinderbound Ossuary lair in east Blackslag Caldera Rim.',
+        objectiveLabel: 'Enter the Cinderbound Ossuary Lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_ash_catacomb', zoneName: 'Cinderbound Ossuary' }
+      },
+      {
+        id: 'slay_ember_necrolord',
+        journalEntry: 'I must banish the Cinderbound Necrolord haunting the Cinderbound Ossuary.',
+        objectiveLabel: 'Defeat the Cinderbound Necrolord',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ember_necrolord', count: 1, targetName: 'Cinderbound Necrolord' }
+      },
+      {
+        id: 'return_thaddeus_necrolord',
+        journalEntry: 'The Cinderbound Necrolord has fallen! I should report back to Scholar Thaddeus.',
+        objectiveLabel: 'Return to Scholar Thaddeus in Vanguard Base',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_archivist',
+          buttonLabel: '[Quest] Report the Necrolord’s banishment',
+          npcReply: 'The ossuary altar has finally gone dark—outstanding work, Steward! Take these arcane rewards.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2850,
+      xp: 29500,
+      skillXp: { runecrafting: 1200 },
+      items: [{ templateId: 'starlight_stone', quantity: 6 }, { templateId: 'safe_charm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 29,500 Hero XP', '+1,200 Enchanting XP', '6× Starlight Stone, 1× Warding Charm & 2,850 Gold']
+    },
+    completionSummary: 'You cleansed the Cinderbound Ossuary lair and banished the Cinderbound Necrolord!'
+  },
+
+  quest_e3_caldera_sentinel_core: {
+    id: 'quest_e3_caldera_sentinel_core',
+    order: 4.5,
+    name: 'Basalt Armor Testing',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_vanguard_smith',
+    startNpcName: 'Forgemaster Torvald',
+    startZoneId: 'vanguard_base_foundry',
+    startLocationHint: 'Vanguard Base — Ash-Foundry',
+    startHint: 'Speak with Forgemaster Torvald inside Vanguard Ash-Foundry (Lv. 54+).',
+    shortSummary: 'Shatter 8 Blackslag Sentinels along Blackslag Caldera Rim so Torvald can study their volcanic basalt plating.',
+    requirements: { minLevel: 54 },
+    acceptDialogue: {
+      greeting:
+        'Those Blackslag Sentinels out on the Caldera Rim shrug off regular arrows like hail! Go shatter 8 Blackslag Sentinels so we can examine how their basalt seams bond with Mithril.',
+      acceptLabel: 'Accept: Basalt Armor Testing',
+      acceptedReply: 'Topple 8 Blackslag Sentinels on Blackslag Caldera Rim and bring word back to the Ash-Foundry!'
+    },
+    stages: [
+      {
+        id: 'slay_obsidian_sentinels',
+        journalEntry: 'Forgemaster Torvald wants 8 Blackslag Sentinels broken so he can study their volcanic alloy.',
+        objectiveLabel: 'Defeat 8 Blackslag Sentinels in Blackslag Caldera Rim',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'obsidian_sentinel', count: 8, targetName: 'Blackslag Sentinels' }
+      },
+      {
+        id: 'return_torvald_sentinels',
+        journalEntry: 'I shattered 8 Blackslag Sentinels! I should report back to Forgemaster Torvald.',
+        objectiveLabel: 'Return to Forgemaster Torvald inside Vanguard Ash-Foundry',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_smith',
+          buttonLabel: '[Quest] Deliver the basalt fracture notes',
+          npcReply: 'Quenched layered basalt over a Mithril spine—now I know why they hit so hard! Here’s your smithing bonus!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 2700,
+      xp: 28500,
+      skillXp: { smithing: 1250 },
+      items: [{ templateId: 'starlight_bar', quantity: 2 }],
+      summaryLines: ['1 Quest Point & 28,500 Hero XP', '+1,250 Smithing XP', '2× Starlight Bar & 2,700 Gold']
+    },
+    completionSummary: 'You shattered 8 Blackslag Sentinels and helped Forgemaster Torvald refine Era 3 armor forging!'
+  },
+
+  quest_e3_magma_colossus_bridge: {
+    id: 'quest_e3_magma_colossus_bridge',
+    order: 4.52,
+    name: 'Colossi of the Causeway',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_crucible_warden_lysa',
+    startNpcName: 'Crucible Warden Lysa',
+    startZoneId: 'crucible_approaches',
+    startLocationHint: 'Ash Crucible Causeway — North Bridgehead',
+    startHint: 'Speak with Crucible Warden Lysa on Ash Crucible Causeway (Lv. 55+).',
+    shortSummary: 'Topple 6 Crucible Magma Colossi threatening to shatter the arches of Ash Crucible Causeway.',
+    requirements: { minLevel: 55 },
+    acceptDialogue: {
+      greeting:
+        'Every time a Crucible Magma Colossus slams its fists down on this bridge, another keystone cracks over the lava chasm! Bring down 6 Crucible Magma Colossi before the span collapses.',
+      acceptLabel: 'Accept: Colossi of the Causeway',
+      acceptedReply: 'Clear 6 Crucible Magma Colossi along the Causeway and report back to my post!'
+    },
+    stages: [
+      {
+        id: 'slay_magma_colossi',
+        journalEntry: 'Crucible Warden Lysa asked me to topple 6 Crucible Magma Colossi pounding the bridge.',
+        objectiveLabel: 'Defeat 6 Crucible Magma Colossi on Ash Crucible Causeway',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'magma_colossus', count: 6, targetName: 'Crucible Magma Colossi' }
+      },
+      {
+        id: 'return_lysa_colossi',
+        journalEntry: 'I toppled 6 Crucible Magma Colossi! I should report back to Crucible Warden Lysa.',
+        objectiveLabel: 'Return to Crucible Warden Lysa on Ash Crucible Causeway',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_crucible_warden_lysa',
+          buttonLabel: '[Quest] Report the stabilized obsidian bridge',
+          npcReply: 'The bridge arches are steady again! Take these Starloom rewards with my gratitude.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2950,
+      xp: 31500,
+      items: [{ templateId: 'starlight_stone', quantity: 6 }, { templateId: 'scroll_60_armor', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 31,500 Hero XP', '6× Starlight Stone, 1× 60% Armor Scroll & 2,950 Gold']
+    },
+    completionSummary: 'You toppled 6 Crucible Magma Colossi and saved the arches of Ash Crucible Causeway!'
+  },
+
+  quest_e3_crucible_sanctum_lair: {
+    id: 'quest_e3_crucible_sanctum_lair',
+    order: 4.54,
+    name: 'Warden of the Inner Sanctum',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 3,
+    startNpcId: 'npc_crucible_warden_lysa',
+    startNpcName: 'Crucible Warden Lysa',
+    startZoneId: 'crucible_approaches',
+    startLocationHint: 'Ash Crucible Causeway — North Bridgehead',
+    startHint: 'Speak with Crucible Warden Lysa on Ash Crucible Causeway (Lv. 57+).',
+    shortSummary: 'Enter the hidden Inner Crucible Sanctum lair and defeat the Lv. 60 Crucible Arch-Warden guarding Anchor #3’s deepest vault.',
+    requirements: { minLevel: 57 },
+    acceptDialogue: {
+      greeting:
+        'Beneath the southeastern span lies the Inner Crucible Sanctum—and the ancient Crucible Arch-Warden guarding Anchor #3 has gone mad from Vesper’s violet chords! Enter the Sanctum, defeat the Arch-Warden, and restore silence to the vault.',
+      acceptLabel: 'Accept: Warden of the Inner Sanctum',
+      acceptedReply: 'Enter the Inner Crucible Sanctum in southeast Ash Crucible Causeway and defeat the Lv. 60 Crucible Arch-Warden!'
+    },
+    stages: [
+      {
+        id: 'enter_crucible_sanctum_lair',
+        journalEntry: 'Crucible Warden Lysa pointed me to the Inner Crucible Sanctum entrance on the southeast Causeway.',
+        objectiveLabel: 'Enter the Inner Crucible Sanctum Lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_crucible_sanctum', zoneName: 'Inner Crucible Sanctum' }
+      },
+      {
+        id: 'slay_crucible_archwarden',
+        journalEntry: 'Inside the Inner Crucible Sanctum awaits the Lv. 60 Crucible Arch-Warden! I must defeat it.',
+        objectiveLabel: 'Defeat the Crucible Arch-Warden (Lv. 60)',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'crucible_archwarden', count: 1, targetName: 'Crucible Arch-Warden' }
+      },
+      {
+        id: 'return_lysa_archwarden',
+        journalEntry: 'The Crucible Arch-Warden has been laid to rest! I should report back to Crucible Warden Lysa.',
+        objectiveLabel: 'Return to Crucible Warden Lysa on Ash Crucible Causeway',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_crucible_warden_lysa',
+          buttonLabel: '[Quest] Report the Arch-Warden’s fall',
+          npcReply: 'Few heroes in the realm could stand toe-to-toe with the Arch-Warden—you have earned every coin and charm of this reward!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 3500,
+      xp: 38000,
+      items: [{ templateId: 'starlight_stone', quantity: 7 }, { templateId: 'safe_charm', quantity: 2 }],
+      summaryLines: ['3 Quest Points & 38,000 Hero XP', '7× Starlight Stone, 2× Warding Charm & 3,500 Gold']
+    },
+    completionSummary: 'You conquered the Inner Crucible Sanctum lair and defeated the Lv. 60 Crucible Arch-Warden!'
+  },
+
+  quest_e3_emberforged_titan_slayer: {
+    id: 'quest_e3_emberforged_titan_slayer',
+    order: 4.56,
+    name: 'Fall of the Emberforged Titan',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Ashen Borderlands • Era 3',
+    questPoints: 3,
+    startNpcId: 'npc_citadel_watcher_drake',
+    startNpcName: 'Citadel Watcher Drake',
+    startZoneId: 'ashen_citadel',
+    startLocationHint: 'Ashen Citadel — North Watchpost',
+    startHint: 'Speak with Citadel Watcher Drake inside Ashen Citadel (Lv. 58+).',
+    shortSummary: 'Join realm heroes to topple the Lv. 56 World Boss Emberforged Titan in Ashen Ruins and report back to Citadel Watcher Drake.',
+    requirements: { minLevel: 58 },
+    acceptDialogue: {
+      greeting:
+        'Whenever the sky over Ashen Ruins turns molten orange, the Emberforged Titan stomps into the Scorched Crossroads! Join the realm rally, shatter the Emberforged Titan, and bring me word of its fall.',
+      acceptLabel: 'Accept: Fall of the Emberforged Titan',
+      acceptedReply: 'Watch for the Emberforged Titan World Boss in Ashen Ruins, defeat it, and report back to me here in Ashen Citadel!'
+    },
+    stages: [
+      {
+        id: 'slay_ember_titan_wb',
+        journalEntry: 'Citadel Watcher Drake challenged me to defeat the Lv. 56 World Boss Emberforged Titan in Ashen Ruins.',
+        objectiveLabel: 'Defeat World Boss: Emberforged Titan (Lv. 56, Ashen Ruins)',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'wb_ember_titan', count: 1, targetName: 'Emberforged Titan' }
+      },
+      {
+        id: 'return_drake_titan',
+        journalEntry: 'The Emberforged Titan fell at the Scorched Crossroads! I should report back to Citadel Watcher Drake.',
+        objectiveLabel: 'Return to Citadel Watcher Drake in Ashen Citadel',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_citadel_watcher_drake',
+          buttonLabel: '[Quest] Report the Emberforged Titan’s defeat',
+          npcReply: 'Take that Emberforged Titan Core straight to Torvald’s Ash-Foundry at Vanguard Base—you’ve earned your place among the Era 3 legends!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 3900,
+      xp: 41000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 8 },
+        { templateId: 'scroll_60_atk', quantity: 1 },
+        { templateId: 'safe_charm', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 41,000 Hero XP', '8× Starlight Stone, 1× 60% Weapon Scroll, 2× Warding Charm & 3,900 Gold']
+    },
+    completionSummary: 'You helped fell the Lv. 56 World Boss Emberforged Titan and earned Citadel Watcher Drake’s highest honor!'
   }
 };
 
@@ -7764,7 +8862,20 @@ export function getQuestRegionLabel(quest: Pick<QuestDefinition, 'regionLabel' |
   if (z === 'obsidian_caldera' || z === 'caldera_core' || minLv >= 100) return 'Obsidian Caldera • Era 6+';
   if (z === 'frostpeak_summit' || z === 'glacier_ridge' || minLv >= 80) return 'Frostpeak Reaches • Era 5';
   if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || minLv >= 55) return 'Sunscorched Desert • Era 4';
-  if (z === 'ruins' || z === 'ashen_citadel' || minLv >= 38) return 'Ashen Borderlands • Era 3';
+  if (
+    z === 'ruins' ||
+    z === 'vanguard_base' ||
+    z === 'vanguard_base_command' ||
+    z === 'vanguard_base_foundry' ||
+    z === 'vanguard_base_mess' ||
+    z === 'cinder_flats' ||
+    z === 'slag_quarry' ||
+    z === 'crucible_approaches' ||
+    z === 'ashen_citadel' ||
+    minLv >= 38
+  ) {
+    return 'Ashen Borderlands • Era 3';
+  }
   if (
     z === 'goblin_outpost' ||
     z === 'frontier_outpost' ||

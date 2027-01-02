@@ -990,6 +990,181 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         cooldownReduction: 0.1
       }
     ]
+  },
+  // === Era 3 Ashen Borderlands Sets (#3–#8, Lv.42–58) ===
+  vanguard_artisan: {
+    id: 'vanguard_artisan',
+    name: 'Vanguard Quartermaster',
+    color: '#fbbf24',
+    reqLevel: 42,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Era 3 Warfront Skilling, Double Yield & Mobility',
+    howToObtain: 'Crafted at Vanguard Base Ash-Foundry (Mithril Bars, Ashwood & Emberroot)',
+    pieceIds: ['vanguard_artisan_hood', 'vanguard_artisan_coat', 'vanguard_artisan_band'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24% Skilling XP & +14% Double Gather Chance',
+        stats: { defense: 18, maxHp: 110 },
+        gatherXpBonus: 0.24,
+        doubleGatherChance: 0.14
+      },
+      {
+        pieces: 3,
+        label: '+8% Move Speed, +6% Extra Double Gather & +7 HP Regen/tick',
+        stats: { attack: 14, magic: 14 },
+        moveSpeedBonus: 0.08,
+        doubleGatherChance: 0.06,
+        passiveHpRegen: 7
+      }
+    ]
+  },
+  cinderstep_ranger: {
+    id: 'cinderstep_ranger',
+    name: 'Cinderstep Outrider',
+    color: '#fb923c',
+    reqLevel: 46,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'accessible',
+    roleTag: 'High-Tempo Skirmisher, Crit & Strafe Speed',
+    howToObtain: 'Drops in Cinderstep Siegefield & Ember Foundry Vault Lair',
+    pieceIds: ['cinderstep_cowl', 'cinderstep_jerkin', 'cinderstep_boots'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+22 ATK, +9% Crit & +7% Move Speed',
+        stats: { attack: 22, critChance: 9 },
+        moveSpeedBonus: 0.07
+      },
+      {
+        pieces: 3,
+        label: '+16% Crit Dmg, +10 Speed & -8% Cooldowns',
+        stats: { speed: 10 },
+        critDamageBonus: 0.16,
+        cooldownReduction: 0.08
+      }
+    ]
+  },
+  blackslag_bulwark: {
+    id: 'blackslag_bulwark',
+    name: 'Blackslag Bulwark',
+    color: '#f97316',
+    reqLevel: 50,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'challenge',
+    roleTag: 'Fortress Vanguard Tank, Mitigation & Shield Power',
+    howToObtain: 'Drops along Blackslag Caldera Rim & Cinderbound Ossuary Lair',
+    pieceIds: ['blackslag_greathelm', 'blackslag_cuirass', 'blackslag_greaves'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+34 DEF, +240 Max HP & +10% Dmg Reduction',
+        stats: { defense: 34, maxHp: 240 },
+        damageReductionPct: 0.1
+      },
+      {
+        pieces: 3,
+        label: '+26% Shield Power, +18 ATK & +9 HP Regen/tick',
+        stats: { attack: 18 },
+        shieldPowerPct: 0.26,
+        passiveHpRegen: 9
+      }
+    ]
+  },
+  crucible_conduit: {
+    id: 'crucible_conduit',
+    name: 'Crucible Conduit',
+    color: '#e879f9',
+    reqLevel: 54,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'challenge',
+    roleTag: 'Starloom Spellweaver, CDR & Wide AoE Reach',
+    howToObtain: 'Drops on Ash Crucible Causeway & Inner Crucible Sanctum Lair',
+    pieceIds: ['crucible_circlet', 'crucible_vestment', 'crucible_talisman'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+32 MAG, +170 Max MP & +0.60t AoE Radius',
+        stats: { magic: 32, maxMp: 170 },
+        aoeRadiusBonus: 0.6
+      },
+      {
+        pieces: 3,
+        label: '-13% Cooldowns, +10% Crit & +18% Crit Dmg',
+        stats: { critChance: 10 },
+        cooldownReduction: 0.13,
+        critDamageBonus: 0.18
+      }
+    ]
+  },
+  citadel_dreadblade: {
+    id: 'citadel_dreadblade',
+    name: 'Citadel Dreadblade',
+    color: '#c084fc',
+    reqLevel: 56,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Executioner Burst Crit & Siphon Leech',
+    howToObtain: 'Drops from Ashen Citadel Dread Executioners & Inner Crucible Sanctum',
+    pieceIds: ['dreadblade_visor', 'dreadblade_hauberk', 'dreadblade_signet'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+32 ATK/MAG, +10% Crit & +160 Max HP',
+        stats: { attack: 32, magic: 32, critChance: 10, maxHp: 160 }
+      },
+      {
+        pieces: 3,
+        label: '+22% Crit Dmg & +10% Crit Life Leech',
+        stats: { speed: 9 },
+        critDamageBonus: 0.22,
+        lifeLeechOnCrit: 0.1
+      }
+    ]
+  },
+  ashen_titan_masterwork: {
+    id: 'ashen_titan_masterwork',
+    name: 'Emberforged Titan Regalia',
+    color: '#ef4444',
+    reqLevel: 58,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'masterwork',
+    roleTag: 'Era 3 Apex World Boss & Ash-Foundry Masterwork',
+    howToObtain: 'Emberforged Titan World Boss (Ashen Ruins), Crucible Arch-Warden & Vanguard Ash-Foundry',
+    pieceIds: [
+      'ashen_titan_crown',
+      'ashen_titan_warplate',
+      'ashen_titan_mantle',
+      'ashen_titan_signet'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+42 ATK/MAG, +38 DEF & +320 Max HP',
+        stats: { attack: 42, magic: 42, defense: 38, maxHp: 320 }
+      },
+      {
+        pieces: 3,
+        label: '+14% Crit, +24% Crit Dmg & +11% Dmg Reduction',
+        stats: { critChance: 14 },
+        critDamageBonus: 0.24,
+        damageReductionPct: 0.11
+      },
+      {
+        pieces: 4,
+        label: '+26 ATK/MAG, +12% Crit Life Leech & -12% Cooldowns',
+        stats: { attack: 26, magic: 26 },
+        lifeLeechOnCrit: 0.12,
+        cooldownReduction: 0.12
+      }
+    ]
   }
 };
 
@@ -6628,6 +6803,367 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ring',
     description: 'Heavy iron-and-ruby warlord seal pulsing with Ironfang battle fury.',
     sellValue: 510,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 3 Ashen Borderlands Diary Capes (5 New → 6/6 Zone Diary Parity) ===
+  vanguard_base_diary_cape: {
+    id: 'vanguard_base_diary_cape',
+    name: 'Vanguard Base Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 42,
+    scrollSlots: 5,
+    baseStats: { attack: 32, magic: 32, defense: 36, maxHp: 210, speed: 8 },
+    icon: 'cape',
+    description: 'Crimson-and-gold garrison standard awarded for completing the Vanguard Base Diary. Grants +10% Cooking/Crafting/Smithing XP & +35 Max HP.',
+    sellValue: 480,
+    defaultRarity: 'epic'
+  },
+  ashen_ruins_diary_cape: {
+    id: 'ashen_ruins_diary_cape',
+    name: 'Ashen Ruins Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 45,
+    scrollSlots: 5,
+    baseStats: { attack: 36, magic: 36, defense: 34, maxHp: 220, critChance: 7 },
+    icon: 'cape',
+    description: 'Scorched slate warfront cloak awarded for completing the Ashen Ruins Diary. Grants +10% Ashen Monster Gold & +10% Slayer XP.',
+    sellValue: 510,
+    defaultRarity: 'epic'
+  },
+  cinder_flats_diary_cape: {
+    id: 'cinder_flats_diary_cape',
+    name: 'Cinderstep Siege Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 48,
+    scrollSlots: 5,
+    baseStats: { attack: 38, magic: 38, defense: 36, maxHp: 235, speed: 9 },
+    icon: 'cape',
+    description: 'Ember-stitched trench cloak awarded for completing the Cinderstep Siegefield Diary. Grants +15% Bonus Woodcutting/Mining Harvest & +10% Fletching/Wayfaring XP.',
+    sellValue: 540,
+    defaultRarity: 'epic'
+  },
+  slag_quarry_diary_cape: {
+    id: 'slag_quarry_diary_cape',
+    name: 'Blackslag Rim Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 52,
+    scrollSlots: 5,
+    baseStats: { attack: 38, magic: 38, defense: 48, maxHp: 270, speed: 7 },
+    icon: 'cape',
+    description: 'Basalt-trimmed caldera mantle awarded for completing the Blackslag Caldera Rim Diary. Grants +12% Mining/Smithing XP & +8 DEF.',
+    sellValue: 580,
+    defaultRarity: 'epic'
+  },
+  crucible_approaches_diary_cape: {
+    id: 'crucible_approaches_diary_cape',
+    name: 'Crucible Causeway Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 56,
+    scrollSlots: 6,
+    baseStats: { attack: 44, magic: 44, defense: 44, maxHp: 285, critChance: 9 },
+    icon: 'cape',
+    description: 'Amethyst-and-ember leyline mantle awarded for completing the Ash Crucible Causeway Diary. Grants +12% Herblore/Enchanting XP, +10% Boss Drop Luck & +4% Crit Damage.',
+    sellValue: 640,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 3 Set #3: Vanguard Quartermaster (Lv.42 · 3pc Crafted Skilling/Hybrid) ===
+  vanguard_artisan_hood: {
+    id: 'vanguard_artisan_hood',
+    name: 'Vanguard Quartermaster Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 42,
+    scrollSlots: 5,
+    setId: 'vanguard_artisan',
+    baseStats: { attack: 30, magic: 30, defense: 34, maxHp: 175, speed: 7 },
+    icon: 'helm',
+    description: 'Ash-proof leather hood stitched at Vanguard Base for Era 3 field artisans.',
+    sellValue: 340,
+    defaultRarity: 'rare'
+  },
+  vanguard_artisan_coat: {
+    id: 'vanguard_artisan_coat',
+    name: 'Vanguard Quartermaster Coat',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 42,
+    scrollSlots: 5,
+    setId: 'vanguard_artisan',
+    baseStats: { attack: 32, magic: 32, defense: 48, maxHp: 255, speed: 6 },
+    icon: 'armor',
+    description: 'Reinforced logistics greatcoat lined with Mithril clasps and ember-resistant canvas.',
+    sellValue: 410,
+    defaultRarity: 'rare'
+  },
+  vanguard_artisan_band: {
+    id: 'vanguard_artisan_band',
+    name: 'Vanguard Quartermaster Band',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 42,
+    scrollSlots: 4,
+    setId: 'vanguard_artisan',
+    baseStats: { attack: 26, magic: 26, critChance: 7, speed: 8, maxHp: 120 },
+    icon: 'ring',
+    description: 'Stamped bronze-and-mithril seal worn by Vanguard Base master suppliers.',
+    sellValue: 320,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 3 Set #4: Cinderstep Outrider (Lv.46 · 3pc Ranger/Skirmisher) ===
+  cinderstep_cowl: {
+    id: 'cinderstep_cowl',
+    name: 'Cinderstep Outrider Cowl',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 46,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'cinderstep_ranger',
+    baseStats: { attack: 48, defense: 36, maxHp: 210, critChance: 9, speed: 7 },
+    icon: 'helm',
+    description: 'Smoke-filtering trench cowl favored by Cinderstep Siegefield outriders.',
+    sellValue: 440,
+    defaultRarity: 'rare'
+  },
+  cinderstep_jerkin: {
+    id: 'cinderstep_jerkin',
+    name: 'Cinderstep Outrider Jerkin',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 46,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'cinderstep_ranger',
+    baseStats: { attack: 54, defense: 54, maxHp: 310, critChance: 8, speed: 8 },
+    icon: 'armor',
+    description: 'Ash-dyed hide jerkin plated with lightweight Mithril shoulder guards.',
+    sellValue: 510,
+    defaultRarity: 'rare'
+  },
+  cinderstep_boots: {
+    id: 'cinderstep_boots',
+    name: 'Cinderstep Outrider Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 46,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'cinderstep_ranger',
+    baseStats: { attack: 38, defense: 32, maxHp: 175, critChance: 7, speed: 11 },
+    icon: 'boots',
+    description: 'Cinder-cleated stride boots built for sprinting across shattered artillery trenches.',
+    sellValue: 420,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 3 Set #5: Blackslag Bulwark (Lv.50 · 3pc Vanguard Tank) ===
+  blackslag_greathelm: {
+    id: 'blackslag_greathelm',
+    name: 'Blackslag Bulwark Greathelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 50,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'blackslag_bulwark',
+    baseStats: { attack: 44, defense: 62, maxHp: 315, critChance: 6 },
+    icon: 'helm',
+    description: 'Heavy volcanic-iron helm hammered to deflect magma shrapnel along Blackslag Rim.',
+    sellValue: 520,
+    defaultRarity: 'rare'
+  },
+  blackslag_cuirass: {
+    id: 'blackslag_cuirass',
+    name: 'Blackslag Bulwark Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 50,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'blackslag_bulwark',
+    baseStats: { attack: 48, defense: 86, maxHp: 460 },
+    icon: 'armor',
+    description: 'Slab-forged obsidian-and-mithril plate engineered to hold siege breaches.',
+    sellValue: 610,
+    defaultRarity: 'epic'
+  },
+  blackslag_greaves: {
+    id: 'blackslag_greaves',
+    name: 'Blackslag Bulwark Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 50,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'blackslag_bulwark',
+    baseStats: { attack: 36, defense: 58, maxHp: 280, speed: 5 },
+    icon: 'boots',
+    description: 'Anchored iron-shod greaves that stand unmoved against golem shockwaves.',
+    sellValue: 490,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 3 Set #6: Crucible Conduit (Lv.54 · 3pc Starloom Spellweaver) ===
+  crucible_circlet: {
+    id: 'crucible_circlet',
+    name: 'Crucible Conduit Circlet',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 54,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'crucible_conduit',
+    baseStats: { magic: 64, defense: 44, maxHp: 250, maxMp: 145, critChance: 9 },
+    icon: 'helm',
+    description: 'Amethyst-filigree crown attuned to Anchor #3’s volatile starloom resonance.',
+    sellValue: 590,
+    defaultRarity: 'epic'
+  },
+  crucible_vestment: {
+    id: 'crucible_vestment',
+    name: 'Crucible Conduit Vestment',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 54,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'crucible_conduit',
+    baseStats: { magic: 72, defense: 58, maxHp: 345, maxMp: 195, speed: 7 },
+    icon: 'armor',
+    description: 'Rune-woven mantle glowing with violet conduits harvested along the Obsidian Causeway.',
+    sellValue: 670,
+    defaultRarity: 'epic'
+  },
+  crucible_talisman: {
+    id: 'crucible_talisman',
+    name: 'Crucible Conduit Talisman',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 54,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'crucible_conduit',
+    baseStats: { magic: 58, defense: 34, maxMp: 150, critChance: 10, speed: 8 },
+    icon: 'amulet',
+    description: 'Suspended obsidian prism focusing Starloom mana for rapid spell chains.',
+    sellValue: 580,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 3 Set #7: Citadel Dreadblade (Lv.56 · 3pc Burst Executioner) ===
+  dreadblade_visor: {
+    id: 'dreadblade_visor',
+    name: 'Citadel Dreadblade Visor',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 56,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'citadel_dreadblade',
+    baseStats: { attack: 66, magic: 60, defense: 56, maxHp: 325, critChance: 11 },
+    icon: 'helm',
+    description: 'Jagged blackened-steel visor worn by Ashen Citadel’s inner executioners.',
+    sellValue: 640,
+    defaultRarity: 'epic'
+  },
+  dreadblade_hauberk: {
+    id: 'dreadblade_hauberk',
+    name: 'Citadel Dreadblade Hauberk',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 56,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'citadel_dreadblade',
+    baseStats: { attack: 74, magic: 66, defense: 78, maxHp: 445, critChance: 9 },
+    icon: 'armor',
+    description: 'Serrated obsidian mail tempered in citadel embers for relentless offensive pressure.',
+    sellValue: 740,
+    defaultRarity: 'epic'
+  },
+  dreadblade_signet: {
+    id: 'dreadblade_signet',
+    name: 'Citadel Dreadblade Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 56,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'citadel_dreadblade',
+    baseStats: { attack: 58, magic: 54, critChance: 12, speed: 10, maxHp: 210 },
+    icon: 'ring',
+    description: 'Crimson-crested dread signet stolen from the inner vaults of Ashen Citadel.',
+    sellValue: 620,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 3 Set #8: Emberforged Titan Regalia (Lv.58 · 4pc World Boss & Ash-Foundry Masterwork) ===
+  ashen_titan_crown: {
+    id: 'ashen_titan_crown',
+    name: 'Emberforged Titan Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 58,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'ashen_titan_masterwork',
+    baseStats: { attack: 74, magic: 74, defense: 72, maxHp: 410, critChance: 12 },
+    icon: 'helm',
+    description: 'Pinnacle Era 3 war-crown forged around a glowing Emberforged Titan Core.',
+    sellValue: 820,
+    defaultRarity: 'epic'
+  },
+  ashen_titan_warplate: {
+    id: 'ashen_titan_warplate',
+    name: 'Emberforged Titan Warplate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 58,
+    requiredJobTier: 2,
+    scrollSlots: 7,
+    setId: 'ashen_titan_masterwork',
+    baseStats: { attack: 80, magic: 80, defense: 108, maxHp: 580 },
+    icon: 'armor',
+    description: 'Masterwork Era 3 siege armor quenched in the Ash-Foundry over an Emberforged Titan Core.',
+    sellValue: 960,
+    defaultRarity: 'epic'
+  },
+  ashen_titan_mantle: {
+    id: 'ashen_titan_mantle',
+    name: 'Emberforged Titan Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 58,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'ashen_titan_masterwork',
+    baseStats: { attack: 62, magic: 62, defense: 62, maxHp: 340, speed: 10, critChance: 10 },
+    icon: 'cape',
+    description: 'Smoldering ember-gold champion cape woven for conquerors of the Ashen Borderlands.',
+    sellValue: 790,
+    defaultRarity: 'epic'
+  },
+  ashen_titan_signet: {
+    id: 'ashen_titan_signet',
+    name: 'Emberforged Titan Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 58,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'ashen_titan_masterwork',
+    baseStats: { attack: 64, magic: 64, critChance: 13, speed: 10, maxHp: 255 },
+    icon: 'ring',
+    description: 'Radiant slag-gold ring containing a crystallized spark from the Emberforged Titan.',
+    sellValue: 810,
     defaultRarity: 'epic'
   },
 

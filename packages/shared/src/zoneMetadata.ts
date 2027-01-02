@@ -241,10 +241,22 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: []
   },
+  vanguard_base: {
+    id: 'vanguard_base',
+    name: 'Vanguard Base',
+    subtitle: 'Era 3 Forward Warfront Hub (Safe) • Command Vault, Ash-Foundry, Apothecary & Raid Staging',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [
+      { id: 'npc_vanguard_healer', name: 'Sister Calista', role: 'healer' },
+      { id: 'npc_vanguard_pq_guide', name: 'Captain Rourke', role: 'pq_guide' },
+      { id: 'npc_vanguard_archivist', name: 'Scholar Thaddeus', role: 'librarian' }
+    ]
+  },
   ruins: {
     id: 'ruins',
     name: 'Ashen Ruins',
-    subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders & Ember Imps',
+    subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders, Skirmishers, Cinderhounds & Ember Imps',
     isSafeZone: false,
     isInterior: false,
     npcs: [
@@ -252,13 +264,37 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'board_ruins', name: 'Shattered Citadel Warboard', role: 'quest_board' }
     ]
   },
+  cinder_flats: {
+    id: 'cinder_flats',
+    name: 'Cinderstep Siegefield',
+    subtitle: 'Era 3 Artillery Trenches • Lv. 43–51 Berserkers, Pyromancers, Bombardiers & Foundry Vault Lair',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_siege_engineer_brenna', name: 'Siege Engineer Brenna', role: 'explorer' }]
+  },
+  slag_quarry: {
+    id: 'slag_quarry',
+    name: 'Blackslag Caldera Rim',
+    subtitle: 'Era 3 Volcanic Quarry • Lv. 48–56 Stalkers, Cinderdrakes, Sentinels & Cinderbound Ossuary',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_slag_prospector_kor', name: 'Prospector Kor', role: 'explorer' }]
+  },
+  crucible_approaches: {
+    id: 'crucible_approaches',
+    name: 'Ash Crucible Causeway',
+    subtitle: 'Era 3 Obsidian Bridge • Lv. 53–60 Crucible Knights, Spellweavers, Magma Colossi & Sanctum Lair',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_crucible_warden_lysa', name: 'Crucible Warden Lysa', role: 'explorer' }]
+  },
   ashen_citadel: {
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
-    subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 51–60 Crypt Dreadblades & Iron Golems',
+    subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 51–60 Crypt Dreadblades, Executioners & Iron Golems',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'npc_citadel_watcher_drake', name: 'Citadel Watcher Drake', role: 'explorer' }]
   },
   sunscorched_dunes: {
     id: 'sunscorched_dunes',
@@ -546,6 +582,57 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: false,
     isInterior: true,
     npcs: []
+  },
+  vanguard_base_command: {
+    id: 'vanguard_base_command',
+    name: 'Vanguard Command Tent & Vault',
+    subtitle: 'Era 3 Garrison Vault & Raid War Room • Speak with Vaultkeeper Doran or Raid Marshal Valen',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [
+      { id: 'npc_vanguard_banker', name: 'Vaultkeeper Doran', role: 'banker' },
+      { id: 'npc_vanguard_commander', name: 'Raid Marshal Valen', role: 'explorer' }
+    ]
+  },
+  vanguard_base_foundry: {
+    id: 'vanguard_base_foundry',
+    name: 'Vanguard Ash-Foundry',
+    subtitle: 'Era 3 Master Foundry (Tier 3) • Mithril & Starlight Smelting, Titan Masterworks & Enhancing',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_vanguard_smith', name: 'Forgemaster Torvald', role: 'blacksmith' }]
+  },
+  vanguard_base_mess: {
+    id: 'vanguard_base_mess',
+    name: 'Vanguard Apothecary & Mess',
+    subtitle: 'Era 3 Provisioner, Field Apothecary & Mess Kitchen (Tier 3) • Brews, Meals & Warfront Gear',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_vanguard_merchant', name: 'Quartermaster Sera', role: 'merchant' }]
+  },
+  lair_ember_foundry_vault: {
+    id: 'lair_ember_foundry_vault',
+    name: 'Ember Foundry Vault',
+    subtitle: 'Subterranean Siege Armory • Lv. 45–51 Berserkers, Bombardiers & Molten Foundry Juggernaut',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_ash_catacomb: {
+    id: 'lair_ash_catacomb',
+    name: 'Cinderbound Ossuary',
+    subtitle: 'Scorched Volcanic Tomb • Lv. 50–56 Sentinels, Revenants & Cinderbound Necrolord',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_crucible_sanctum: {
+    id: 'lair_crucible_sanctum',
+    name: 'Inner Crucible Sanctum',
+    subtitle: 'Anchor #3 Vault Chamber • Lv. 56–60 Colossi, Executioners & Crucible Arch-Warden',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
   }
 };
 
@@ -559,7 +646,10 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_blight_burrow: 'blightwood_glade',
   lair_goblin_war_tunnel: 'goblin_outpost',
   lair_ironfang_mine: 'ironfang_timberlands',
-  lair_bone_reliquary: 'sunken_catacombs'
+  lair_bone_reliquary: 'sunken_catacombs',
+  lair_ember_foundry_vault: 'cinder_flats',
+  lair_ash_catacomb: 'slag_quarry',
+  lair_crucible_sanctum: 'crucible_approaches'
 };
 
 /** Maps every enterable building interior (including Valenhold halls, Mirrorlake Boathouse & quest buildings) to its parent overworld zone. */
@@ -581,7 +671,10 @@ export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   briarwood_chapel: 'briarwood_chapel_grounds',
   frontier_outpost_barracks: 'frontier_outpost',
   frontier_outpost_smithy: 'frontier_outpost',
-  frontier_outpost_tavern: 'frontier_outpost'
+  frontier_outpost_tavern: 'frontier_outpost',
+  vanguard_base_command: 'vanguard_base',
+  vanguard_base_foundry: 'vanguard_base',
+  vanguard_base_mess: 'vanguard_base'
 };
 
 /** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */
@@ -675,6 +768,9 @@ export function getZoneSignpostTheme(
     case 'meadows_quarry':
     case 'highland_watch':
     case 'ironfang_fortress':
+    case 'vanguard_base':
+    case 'cinder_flats':
+    case 'slag_quarry':
       return 'stone';
     case 'sunscorched_dunes':
     case 'mirage_canyon':
@@ -682,6 +778,7 @@ export function getZoneSignpostTheme(
     case 'starlight_cove':
     case 'starlight_shoals':
       return 'starlight';
+    case 'crucible_approaches':
     case 'obsidian_caldera':
     case 'caldera_core':
       return 'obsidian';

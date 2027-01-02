@@ -60,7 +60,13 @@ export type SetBonusId =
   | 'timberland_stalker'
   | 'warfront_siegebreaker'
   | 'barrowbound_revenant'
-  | 'warlord_ironfang';
+  | 'warlord_ironfang'
+  | 'vanguard_artisan'
+  | 'cinderstep_ranger'
+  | 'blackslag_bulwark'
+  | 'crucible_conduit'
+  | 'citadel_dreadblade'
+  | 'ashen_titan_masterwork';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -279,6 +285,8 @@ export type MiniWorldEventId =
   | 'ironfang_warfront_surge'
   | 'timberland_iron_boom'
   | 'ashen_warfront_surge'
+  | 'cinderstep_siege_surge'
+  | 'blackslag_mithril_eruption'
   | 'starlight_tide_surge';
 
 export interface MiniWorldEventStatus {

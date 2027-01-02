@@ -175,6 +175,14 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'ironpeak';
   }
+  if (z === 'vanguard_base_foundry') return 'atelier';
+  if (z === 'vanguard_base_mess') return 'tavern';
+  if (z === 'vanguard_base' || z === 'vanguard_base_command') return 'frontier_bastion';
+  if (z === 'cinder_flats') return 'warfront';
+  if (z === 'slag_quarry') return 'ironpeak';
+  if (z === 'crucible_approaches' || z === 'lair_crucible_sanctum') return 'caldera';
+  if (z === 'lair_ash_catacomb') return 'sunken_sanctum';
+  if (z === 'lair_ember_foundry_vault') return 'dungeon';
   if (z === 'ruins' || z === 'ashen_citadel') {
     return 'ruins';
   }

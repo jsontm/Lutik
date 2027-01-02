@@ -1499,6 +1499,81 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'rock', x: 3.4, y: 15.8 }
   ],
 
+  vanguard_base: [
+    { kind: 'brazier', x: 12.0, y: 8.5 },
+    { kind: 'brazier', x: 23.0, y: 8.5 },
+    { kind: 'brazier', x: 12.0, y: 15.5 },
+    { kind: 'brazier', x: 23.0, y: 15.5 },
+    { kind: 'shield_banner', x: 10.5, y: 6.2 },
+    { kind: 'shield_banner', x: 24.5, y: 6.2 },
+    { kind: 'war_table', x: 15.0, y: 10.0 },
+    { kind: 'weapon_rack', x: 7.0, y: 12.0 },
+    { kind: 'supply_crates', x: 28.0, y: 13.5 },
+    { kind: 'knight_armor_stand', x: 28.0, y: 10.5 }
+  ],
+
+  vanguard_base_command: [
+    { kind: 'vault_door', x: 5.0, y: 1.0 },
+    { kind: 'coin_chest', x: 2.5, y: 3.0 },
+    { kind: 'gold_bullion_stack', x: 3.5, y: 3.0 },
+    { kind: 'war_table', x: 13.0, y: 4.0 },
+    { kind: 'shield_banner', x: 15.0, y: 2.5 },
+    { kind: 'weapon_rack', x: 2.5, y: 8.0 },
+    { kind: 'knight_armor_stand', x: 14.5, y: 8.0 },
+    { kind: 'brazier', x: 6.0, y: 9.0 },
+    { kind: 'brazier', x: 11.0, y: 9.0 }
+  ],
+
+  vanguard_base_foundry: [
+    { kind: 'smith_tool_rack', x: 2.5, y: 3.0 },
+    { kind: 'ingot_stack', x: 14.5, y: 3.5 },
+    { kind: 'coal_bin', x: 14.5, y: 5.5 },
+    { kind: 'quench_trough', x: 14.5, y: 8.0 },
+    { kind: 'weapon_rack', x: 2.5, y: 8.5 },
+    { kind: 'brazier', x: 6.0, y: 9.5 },
+    { kind: 'brazier', x: 11.0, y: 9.5 }
+  ],
+
+  vanguard_base_mess: [
+    { kind: 'shop_display_rack', x: 2.5, y: 3.0 },
+    { kind: 'herb_shelf', x: 14.5, y: 3.0 },
+    { kind: 'banquet_table', x: 4.0, y: 8.5 },
+    { kind: 'banquet_table', x: 12.5, y: 8.5 },
+    { kind: 'supply_crates', x: 2.5, y: 10.5 },
+    { kind: 'brazier', x: 6.5, y: 10.5 },
+    { kind: 'brazier', x: 10.5, y: 10.5 }
+  ],
+
+  cinder_flats: [
+    { kind: 'brazier', x: 11.5, y: 4.5 },
+    { kind: 'shield_banner', x: 15.0, y: 4.5 },
+    { kind: 'weapon_rack', x: 12.0, y: 6.0 },
+    { kind: 'supply_crates', x: 16.0, y: 6.2 },
+    { kind: 'coal_bin', x: 26.0, y: 16.0 },
+    { kind: 'rock', x: 8.0, y: 15.0 },
+    { kind: 'rock', x: 31.0, y: 9.0 }
+  ],
+
+  slag_quarry: [
+    { kind: 'brazier', x: 13.5, y: 4.5 },
+    { kind: 'coal_bin', x: 17.5, y: 5.5 },
+    { kind: 'ingot_stack', x: 12.5, y: 6.5 },
+    { kind: 'rock', x: 9.0, y: 16.0 },
+    { kind: 'rock', x: 28.0, y: 14.0 },
+    { kind: 'brazier', x: 28.0, y: 16.0 }
+  ],
+
+  crucible_approaches: [
+    { kind: 'obsidian_gate_arch', x: 18.5, y: 6.5, spanTiles: 4.0 },
+    { kind: 'brazier', x: 15.5, y: 10.0 },
+    { kind: 'brazier', x: 22.5, y: 10.0 },
+    { kind: 'brazier', x: 15.5, y: 17.0 },
+    { kind: 'brazier', x: 22.5, y: 17.0 },
+    { kind: 'arcane_circle', x: 19.0, y: 12.0, groundLayer: true },
+    { kind: 'shield_banner', x: 14.5, y: 5.0 },
+    { kind: 'shield_banner', x: 22.5, y: 5.0 }
+  ],
+
   sunscorched_dunes: [
     // Mirage Oasis nomad camp + carved golden sandstone gateway snug on the 2-tile x=12..13 oasis bridgehead
     { kind: 'desert_sandstone_arch', x: 12.5, y: 9.8, spanTiles: 3.16 },

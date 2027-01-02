@@ -452,6 +452,91 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     weaknesses: ['radiant', 'fire'],
     resistances: ['frost'],
     tacticTip: 'Watch for its Shadow Slam telegraph ring and punish during its recovery window.'
+  },
+  ashen_warlord_boss: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Interrupt or dodge Siege Cataclysm and cool his ember armor with frost burst.'
+  },
+  ashen_scout: {
+    weaknesses: ['heavy', 'bleed'],
+    resistances: ['fire'],
+    tacticTip: 'Close the gap quickly before its cinder bolts kite you into a crossfire.'
+  },
+  cinder_hound: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Chilling strikes halt its pack lunge and stop ember-fang bleeds.'
+  },
+  ashen_berserker: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Step clear of its Siege Cleave windup and punish with frost or ranged volleys.'
+  },
+  siege_pyromancer: {
+    weaknesses: ['frost', 'heavy'],
+    resistances: ['fire'],
+    tacticTip: 'Sidestep its twin cinderbolts and silence or burst it down quickly.'
+  },
+  ember_sapper: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Move out of its ground-targeted Blast Keg telegraph before detonation.'
+  },
+  foundry_juggernaut: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'piercing'],
+    tacticTip: 'Quench its molten plating with frost and arcane damage while dodging Anvil Crush.'
+  },
+  slag_stalker: {
+    weaknesses: ['frost', 'bleed'],
+    resistances: ['fire'],
+    tacticTip: 'Watch the quarry ledges and chill it to slow its rapid ambush strikes.'
+  },
+  cinder_drake: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Strafe perpendicular to its three-way flame breath and counter with frost arrows.'
+  },
+  obsidian_sentinel: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'piercing'],
+    tacticTip: 'Thermal shock from frost spells fractures its basalt shell.'
+  },
+  ash_revenant: {
+    weaknesses: ['radiant', 'frost'],
+    resistances: ['fire', 'poison'],
+    tacticTip: 'Purge its spectral embers with radiant or frost strikes before it drains HP.'
+  },
+  ember_necrolord: {
+    weaknesses: ['radiant', 'frost'],
+    resistances: ['fire'],
+    tacticTip: 'Dodge Ashen Soulflare rings and interrupt its dark-ember barrages.'
+  },
+  crucible_vanguard: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire'],
+    tacticTip: 'Break through its heavy halberd guard with frost and spell penetrations.'
+  },
+  ash_spellweaver: {
+    weaknesses: ['heavy', 'piercing'],
+    resistances: ['magic', 'fire'],
+    tacticTip: 'Rush its casting stance with physical pressure before its Starloom bolts stack.'
+  },
+  magma_colossus: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'piercing'],
+    tacticTip: 'Step clear of Magma Fissure quakes and shatter its crust with frost spells.'
+  },
+  citadel_executioner: {
+    weaknesses: ['radiant', 'frost'],
+    resistances: ['fire'],
+    tacticTip: 'Save your dodge for Dread Guillotine and counter during its heavy recovery.'
+  },
+  crucible_archwarden: {
+    weaknesses: ['radiant', 'frost'],
+    resistances: ['fire', 'poison'],
+    tacticTip: 'Strafe its radial Starloom waves and burst hard after dodging Crucible Cataclysm.'
   }
 };
 
@@ -719,6 +804,12 @@ const ZONE_TAG_LABELS: Record<string, string> = {
   ironfang_fortress: 'Ironfang Fortress',
   pq_warfront: 'Ironfang Warfront PQ',
   ruins: 'Ashen Ruins',
+  cinder_flats: 'Cinderstep Siegefield',
+  lair_ember_foundry_vault: 'Ember Foundry Vault (Siegefield Lair)',
+  slag_quarry: 'Blackslag Caldera Rim',
+  lair_ash_catacomb: 'Cinderbound Ossuary (Blackslag Lair)',
+  crucible_approaches: 'Ash Crucible Causeway',
+  lair_crucible_sanctum: 'Inner Crucible Sanctum (Causeway Lair)',
   ashen_citadel: 'Ashen Citadel',
   sunscorched_dunes: 'Sunscorched Dunes',
   mirage_canyon: 'Mirage Canyon',
@@ -753,6 +844,12 @@ const ZONE_SORT_ORDER: Record<string, number> = {
   ironfang_fortress: 7.5,
   pq_warfront: 7.8,
   ruins: 8,
+  cinder_flats: 8.2,
+  lair_ember_foundry_vault: 8.35,
+  slag_quarry: 8.5,
+  lair_ash_catacomb: 8.65,
+  crucible_approaches: 8.8,
+  lair_crucible_sanctum: 8.9,
   ashen_citadel: 9,
   sunscorched_dunes: 10,
   mirage_canyon: 11,

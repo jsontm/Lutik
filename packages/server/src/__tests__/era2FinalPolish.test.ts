@@ -202,7 +202,7 @@ describe('Era 2 Final Polish — Painted Regional Map, Act 2 Storyline & 6/6 Zon
   });
 
   it('delivers 6/6 Era 2 Zone Diaries, Epic capes in Collection Log & sprites, and live permanent perks', async () => {
-    expect(ZONE_DIARIES.length).toBe(19);
+    expect(ZONE_DIARIES.length).toBe(24);
 
     const era2Diaries = ZONE_DIARIES.filter((d) =>
       (ERA2_OVERWORLD_ZONES as readonly string[]).includes(d.zoneId)
