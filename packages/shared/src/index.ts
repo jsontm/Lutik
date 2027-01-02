@@ -37,5 +37,7 @@ export * from './market.js';
 export * from './hiscores.js';
 export * from './inventoryUtils.js';
 export * from './moderation.js';
+export * from './eraGate.js';
+export * from './telemetry.js';
 export * from './tutorialGuide.js';
 export * from './world.js';

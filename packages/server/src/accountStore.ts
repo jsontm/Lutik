@@ -20,7 +20,8 @@ import {
   type ItemInstance,
   type MarketPersistState,
   type PlayerReportRecord,
-  type PlayerState
+  type PlayerState,
+  type TelemetryEventRecord
 } from '@lutik/shared';
 import { normalizeEmail } from './auth.js';
 
@@ -89,6 +90,8 @@ export interface AccountStore extends CharacterStore {
   deleteAccount(accountId: string): Promise<{ deletedCharacters: number }>;
   savePlayerReport(report: PlayerReportRecord): Promise<void>;
   listPlayerReports(limit?: number): Promise<PlayerReportRecord[]>;
+  saveTelemetryEvent(event: TelemetryEventRecord): Promise<void>;
+  listTelemetryEvents(opts?: { sinceMs?: number; limit?: number }): Promise<TelemetryEventRecord[]>;
 }
 
 export function toAccountProfile(rec: AccountRecord, isModerator = false): AccountProfile {
@@ -194,6 +197,7 @@ export class MemoryAccountStore implements AccountStore {
   protected readonly guilds = new Map<string, GuildState>();
   protected readonly sharedBanks = new Map<string, ItemInstance[]>();
   protected readonly reports: PlayerReportRecord[] = [];
+  protected readonly telemetryEvents: TelemetryEventRecord[] = [];
   protected market: MarketPersistState = {
     listings: [],
     buyOrders: [],
@@ -388,6 +392,11 @@ export class MemoryAccountStore implements AccountStore {
     }
     this.sharedBanks.delete(accountId);
     this.accounts.delete(accountId);
+    for (let i = this.telemetryEvents.length - 1; i >= 0; i--) {
+      if (this.telemetryEvents[i]?.accountId === accountId) {
+        this.telemetryEvents.splice(i, 1);
+      }
+    }
     return { deletedCharacters };
   }
 
@@ -404,6 +413,22 @@ export class MemoryAccountStore implements AccountStore {
       .slice(-capped)
       .reverse()
       .map((r) => structuredClone(r));
+  }
+
+  async saveTelemetryEvent(event: TelemetryEventRecord): Promise<void> {
+    this.telemetryEvents.push(structuredClone(event));
+    if (this.telemetryEvents.length > 20_000) {
+      this.telemetryEvents.splice(0, this.telemetryEvents.length - 20_000);
+    }
+  }
+
+  async listTelemetryEvents(opts?: { sinceMs?: number; limit?: number }): Promise<TelemetryEventRecord[]> {
+    const capped = Math.max(1, Math.min(50_000, Math.floor(opts?.limit ?? 20_000)));
+    const sinceMs = typeof opts?.sinceMs === 'number' && Number.isFinite(opts.sinceMs) ? opts.sinceMs : 0;
+    const filtered = sinceMs > 0
+      ? this.telemetryEvents.filter((ev) => ev.createdAt >= sinceMs)
+      : this.telemetryEvents;
+    return filtered.slice(-capped).map((ev) => structuredClone(ev));
   }
 
   // CharacterStore compatibility for GameWorld auto-save & direct lookups
@@ -463,6 +488,7 @@ interface FileStorePayload {
   market?: MarketPersistState;
   sharedBanks?: Record<string, ItemInstance[]>;
   reports?: PlayerReportRecord[];
+  telemetryEvents?: TelemetryEventRecord[];
 }
 
 export class FileAccountStore extends MemoryAccountStore {
@@ -485,6 +511,7 @@ export class FileAccountStore extends MemoryAccountStore {
       this.guilds.clear();
       this.sharedBanks.clear();
       this.reports.length = 0;
+      this.telemetryEvents.length = 0;
       for (const acc of data.accounts ?? []) {
         this.accounts.set(acc.id, { ...acc, appleSub: acc.appleSub ?? null });
       }
@@ -503,6 +530,9 @@ export class FileAccountStore extends MemoryAccountStore {
       }
       if (Array.isArray(data.reports)) {
         this.reports.push(...data.reports);
+      }
+      if (Array.isArray(data.telemetryEvents)) {
+        this.telemetryEvents.push(...data.telemetryEvents);
       }
       this.market = {
         listings: Array.isArray(data.market?.listings) ? data.market.listings : [],
@@ -538,7 +568,8 @@ export class FileAccountStore extends MemoryAccountStore {
             guilds: Array.from(this.guilds.values()),
             market: this.market,
             sharedBanks: sharedBanksObj,
-            reports: this.reports
+            reports: this.reports,
+            telemetryEvents: this.telemetryEvents
           };
           const serialized = JSON.stringify(payload);
           await mkdir(this.dirPath, { recursive: true });
@@ -636,6 +667,11 @@ export class FileAccountStore extends MemoryAccountStore {
 
   override async savePlayerReport(report: PlayerReportRecord): Promise<void> {
     await super.savePlayerReport(report);
+    await this.persist();
+  }
+
+  override async saveTelemetryEvent(event: TelemetryEventRecord): Promise<void> {
+    await super.saveTelemetryEvent(event);
     await this.persist();
   }
 }
@@ -800,6 +836,21 @@ export class PostgresAccountStore implements AccountStore {
       );
       CREATE INDEX IF NOT EXISTS idx_lutik_player_reports_created_at
         ON lutik_player_reports (created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS lutik_telemetry_events (
+        id TEXT PRIMARY KEY,
+        event_name TEXT NOT NULL,
+        account_id TEXT,
+        character_id TEXT,
+        level INTEGER,
+        zone_id TEXT,
+        meta_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at BIGINT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_lutik_telemetry_events_created_at
+        ON lutik_telemetry_events (created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_lutik_telemetry_events_account_id
+        ON lutik_telemetry_events (account_id) WHERE account_id IS NOT NULL;
     `);
   }
 
@@ -1043,6 +1094,7 @@ export class PostgresAccountStore implements AccountStore {
       await client.query('BEGIN');
       const charRes = await client.query('DELETE FROM lutik_characters WHERE account_id = $1', [accountId]);
       await client.query('DELETE FROM lutik_shared_banks WHERE account_id = $1', [accountId]);
+      await client.query('DELETE FROM lutik_telemetry_events WHERE account_id = $1', [accountId]);
       await client.query('DELETE FROM lutik_accounts WHERE id = $1', [accountId]);
       await client.query('COMMIT');
       return { deletedCharacters: charRes.rowCount ?? 0 };
@@ -1093,6 +1145,57 @@ export class PostgresAccountStore implements AccountStore {
       details: r.details,
       chatSnippet: r.chat_snippet,
       zoneId: r.zone_id,
+      createdAt: Number(r.created_at)
+    }));
+  }
+
+  async saveTelemetryEvent(event: TelemetryEventRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO lutik_telemetry_events
+         (id, event_name, account_id, character_id, level, zone_id, meta_json, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        event.id,
+        event.event,
+        event.accountId,
+        event.characterId,
+        event.level,
+        event.zoneId,
+        JSON.stringify(event.meta ?? {}),
+        event.createdAt
+      ]
+    );
+  }
+
+  async listTelemetryEvents(opts?: { sinceMs?: number; limit?: number }): Promise<TelemetryEventRecord[]> {
+    const capped = Math.max(1, Math.min(50_000, Math.floor(opts?.limit ?? 20_000)));
+    const sinceMs = typeof opts?.sinceMs === 'number' && Number.isFinite(opts.sinceMs) ? Math.floor(opts.sinceMs) : 0;
+    const res = await this.pool.query<{
+      id: string;
+      event_name: string;
+      account_id: string | null;
+      character_id: string | null;
+      level: number | null;
+      zone_id: string | null;
+      meta_json: Record<string, string | number | boolean> | null;
+      created_at: string | number;
+    }>(
+      `SELECT id, event_name, account_id, character_id, level, zone_id, meta_json, created_at
+       FROM lutik_telemetry_events
+       WHERE created_at >= $1
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [sinceMs, capped]
+    );
+    return res.rows.reverse().map((r) => ({
+      id: r.id,
+      event: r.event_name as TelemetryEventRecord['event'],
+      accountId: r.account_id,
+      characterId: r.character_id,
+      level: r.level,
+      zoneId: r.zone_id,
+      meta: r.meta_json && Object.keys(r.meta_json).length > 0 ? r.meta_json : undefined,
       createdAt: Number(r.created_at)
     }));
   }

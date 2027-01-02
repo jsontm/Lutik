@@ -7,9 +7,11 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import {
   checkCleanName,
   CLASS_DEFS,
+  computeTelemetrySummary,
   GameWorld,
   generateId,
   MAX_CHARACTER_SLOTS,
+  normalizeMaxLiveEra,
   VALID_REPORT_REASONS,
   type AuthResponse,
   type ClassId,
@@ -18,7 +20,10 @@ import {
   type PlayerReportReason,
   type PlayerReportRecord,
   type ServerMessage,
-  type ServerPublicConfig
+  type ServerPublicConfig,
+  type TelemetryEventName,
+  type TelemetryEventRecord,
+  type TelemetryMetaValue
 } from '@lutik/shared';
 import {
   FileAccountStore,
@@ -82,6 +87,7 @@ export interface CreateServerOptions {
   verifyAppleToken?: AppleTokenVerifier;
   xpMultiplier?: number;
   skillXpMultiplier?: number;
+  maxLiveEra?: number;
   trustProxy?: boolean | number;
   wsAuthTimeoutMs?: number;
   reviewDemoAccount?: ReviewDemoAccountConfig | null;
@@ -313,6 +319,7 @@ export function createLutikServer(options?: CreateServerOptions) {
   const skillXpMultiplier =
     options?.skillXpMultiplier ??
     (Number.isFinite(envSkillXpMult) && envSkillXpMult > 0 ? envSkillXpMult : DEFAULT_SKILL_XP_MULT);
+  const maxLiveEra = normalizeMaxLiveEra(options?.maxLiveEra ?? process.env.LUTIK_MAX_LIVE_ERA);
   const wsAuthTimeoutMs =
     typeof options?.wsAuthTimeoutMs === 'number' && options.wsAuthTimeoutMs > 0
       ? options.wsAuthTimeoutMs
@@ -321,10 +328,35 @@ export function createLutikServer(options?: CreateServerOptions) {
     options?.reviewDemoAccount !== undefined ? options.reviewDemoAccount : parseReviewDemoEnv(process.env);
   const moderatorConfig = parseModeratorConfig(process.env, options);
 
+  const recordServerTelemetry = (
+    event: TelemetryEventName,
+    fields?: {
+      accountId?: string | null;
+      characterId?: string | null;
+      level?: number | null;
+      zoneId?: string | null;
+      meta?: Record<string, TelemetryMetaValue>;
+    }
+  ) => {
+    const rec: TelemetryEventRecord = {
+      id: `tel_${generateId().slice(0, 12)}`,
+      event,
+      accountId: fields?.accountId ?? null,
+      characterId: fields?.characterId ?? null,
+      level: typeof fields?.level === 'number' ? fields.level : null,
+      zoneId: fields?.zoneId ?? null,
+      meta: fields?.meta,
+      createdAt: Date.now()
+    };
+    void store.saveTelemetryEvent(rec).catch(() => {});
+  };
+
   const world = new GameWorld(store, Math.random, {
     xpMultiplier,
     skillXpMultiplier,
-    onPlayerReport: (report) => store.savePlayerReport(report)
+    maxLiveEra,
+    onPlayerReport: (report) => store.savePlayerReport(report),
+    onTelemetryEvent: (ev) => store.saveTelemetryEvent(ev)
   });
   const ready = store
     .init()
@@ -477,7 +509,9 @@ export function createLutikServer(options?: CreateServerOptions) {
           onlinePlayers: world.getStats().onlinePlayers,
           storageBackend: store.backend,
           xpMultiplier: world.xpMultiplier,
-          skillXpMultiplier: world.skillXpMultiplier
+          skillXpMultiplier: world.skillXpMultiplier,
+          maxLiveEra: world.maxLiveEra,
+          maxLiveLevel: world.maxLiveLevel
         };
         sendJson(res, 200, cfg);
         return;
@@ -517,6 +551,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
         const passwordHash = await hashPassword(String(body.password));
         const account = await store.createAccount({ email, displayName: safeDisplayName, passwordHash });
+        recordServerTelemetry('account_created', { accountId: account.id, meta: { provider: 'email' } });
         const payload = await buildAuthPayload(account.id);
         sendJson(res, 201, payload);
         return;
@@ -553,6 +588,7 @@ export function createLutikServer(options?: CreateServerOptions) {
         }
 
         await store.touchLogin(account.id);
+        recordServerTelemetry('login_success', { accountId: account.id, meta: { provider: 'email' } });
         const payload = await buildAuthPayload(account.id);
         sendJson(res, 200, payload);
         return;
@@ -573,6 +609,7 @@ export function createLutikServer(options?: CreateServerOptions) {
         }
 
         let account = await store.getAccountByGoogleSub(profile.sub);
+        let isNewGoogleAccount = false;
         if (!account) {
           const byEmail = await store.getAccountByEmail(profile.email);
           if (byEmail) {
@@ -584,11 +621,16 @@ export function createLutikServer(options?: CreateServerOptions) {
               displayName: safeName,
               googleSub: profile.sub
             });
+            isNewGoogleAccount = true;
           }
         } else {
           await store.touchLogin(account.id);
         }
 
+        recordServerTelemetry(isNewGoogleAccount ? 'account_created' : 'login_success', {
+          accountId: account.id,
+          meta: { provider: 'google' }
+        });
         const payload = await buildAuthPayload(account.id);
         sendJson(res, 200, payload);
         return;
@@ -609,6 +651,7 @@ export function createLutikServer(options?: CreateServerOptions) {
         }
 
         let account = await store.getAccountByAppleSub(profile.sub);
+        let isNewAppleAccount = false;
         if (!account) {
           const byEmail =
             profile.email && profile.emailVerified
@@ -625,11 +668,16 @@ export function createLutikServer(options?: CreateServerOptions) {
               displayName: safeName,
               appleSub: profile.sub
             });
+            isNewAppleAccount = true;
           }
         } else {
           await store.touchLogin(account.id);
         }
 
+        recordServerTelemetry(isNewAppleAccount ? 'account_created' : 'login_success', {
+          accountId: account.id,
+          meta: { provider: 'apple' }
+        });
         const payload = await buildAuthPayload(account.id);
         sendJson(res, 200, payload);
         return;
@@ -671,6 +719,13 @@ export function createLutikServer(options?: CreateServerOptions) {
           skipTutorial: Boolean(body.skipTutorial)
         });
         world.registerKnownCharacterName(created.name);
+        recordServerTelemetry('character_created', {
+          accountId: account.id,
+          characterId: created.id,
+          level: created.state.level,
+          zoneId: created.state.zoneId,
+          meta: { classId, skipTutorial: Boolean(body.skipTutorial) }
+        });
         const chars = await store.listCharacters(account.id);
         sendJson(res, 201, {
           character: toCharacterSummary(created),
@@ -789,6 +844,30 @@ export function createLutikServer(options?: CreateServerOptions) {
         return;
       }
 
+      // 7. Moderator-Only Funnel & Retention Telemetry Summary (zero-PII first-party metrics)
+      if (method === 'GET' && urlPath === '/api/telemetry/summary') {
+        const account = await requireAuth(req);
+        const chars = await store.listCharacters(account.id);
+        const isMod = resolveAccountIsModerator(account, chars, moderatorConfig);
+        if (!isMod) {
+          throw new StoreError(403, 'Moderator access required.');
+        }
+        const parsedUrl = new URL(req.url ?? '/api/telemetry/summary', 'http://localhost');
+        const rawDays = Number(parsedUrl.searchParams.get('days') ?? 30);
+        const windowDays = Number.isFinite(rawDays) ? Math.max(1, Math.min(365, Math.floor(rawDays))) : 30;
+        const nowMs = Date.now();
+        const lookbackDays = Math.max(windowDays, 30);
+        const sinceMs = nowMs - lookbackDays * 24 * 60 * 60 * 1000;
+        const events = await store.listTelemetryEvents({ sinceMs, limit: 50_000 });
+        const summary = computeTelemetrySummary(events, { nowMs, windowDays });
+        sendJson(res, 200, {
+          maxLiveEra: world.maxLiveEra,
+          maxLiveLevel: world.maxLiveLevel,
+          ...summary
+        });
+        return;
+      }
+
       if (urlPath.startsWith('/api/')) {
         sendJson(res, 404, { error: 'API route not found.' });
         return;
@@ -888,6 +967,8 @@ export function createLutikServer(options?: CreateServerOptions) {
   wss.on('connection', (ws: WebSocket, req) => {
     req?.socket?.setNoDelay?.(true);
     let boundPlayerId: string | null = null;
+    let boundAccountId: string | null = null;
+    let sessionStartedAt = 0;
     let socketClosed = false;
     wsAlive.set(ws, true);
     let msgWindowStart = Date.now();
@@ -999,8 +1080,15 @@ export function createLutikServer(options?: CreateServerOptions) {
               return;
             }
             if (boundPlayerId && boundPlayerId !== charRecord.id) {
+              const prevDurationSec = sessionStartedAt > 0 ? Math.max(0, Math.round((Date.now() - sessionStartedAt) / 1000)) : 0;
+              recordServerTelemetry('session_end', {
+                accountId: boundAccountId,
+                characterId: boundPlayerId,
+                meta: { durationSec: prevDurationSec, reason: 'switch_character' }
+              });
               await world.removePlayer(boundPlayerId, { expectedSend: send });
               boundPlayerId = null;
+              sessionStartedAt = 0;
             }
             const [account, accountChars] = await Promise.all([
               store.getAccountById(claims.accountId),
@@ -1022,7 +1110,16 @@ export function createLutikServer(options?: CreateServerOptions) {
               return;
             }
             boundPlayerId = player.id;
+            boundAccountId = claims.accountId;
+            sessionStartedAt = Date.now();
             clearUnauthTimer();
+            recordServerTelemetry('session_start', {
+              accountId: claims.accountId,
+              characterId: player.id,
+              level: player.level,
+              zoneId: player.zoneId,
+              meta: { isReturning }
+            });
             if (world.xpMultiplier > 1 || world.skillXpMultiplier > 1) {
               send({
                 type: 'toast',
@@ -1073,7 +1170,16 @@ export function createLutikServer(options?: CreateServerOptions) {
       clearUnauthTimer();
       if (boundPlayerId) {
         const pid = boundPlayerId;
+        const accId = boundAccountId;
+        const durationSec = sessionStartedAt > 0 ? Math.max(0, Math.round((Date.now() - sessionStartedAt) / 1000)) : 0;
         boundPlayerId = null;
+        boundAccountId = null;
+        sessionStartedAt = 0;
+        recordServerTelemetry('session_end', {
+          accountId: accId,
+          characterId: pid,
+          meta: { durationSec }
+        });
         void world.removePlayer(pid, { expectedSend: send });
       }
     });
