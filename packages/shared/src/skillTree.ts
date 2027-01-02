@@ -1,22 +1,40 @@
 import { CLASS_DEFS } from './classes.js';
-import type { ClassId, CoreStatAllocation, CoreStatKey, ItemInstance, ItemTemplate, JobTier, PlayerState, SubClassId } from './types.js';
+import type {
+  ClassId,
+  CoreStatAllocation,
+  CoreStatKey,
+  ItemInstance,
+  ItemTemplate,
+  JobTier,
+  PlayerState,
+  SubClassId,
+  ThirdJobId
+} from './types.js';
 
 export const AP_PER_LEVEL = 5;
 export const SP_PER_LEVEL = 2;
 export const STARTING_SP = 2;
 export const FIRST_JOB_BONUS_SP = 2;
 export const SECOND_JOB_BONUS_SP = 2;
+export const THIRD_JOB_BONUS_SP = 5;
 export const FIRST_JOB_UNLOCK_LEVEL = 10;
 export const SUBCLASS_UNLOCK_LEVEL = 30;
+export const THIRD_JOB_UNLOCK_LEVEL = 70;
 
-export function getPlayerJobTier(player: Pick<PlayerState, 'jobTier' | 'subClass'>): JobTier {
+export function getPlayerJobTier(player: Pick<PlayerState, 'jobTier' | 'subClass' | 'thirdJob'>): JobTier {
+  if (player.thirdJob || player.jobTier === 3) return 3;
   if (player.subClass) return 2;
   if (player.jobTier === 1 || player.jobTier === 2) return player.jobTier;
   return 0;
 }
 
-export function getPlayerJobDisplayName(player: Pick<PlayerState, 'classId' | 'jobTier' | 'subClass'>): string {
+export function getPlayerJobDisplayName(
+  player: Pick<PlayerState, 'classId' | 'jobTier' | 'subClass' | 'thirdJob'>
+): string {
   const tier = getPlayerJobTier(player);
+  if (tier >= 3 && player.thirdJob && THIRD_JOB_DEFS[player.thirdJob]) {
+    return THIRD_JOB_DEFS[player.thirdJob].name;
+  }
   if (tier >= 2 && player.subClass && SUBCLASS_DEFS[player.subClass]) {
     return SUBCLASS_DEFS[player.subClass].name;
   }
@@ -26,8 +44,13 @@ export function getPlayerJobDisplayName(player: Pick<PlayerState, 'classId' | 'j
   return 'Beginner';
 }
 
-export function getPlayerJobBadge(player: Pick<PlayerState, 'classId' | 'jobTier' | 'subClass'>): string {
+export function getPlayerJobBadge(
+  player: Pick<PlayerState, 'classId' | 'jobTier' | 'subClass' | 'thirdJob'>
+): string {
   const tier = getPlayerJobTier(player);
+  if (tier >= 3 && player.thirdJob && THIRD_JOB_DEFS[player.thirdJob]) {
+    return THIRD_JOB_DEFS[player.thirdJob].badge;
+  }
   if (tier >= 2 && player.subClass && SUBCLASS_DEFS[player.subClass]) {
     return SUBCLASS_DEFS[player.subClass].badge;
   }
@@ -261,11 +284,232 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
   }
 };
 
+export interface ThirdJobDef {
+  id: ThirdJobId;
+  classId: ClassId;
+  requiredSubClass: SubClassId;
+  name: string;
+  title: string;
+  raidRole: string;
+  color: string;
+  badge: string;
+  crestGlyph: string;
+  keystoneNodeId: string;
+  keystoneName: string;
+  keystoneSummary: string;
+  phantomTemplateId: string;
+  questId: string;
+  description: string;
+  perks: string[];
+  bonuses: SubClassDef['bonuses'];
+}
+
+export const THIRD_JOB_DEFS: Record<ThirdJobId, ThirdJobDef> = {
+  templar: {
+    id: 'templar',
+    classId: 'knight',
+    requiredSubClass: 'paladin',
+    name: 'Starloom Templar',
+    title: 'Aegis of the First Guilds',
+    raidRole: 'Main Tank & 8-Player Raid Aegis',
+    color: '#fde047',
+    badge: 'TMP',
+    crestGlyph: '✦',
+    keystoneNodeId: 'key_templar_bulwark',
+    keystoneName: 'Unbreakable Bulwark',
+    keystoneSummary: 'Blocking or shielding generates Starlight Charges; at 3 stacks your next Smite stuns + heals allies for 8% Max HP.',
+    phantomTemplateId: 'phantom_templar',
+    questId: 'quest_3rd_job_paladin',
+    description:
+      'Ascended Paladin who anchors 8-player Guild Raids beneath radiant Starloom domes, shattering threats with DEF-scaled Solar Hammerfall.',
+    perks: [
+      '+10% Attack Power, +8% Crit, -5% All Cooldowns',
+      '+15% Shield & Heal Power, +24 DEF & +180 Max HP',
+      'Lv.70 Kit: Solar Hammerfall, 8P Sanctuary Dome & Unbreakable Bulwark'
+    ],
+    bonuses: {
+      attackPct: 0.1,
+      critFlat: 8,
+      cooldownReduction: 0.05,
+      shieldPowerPct: 0.15,
+      healPowerPct: 0.15,
+      defenseFlat: 24,
+      maxHpFlat: 180,
+      passiveHpRegen: 8
+    }
+  },
+  warlord: {
+    id: 'warlord',
+    classId: 'knight',
+    requiredSubClass: 'berserker',
+    name: 'Crimson Warlord',
+    title: 'Unstoppable Siegebreaker',
+    raidRole: 'Cleave Bruiser & Armor Shatter Carry',
+    color: '#f43f5e',
+    badge: 'WLD',
+    crestGlyph: '⚔',
+    keystoneNodeId: 'key_warlord_momentum',
+    keystoneName: 'Blood-Forged Momentum',
+    keystoneSummary: 'Kills or boss crits below 35% HP refund 30% cooldown on Whirlwind & Crimson Rend.',
+    phantomTemplateId: 'phantom_warlord',
+    questId: 'quest_3rd_job_berserker',
+    description:
+      'Awakened Berserker who sunders raid boss armor for every physical ally and enters an unstoppable Avatar of Fury execute overdrive.',
+    perks: [
+      '+16% Attack Power, +10% Crit (+18% Crit Dmg)',
+      '+10% Attack Speed & +120 Max HP',
+      'Lv.70 Kit: Sunder Earth (-15% Boss Armor), Avatar of Fury & Blood-Forged Momentum'
+    ],
+    bonuses: {
+      attackPct: 0.16,
+      critFlat: 10,
+      critDamageBonus: 0.18,
+      speedFlat: 10,
+      maxHpFlat: 120
+    }
+  },
+  archmage_fire: {
+    id: 'archmage_fire',
+    classId: 'wizard',
+    requiredSubClass: 'pyromancer',
+    name: 'Solar Archmage',
+    title: 'Keeper of the Sunspire',
+    raidRole: 'Sustained Burn & Magic Vulnerability',
+    color: '#fb923c',
+    badge: 'SOL',
+    crestGlyph: '☀',
+    keystoneNodeId: 'key_fire_cascade',
+    keystoneName: 'Thermal Cascade',
+    keystoneSummary: 'Every 3rd Fire spell leaves a 4s ember pool dealing DoT and granting +8% Crit Chance inside.',
+    phantomTemplateId: 'phantom_archmage_fire',
+    questId: 'quest_3rd_job_pyromancer',
+    description:
+      'Ascended Pyromancer who pulls packs into Solar Singularities (+12% Magic Vulnerability) before detonating stacked burns with Supernova Pillars.',
+    perks: [
+      '+18% Magic Power, +8% Crit (+18% Crit Dmg)',
+      '+140 Max MP & -5% All Cooldowns',
+      'Lv.70 Kit: Supernova Pillar, Solar Singularity & Thermal Cascade'
+    ],
+    bonuses: {
+      magicPct: 0.18,
+      critFlat: 8,
+      critDamageBonus: 0.18,
+      maxMpFlat: 140,
+      cooldownReduction: 0.05
+    }
+  },
+  archmage_ice: {
+    id: 'archmage_ice',
+    classId: 'wizard',
+    requiredSubClass: 'cryomancer',
+    name: 'Glacial Archmage',
+    title: 'Sovereign of Absolute Zero',
+    raidRole: 'Burst Control & 8-Player Crit Damage Field',
+    color: '#38bdf8',
+    badge: 'GLC',
+    crestGlyph: '❄',
+    keystoneNodeId: 'key_ice_resonance',
+    keystoneName: 'Shatter Resonance',
+    keystoneSummary: 'Shattering Freeze or hitting bosses with Ice spells restores 6% Max MP and reduces Frost Orb CD by 1.5s.',
+    phantomTemplateId: 'phantom_archmage_ice',
+    questId: 'quest_3rd_job_cryomancer',
+    description:
+      'Ascended Cryomancer who pierces chilled targets with Absolute Zero Lances and blankets raid arenas in +12% Crit Damage Rime Tempests.',
+    perks: [
+      '+15% Magic Power, +160 Max MP & +15% Shield Power',
+      '+18 DEF, -6% Cooldowns & +0.4 AoE Radius',
+      'Lv.70 Kit: Absolute Zero Lance, 8P Rime Tempest & Shatter Resonance'
+    ],
+    bonuses: {
+      magicPct: 0.15,
+      maxMpFlat: 160,
+      defenseFlat: 18,
+      shieldPowerPct: 0.15,
+      cooldownReduction: 0.06,
+      aoeRadiusBonus: 0.4
+    }
+  },
+  marksman: {
+    id: 'marksman',
+    classId: 'ranger',
+    requiredSubClass: 'sniper',
+    name: 'Starlight Marksman',
+    title: 'Horizon Railshot Master',
+    raidRole: 'Boss Priority & 8-Player Weak-Point Marker',
+    color: '#bef264',
+    badge: 'MKM',
+    crestGlyph: '◎',
+    keystoneNodeId: 'key_marksman_cadence',
+    keystoneName: 'Ballistic Cadence',
+    keystoneSummary: 'Consecutive hits from >4.5 tiles stack +4% Attack Power (up to 5 stacks = +20%) & extend Snipe range +1 tile.',
+    phantomTemplateId: 'phantom_marksman',
+    questId: 'quest_3rd_job_sniper',
+    description:
+      'Ascended Sniper who paints raid bosses with True-Sight Volley (+10% Crit, +15% weak-point damage for all 8 raiders) and guarantees crits with Piercing Starbolt.',
+    perks: [
+      '+16% Attack Power, +10% Crit (+22% Crit Dmg)',
+      '+0.6 Tile Attack Range',
+      'Lv.70 Kit: Piercing Starbolt, 8P True-Sight Volley & Ballistic Cadence'
+    ],
+    bonuses: {
+      attackPct: 0.16,
+      critFlat: 10,
+      critDamageBonus: 0.22,
+      attackRangeBonus: 0.6
+    }
+  },
+  pathfinder: {
+    id: 'pathfinder',
+    classId: 'ranger',
+    requiredSubClass: 'warden',
+    name: 'Eclipse Pathfinder',
+    title: 'Herald of the Gale',
+    raidRole: 'Venom Spread & 8-Player Raid Haste Banner',
+    color: '#2dd4bf',
+    badge: 'PTH',
+    crestGlyph: '⚑',
+    keystoneNodeId: 'key_pathfinder_reflex',
+    keystoneName: 'Shadow-Step Reflex',
+    keystoneSummary: 'Casting Shadow Veil or dashing fires twin shadow bolts that deal damage and refresh Venom duration.',
+    phantomTemplateId: 'phantom_pathfinder',
+    questId: 'quest_3rd_job_warden',
+    description:
+      'Ascended Shadow Warden who spreads toxins across packs with Blightstorm Arrows and plants a 12s Gale Banner supercharging all 8 raiders.',
+    perks: [
+      '+14% Attack Power, +12% Atk Speed & +8% Move Speed',
+      '+120 Max HP, -6% Cooldowns & +4% Crit Life Leech',
+      'Lv.70 Kit: Blightstorm Arrows, 8P Gale Banner & Shadow-Step Reflex'
+    ],
+    bonuses: {
+      attackPct: 0.14,
+      speedFlat: 12,
+      moveSpeedBonus: 0.08,
+      maxHpFlat: 120,
+      cooldownReduction: 0.06,
+      lifeLeechOnCrit: 0.04
+    }
+  }
+};
+
+export const THIRD_JOB_BY_SUBCLASS: Record<SubClassId, ThirdJobDef> = {
+  paladin: THIRD_JOB_DEFS.templar,
+  berserker: THIRD_JOB_DEFS.warlord,
+  pyromancer: THIRD_JOB_DEFS.archmage_fire,
+  cryomancer: THIRD_JOB_DEFS.archmage_ice,
+  sniper: THIRD_JOB_DEFS.marksman,
+  warden: THIRD_JOB_DEFS.pathfinder
+};
+
+export function getThirdJobForSubClass(subClass?: SubClassId | null): ThirdJobDef | null {
+  return subClass ? (THIRD_JOB_BY_SUBCLASS[subClass] ?? null) : null;
+}
+
 export interface SkillBranchMeta {
   id: string;
   classId: ClassId | 'beginner';
   jobTier: JobTier;
   requiredSubClass?: SubClassId;
+  requiredThirdJob?: ThirdJobId;
   unlockLevel: number;
   name: string;
   accent: string;
@@ -326,7 +570,32 @@ export const SKILL_BRANCHES: SkillBranchMeta[] = [
   { id: 'snp_mark', classId: 'ranger', jobTier: 2, requiredSubClass: 'sniper', unlockLevel: 34, name: 'Mark', accent: '#d9f99d', spellId: 'sniper_marked_barrage' },
   { id: 'wrd_barrage', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Barrage', accent: '#2dd4bf', spellId: 'warden_venom_barrage' },
   { id: 'wrd_veil', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Veil', accent: '#14b8a6', spellId: 'warden_shadow_veil' },
-  { id: 'wrd_snare', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 34, name: 'Snare', accent: '#10b981', spellId: 'warden_eclipse_snare' }
+  { id: 'wrd_snare', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 34, name: 'Snare', accent: '#10b981', spellId: 'warden_eclipse_snare' },
+
+  // ==================== 3RD JOB AWAKENING (Lv.70+ • 3 × 3 pts = 9 pts per awakening) ====================
+  { id: 'tmp_hammerfall', classId: 'knight', jobTier: 3, requiredSubClass: 'paladin', requiredThirdJob: 'templar', unlockLevel: 70, name: 'Solar Hammerfall', accent: '#fde047', spellId: 'templar_solar_hammerfall' },
+  { id: 'tmp_dome', classId: 'knight', jobTier: 3, requiredSubClass: 'paladin', requiredThirdJob: 'templar', unlockLevel: 70, name: 'Sanctuary Dome', accent: '#fef08a', spellId: 'templar_sanctuary_dome' },
+  { id: 'tmp_keystone', classId: 'knight', jobTier: 3, requiredSubClass: 'paladin', requiredThirdJob: 'templar', unlockLevel: 70, name: 'Unbreakable Bulwark', accent: '#facc15', spellId: 'templar_solar_hammerfall' },
+
+  { id: 'wld_sunder', classId: 'knight', jobTier: 3, requiredSubClass: 'berserker', requiredThirdJob: 'warlord', unlockLevel: 70, name: 'Sunder Earth', accent: '#f43f5e', spellId: 'warlord_sunder_earth' },
+  { id: 'wld_avatar', classId: 'knight', jobTier: 3, requiredSubClass: 'berserker', requiredThirdJob: 'warlord', unlockLevel: 70, name: 'Avatar of Fury', accent: '#fb7185', spellId: 'warlord_avatar_of_fury' },
+  { id: 'wld_keystone', classId: 'knight', jobTier: 3, requiredSubClass: 'berserker', requiredThirdJob: 'warlord', unlockLevel: 70, name: 'Blood-Forged Momentum', accent: '#e11d48', spellId: 'warlord_sunder_earth' },
+
+  { id: 'sol_supernova', classId: 'wizard', jobTier: 3, requiredSubClass: 'pyromancer', requiredThirdJob: 'archmage_fire', unlockLevel: 70, name: 'Supernova Pillar', accent: '#fb923c', spellId: 'fire_supernova_pillar' },
+  { id: 'sol_singularity', classId: 'wizard', jobTier: 3, requiredSubClass: 'pyromancer', requiredThirdJob: 'archmage_fire', unlockLevel: 70, name: 'Solar Singularity', accent: '#f97316', spellId: 'fire_solar_singularity' },
+  { id: 'sol_keystone', classId: 'wizard', jobTier: 3, requiredSubClass: 'pyromancer', requiredThirdJob: 'archmage_fire', unlockLevel: 70, name: 'Thermal Cascade', accent: '#ea580c', spellId: 'fire_supernova_pillar' },
+
+  { id: 'glc_lance', classId: 'wizard', jobTier: 3, requiredSubClass: 'cryomancer', requiredThirdJob: 'archmage_ice', unlockLevel: 70, name: 'Absolute Zero Lance', accent: '#38bdf8', spellId: 'ice_absolute_zero_lance' },
+  { id: 'glc_tempest', classId: 'wizard', jobTier: 3, requiredSubClass: 'cryomancer', requiredThirdJob: 'archmage_ice', unlockLevel: 70, name: 'Rime Tempest', accent: '#7dd3fc', spellId: 'ice_rime_tempest' },
+  { id: 'glc_keystone', classId: 'wizard', jobTier: 3, requiredSubClass: 'cryomancer', requiredThirdJob: 'archmage_ice', unlockLevel: 70, name: 'Shatter Resonance', accent: '#0284c7', spellId: 'ice_absolute_zero_lance' },
+
+  { id: 'mkm_starbolt', classId: 'ranger', jobTier: 3, requiredSubClass: 'sniper', requiredThirdJob: 'marksman', unlockLevel: 70, name: 'Piercing Starbolt', accent: '#bef264', spellId: 'marksman_piercing_starbolt' },
+  { id: 'mkm_truesight', classId: 'ranger', jobTier: 3, requiredSubClass: 'sniper', requiredThirdJob: 'marksman', unlockLevel: 70, name: 'True-Sight Volley', accent: '#a3e635', spellId: 'marksman_true_sight_volley' },
+  { id: 'mkm_keystone', classId: 'ranger', jobTier: 3, requiredSubClass: 'sniper', requiredThirdJob: 'marksman', unlockLevel: 70, name: 'Ballistic Cadence', accent: '#84cc16', spellId: 'marksman_piercing_starbolt' },
+
+  { id: 'pth_blightstorm', classId: 'ranger', jobTier: 3, requiredSubClass: 'warden', requiredThirdJob: 'pathfinder', unlockLevel: 70, name: 'Blightstorm Arrows', accent: '#2dd4bf', spellId: 'pathfinder_blightstorm_arrows' },
+  { id: 'pth_banner', classId: 'ranger', jobTier: 3, requiredSubClass: 'warden', requiredThirdJob: 'pathfinder', unlockLevel: 70, name: 'Gale Banner', accent: '#14b8a6', spellId: 'pathfinder_gale_banner' },
+  { id: 'pth_keystone', classId: 'ranger', jobTier: 3, requiredSubClass: 'warden', requiredThirdJob: 'pathfinder', unlockLevel: 70, name: 'Shadow-Step Reflex', accent: '#10b981', spellId: 'pathfinder_blightstorm_arrows' }
 ];
 
 export const SKILL_BRANCH_MAP: Record<string, SkillBranchMeta> = Object.fromEntries(
@@ -2719,6 +2988,253 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     maxRank: 2,
     reqBranchPoints: 2,
     description: 'Passive: +10 Attack Power and -5% All Ability Cooldowns per rank.'
+  },
+
+  // ==================== 3RD JOB AWAKENING NODES (Lv.70+ • 3 pts each = 9 pts per awakening) ====================
+  // Starloom Templar (Paladin -> templar)
+  {
+    id: 'tmp_hammerfall_mastery',
+    classId: 'knight',
+    branchId: 'tmp_hammerfall',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Solar Hammerfall',
+    icon: 'cleave',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'templar_solar_hammerfall',
+    description: '+14% Solar Hammerfall holy cleave damage & ward refresh and -6% cooldown per rank.'
+  },
+  {
+    id: 'tmp_dome_mastery',
+    classId: 'knight',
+    branchId: 'tmp_dome',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Sanctuary Dome',
+    icon: 'shield_circle',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'templar_sanctuary_dome',
+    description: '+1.5s Sanctuary Dome duration, +15% dome HoT power, and -6% cooldown per rank.'
+  },
+  {
+    id: 'key_templar_bulwark',
+    classId: 'knight',
+    branchId: 'tmp_keystone',
+    tier: 2,
+    kind: 'passive',
+    name: 'Unbreakable Bulwark',
+    icon: 'shield',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    description:
+      'Keystone: Blocking or gaining shields builds Starlight Charges; at 3 stacks your next Holy Smite stuns foes and heals nearby raid allies for 8% Max HP (+2% per rank), plus +10 DEF & +45 Max HP per rank.'
+  },
+
+  // Crimson Warlord (Berserker -> warlord)
+  {
+    id: 'wld_sunder_mastery',
+    classId: 'knight',
+    branchId: 'wld_sunder',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Sunder Earth',
+    icon: 'bash',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'warlord_sunder_earth',
+    description: '+14% Sunder Earth shockwave damage, +1s Armor Shatter duration, and -6% cooldown per rank.'
+  },
+  {
+    id: 'wld_avatar_mastery',
+    classId: 'knight',
+    branchId: 'wld_avatar',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Avatar of Fury',
+    icon: 'flame_aura',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'warlord_avatar_of_fury',
+    description: '+1.5s Avatar of Fury burn window and -6% cooldown per rank.'
+  },
+  {
+    id: 'key_warlord_momentum',
+    classId: 'knight',
+    branchId: 'wld_keystone',
+    tier: 2,
+    kind: 'passive',
+    name: 'Blood-Forged Momentum',
+    icon: 'sword',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    description:
+      'Keystone: Kills or boss crits below 35% HP refund 30% (+5%/rank) cooldown on Whirlwind & Crimson Rend, plus +10 Attack Power & +3% Crit per rank.'
+  },
+
+  // Solar Archmage (Pyromancer -> archmage_fire)
+  {
+    id: 'sol_supernova_mastery',
+    classId: 'wizard',
+    branchId: 'sol_supernova',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Supernova Pillar',
+    icon: 'meteor',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'fire_supernova_pillar',
+    description: '+14% Supernova eruption & burn detonation damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'sol_singularity_mastery',
+    classId: 'wizard',
+    branchId: 'sol_singularity',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Solar Singularity',
+    icon: 'flame_aura',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'fire_solar_singularity',
+    description: '+14% Singularity gravity pulse damage, +1s Magic Vulnerability, and -6% cooldown per rank.'
+  },
+  {
+    id: 'key_fire_cascade',
+    classId: 'wizard',
+    branchId: 'sol_keystone',
+    tier: 2,
+    kind: 'passive',
+    name: 'Thermal Cascade',
+    icon: 'burn',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    description:
+      'Keystone: Every 3rd Fire spell leaves a 4s ember pool dealing DoT and granting +8% Crit Chance while standing inside, plus +10 Magic Power & +6% Crit Dmg per rank.'
+  },
+
+  // Glacial Archmage (Cryomancer -> archmage_ice)
+  {
+    id: 'glc_lance_mastery',
+    classId: 'wizard',
+    branchId: 'glc_lance',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Absolute Zero Lance',
+    icon: 'frost',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'ice_absolute_zero_lance',
+    description: '+14% Absolute Zero Lance piercing beam damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'glc_tempest_mastery',
+    classId: 'wizard',
+    branchId: 'glc_tempest',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Rime Tempest',
+    icon: 'frost_armor',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'ice_rime_tempest',
+    description: '+1.5s Rime Tempest blizzard duration, +12% burst damage, and -6% cooldown per rank.'
+  },
+  {
+    id: 'key_ice_resonance',
+    classId: 'wizard',
+    branchId: 'glc_keystone',
+    tier: 2,
+    kind: 'passive',
+    name: 'Shatter Resonance',
+    icon: 'orb',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    description:
+      'Keystone: Shattering Chill/Freeze or hitting bosses with Ice spells restores 6% (+1%/rank) Max MP and cuts Frost Orb CD by 1.5s, plus +10 Magic Power & +35 Max MP per rank.'
+  },
+
+  // Starlight Marksman (Sniper -> marksman)
+  {
+    id: 'mkm_starbolt_mastery',
+    classId: 'ranger',
+    branchId: 'mkm_starbolt',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Piercing Starbolt',
+    icon: 'arrow',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'marksman_piercing_starbolt',
+    description: '+14% Piercing Starbolt railshot damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'mkm_truesight_mastery',
+    classId: 'ranger',
+    branchId: 'mkm_truesight',
+    tier: 0,
+    kind: 'mastery',
+    name: 'True-Sight Volley',
+    icon: 'hawk_eye',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'marksman_true_sight_volley',
+    description: '+12% True-Sight Volley damage, +1s Raid Mark duration, and -6% cooldown per rank.'
+  },
+  {
+    id: 'key_marksman_cadence',
+    classId: 'ranger',
+    branchId: 'mkm_keystone',
+    tier: 2,
+    kind: 'passive',
+    name: 'Ballistic Cadence',
+    icon: 'bow',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    description:
+      'Keystone: Consecutive hits from >4.5 tiles stack +4% Attack Power (up to 5 stacks = +20%) and extend Snipe range +1 tile, plus +10 Attack Power & +6% Crit Dmg per rank.'
+  },
+
+  // Eclipse Pathfinder (Warden -> pathfinder)
+  {
+    id: 'pth_blightstorm_mastery',
+    classId: 'ranger',
+    branchId: 'pth_blightstorm',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Blightstorm Arrows',
+    icon: 'volley',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'pathfinder_blightstorm_arrows',
+    description: '+14% Blightstorm spread damage & venom burst and -6% cooldown per rank.'
+  },
+  {
+    id: 'pth_banner_mastery',
+    classId: 'ranger',
+    branchId: 'pth_banner',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Gale Banner',
+    icon: 'war_banner',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'pathfinder_gale_banner',
+    description: '+1.5s Gale Banner raid haste duration and -6% cooldown per rank.'
+  },
+  {
+    id: 'key_pathfinder_reflex',
+    classId: 'ranger',
+    branchId: 'pth_keystone',
+    tier: 2,
+    kind: 'passive',
+    name: 'Shadow-Step Reflex',
+    icon: 'wind_haste',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    description:
+      'Keystone: Casting Shadow Veil or dashing fires twin shadow bolts that refresh Venom duration, plus +9 Attack Power & +4% Attack Speed per rank.'
   }
 ];
 
@@ -2729,7 +3245,8 @@ export const SKILL_NODE_MAP: Record<string, SkillNodeDef> = Object.fromEntries(
 export function getSkillBranchesForTier(
   classId: ClassId,
   tier: JobTier,
-  subClass?: SubClassId | null
+  subClass?: SubClassId | null,
+  thirdJob?: ThirdJobId | null
 ): SkillBranchMeta[] {
   if (tier === 0) {
     return SKILL_BRANCHES.filter((b) => b.jobTier === 0);
@@ -2737,25 +3254,44 @@ export function getSkillBranchesForTier(
   if (tier === 1) {
     return SKILL_BRANCHES.filter((b) => b.jobTier === 1 && b.classId === classId);
   }
+  if (tier === 3) {
+    const resolvedThird = thirdJob ?? (subClass ? THIRD_JOB_BY_SUBCLASS[subClass]?.id : null);
+    return SKILL_BRANCHES.filter(
+      (b) =>
+        b.jobTier === 3 &&
+        b.classId === classId &&
+        (!resolvedThird || b.requiredThirdJob === resolvedThird)
+    );
+  }
   return SKILL_BRANCHES.filter(
     (b) => b.jobTier === 2 && b.classId === classId && (!subClass || b.requiredSubClass === subClass)
   );
 }
 
-export function getSkillBranchesForClass(classId: ClassId, subClass?: SubClassId | null): SkillBranchMeta[] {
+export function getSkillBranchesForClass(
+  classId: ClassId,
+  subClass?: SubClassId | null,
+  thirdJob?: ThirdJobId | null
+): SkillBranchMeta[] {
   return [
     ...getSkillBranchesForTier(classId, 0),
     ...getSkillBranchesForTier(classId, 1),
-    ...(subClass ? getSkillBranchesForTier(classId, 2, subClass) : [])
+    ...(subClass ? getSkillBranchesForTier(classId, 2, subClass) : []),
+    ...(thirdJob ? getSkillBranchesForTier(classId, 3, subClass, thirdJob) : [])
   ];
 }
 
-export function getSkillNodesForClass(classId: ClassId, subClass?: SubClassId | null): SkillNodeDef[] {
+export function getSkillNodesForClass(
+  classId: ClassId,
+  subClass?: SubClassId | null,
+  thirdJob?: ThirdJobId | null
+): SkillNodeDef[] {
   const branchIds = new Set(
     [
       ...getSkillBranchesForTier(classId, 0),
       ...getSkillBranchesForTier(classId, 1),
-      ...getSkillBranchesForTier(classId, 2, subClass)
+      ...getSkillBranchesForTier(classId, 2, subClass),
+      ...(thirdJob || subClass ? getSkillBranchesForTier(classId, 3, subClass, thirdJob) : [])
     ].map((b) => b.id)
   );
   return SKILL_TREE_NODES.filter((n) => branchIds.has(n.branchId));
@@ -2775,16 +3311,21 @@ export function getBranchMaxPoints(branchId: string): number {
   return total;
 }
 
-export function getTierMaxPoints(classId: ClassId, tier: JobTier, subClass?: SubClassId | null): number {
-  const branches = getSkillBranchesForTier(classId, tier, subClass);
+export function getTierMaxPoints(
+  classId: ClassId,
+  tier: JobTier,
+  subClass?: SubClassId | null,
+  thirdJob?: ThirdJobId | null
+): number {
+  const branches = getSkillBranchesForTier(classId, tier, subClass, thirdJob);
   return branches.reduce((sum, b) => sum + getBranchMaxPoints(b.id), 0);
 }
 
 export function getTierPointsSpent(
-  player: Pick<PlayerState, 'classId' | 'subClass' | 'skillRanks'>,
+  player: Pick<PlayerState, 'classId' | 'subClass' | 'skillRanks'> & Partial<Pick<PlayerState, 'thirdJob'>>,
   tier: JobTier
 ): number {
-  const branches = getSkillBranchesForTier(player.classId, tier, player.subClass);
+  const branches = getSkillBranchesForTier(player.classId, tier, player.subClass, player.thirdJob);
   return branches.reduce((sum, b) => sum + getBranchPointsSpent(player, b.id), 0);
 }
 
@@ -2820,7 +3361,8 @@ export function getTotalEarnedSp(level: number, jobTier: JobTier = 0): number {
   const base = STARTING_SP + Math.max(0, Math.floor(level) - 1) * SP_PER_LEVEL;
   const bonus1 = jobTier >= 1 ? FIRST_JOB_BONUS_SP : 0;
   const bonus2 = jobTier >= 2 ? SECOND_JOB_BONUS_SP : 0;
-  return base + bonus1 + bonus2;
+  const bonus3 = jobTier >= 3 ? THIRD_JOB_BONUS_SP : 0;
+  return base + bonus1 + bonus2 + bonus3;
 }
 
 export function getTotalSpentSp(player: Pick<PlayerState, 'skillRanks'>): number {
@@ -2877,13 +3419,15 @@ export interface PriorTierPointGate {
  * before investing points into a newer job tier's Ability Tree.
  * - 1st Job requires maxing Beginner abilities (20/20 pts)
  * - 2nd Job requires maxing Beginner (20/20 pts) and 1st Job abilities (42/42 pts)
+ * - 3rd Job requires maxing Beginner (20/20), 1st Job (42/42), and 2nd Job (21/21)
  */
 export function getPriorTierPointGate(
-  player: Pick<PlayerState, 'classId' | 'skillRanks'> & Partial<Pick<PlayerState, 'subClass'>>,
+  player: Pick<PlayerState, 'classId' | 'skillRanks'> & Partial<Pick<PlayerState, 'subClass' | 'thirdJob'>>,
   targetTier: JobTier
 ): PriorTierPointGate {
   if (targetTier <= 0) return { blocked: false };
 
+  const targetLabel = targetTier === 1 ? '1st Job' : targetTier === 2 ? '2nd Job' : '3rd Job';
   const max0 = getTierMaxPoints(player.classId, 0);
   const spent0 = getTierPointsSpent(
     { classId: player.classId, subClass: player.subClass, skillRanks: player.skillRanks },
@@ -2891,7 +3435,6 @@ export function getPriorTierPointGate(
   );
   if (spent0 < max0) {
     const remaining = max0 - spent0;
-    const targetLabel = targetTier === 1 ? '1st Job' : '2nd Job';
     return {
       blocked: true,
       requiredTier: 0,
@@ -2914,9 +3457,28 @@ export function getPriorTierPointGate(
         blocked: true,
         requiredTier: 1,
         requiredTierLabel: '1st Job',
-        targetTierLabel: '2nd Job',
+        targetTierLabel: targetLabel,
         remaining,
-        message: `Spend ${remaining} more ability point${remaining === 1 ? '' : 's'} on 1st Job abilities before you can apply points to 2nd Job abilities.`
+        message: `Spend ${remaining} more ability point${remaining === 1 ? '' : 's'} on 1st Job abilities before you can apply points to ${targetLabel} abilities.`
+      };
+    }
+  }
+
+  if (targetTier >= 3 && player.subClass) {
+    const max2 = getTierMaxPoints(player.classId, 2, player.subClass);
+    const spent2 = getTierPointsSpent(
+      { classId: player.classId, subClass: player.subClass, skillRanks: player.skillRanks },
+      2
+    );
+    if (spent2 < max2) {
+      const remaining = max2 - spent2;
+      return {
+        blocked: true,
+        requiredTier: 2,
+        requiredTierLabel: '2nd Job',
+        targetTierLabel: targetLabel,
+        remaining,
+        message: `Spend ${remaining} more ability point${remaining === 1 ? '' : 's'} on 2nd Job abilities before you can apply points to ${targetLabel} abilities.`
       };
     }
   }
@@ -3189,7 +3751,7 @@ export function getParagonPointGate(
 
 export function canAllocateSkillNode(
   player: Pick<PlayerState, 'classId' | 'skillRanks' | 'unspentSp'> &
-    Partial<Pick<PlayerState, 'level' | 'jobTier' | 'subClass'>>,
+    Partial<Pick<PlayerState, 'level' | 'jobTier' | 'subClass' | 'thirdJob'>>,
   nodeId: string
 ): { ok: boolean; reason?: string } {
   const paragonNode = PARAGON_NODE_MAP[nodeId];
@@ -3219,19 +3781,29 @@ export function canAllocateSkillNode(
 
   const branch = SKILL_BRANCH_MAP[node.branchId];
   if (branch) {
-    const playerTier = getPlayerJobTier({ jobTier: player.jobTier, subClass: player.subClass });
+    const playerTier = getPlayerJobTier({
+      jobTier: player.jobTier,
+      subClass: player.subClass,
+      thirdJob: player.thirdJob
+    });
     if (branch.jobTier > playerTier) {
       return {
         ok: false,
         reason:
           branch.jobTier === 1
             ? `Requires 1st Job Advancement (Lv.${FIRST_JOB_UNLOCK_LEVEL}).`
-            : `Requires 2nd Job Advancement (Lv.${SUBCLASS_UNLOCK_LEVEL}).`
+            : branch.jobTier === 3
+              ? `Requires 3rd Job Awakening (Lv.${THIRD_JOB_UNLOCK_LEVEL}).`
+              : `Requires 2nd Job Advancement (Lv.${SUBCLASS_UNLOCK_LEVEL}).`
       };
     }
     if (branch.requiredSubClass && player.subClass !== branch.requiredSubClass) {
       const subName = SUBCLASS_DEFS[branch.requiredSubClass]?.name ?? '2nd Job';
       return { ok: false, reason: `Requires ${subName} 2nd Job.` };
+    }
+    if (branch.requiredThirdJob && player.thirdJob !== branch.requiredThirdJob) {
+      const thirdName = THIRD_JOB_DEFS[branch.requiredThirdJob]?.name ?? '3rd Job';
+      return { ok: false, reason: `Requires ${thirdName} 3rd Job Awakening.` };
     }
     const priorGate = getPriorTierPointGate(player, branch.jobTier);
     if (priorGate.blocked) {
@@ -3306,7 +3878,7 @@ export interface TalentModifiers {
 }
 
 export function computeTalentModifiers(
-  player: Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass'>
+  player: Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass'> & Partial<Pick<PlayerState, 'thirdJob'>>
 ): TalentModifiers {
   const mods: TalentModifiers = {
     attackFlat: 0,
@@ -3557,6 +4129,38 @@ export function computeTalentModifiers(
     mods.cooldownReduction += wrdEclipse * 0.05;
   }
 
+  // 3rd Job Keystone Passive stat scaling
+  const keyTemplar = getSkillRank(player, 'key_templar_bulwark');
+  if (keyTemplar > 0) {
+    mods.defenseFlat += keyTemplar * 10;
+    mods.maxHpFlat += keyTemplar * 45;
+  }
+  const keyWarlord = getSkillRank(player, 'key_warlord_momentum');
+  if (keyWarlord > 0) {
+    mods.attackFlat += keyWarlord * 10;
+    mods.critFlat += keyWarlord * 3;
+  }
+  const keyFire = getSkillRank(player, 'key_fire_cascade');
+  if (keyFire > 0) {
+    mods.magicFlat += keyFire * 10;
+    mods.critDamageBonus += keyFire * 0.06;
+  }
+  const keyIce = getSkillRank(player, 'key_ice_resonance');
+  if (keyIce > 0) {
+    mods.magicFlat += keyIce * 10;
+    mods.maxMpFlat += keyIce * 35;
+  }
+  const keyMarksman = getSkillRank(player, 'key_marksman_cadence');
+  if (keyMarksman > 0) {
+    mods.attackFlat += keyMarksman * 10;
+    mods.critDamageBonus += keyMarksman * 0.06;
+  }
+  const keyPathfinder = getSkillRank(player, 'key_pathfinder_reflex');
+  if (keyPathfinder > 0) {
+    mods.attackFlat += keyPathfinder * 9;
+    mods.speedFlat += keyPathfinder * 4;
+  }
+
   // Paragon Mastery (Lv.40–200 endgame ability point sink)
   const pgMight = getSkillRank(player, 'pg_warlord_might');
   if (pgMight > 0) {
@@ -3626,6 +4230,28 @@ export function computeTalentModifiers(
   const sub = player.subClass ? SUBCLASS_DEFS[player.subClass] : undefined;
   if (sub && sub.classId === player.classId) {
     const b = sub.bonuses;
+    mods.attackPct += b.attackPct ?? 0;
+    mods.magicPct += b.magicPct ?? 0;
+    mods.defenseFlat += b.defenseFlat ?? 0;
+    mods.maxHpFlat += b.maxHpFlat ?? 0;
+    mods.maxMpFlat += b.maxMpFlat ?? 0;
+    mods.critFlat += b.critFlat ?? 0;
+    mods.critDamageBonus += b.critDamageBonus ?? 0;
+    mods.speedFlat += b.speedFlat ?? 0;
+    mods.moveSpeedBonus += b.moveSpeedBonus ?? 0;
+    mods.cooldownReduction += b.cooldownReduction ?? 0;
+    mods.shieldPowerPct += b.shieldPowerPct ?? 0;
+    mods.healPowerPct += b.healPowerPct ?? 0;
+    mods.attackRangeBonus += b.attackRangeBonus ?? 0;
+    mods.aoeRadiusBonus += b.aoeRadiusBonus ?? 0;
+    mods.lifeLeechOnCrit += b.lifeLeechOnCrit ?? 0;
+    mods.passiveHpRegen += b.passiveHpRegen ?? 0;
+  }
+
+  // 3rd Job Awakening bonuses (Lv.70+)
+  const third = player.thirdJob ? THIRD_JOB_DEFS[player.thirdJob] : undefined;
+  if (third && third.classId === player.classId && third.requiredSubClass === player.subClass) {
+    const b = third.bonuses;
     mods.attackPct += b.attackPct ?? 0;
     mods.magicPct += b.magicPct ?? 0;
     mods.defenseFlat += b.defenseFlat ?? 0;

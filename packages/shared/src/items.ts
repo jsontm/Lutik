@@ -6,6 +6,7 @@ import type {
   GearSourcePillar,
   ItemInstance,
   ItemTemplate,
+  JobTier,
   LegendaryAspectId,
   Rarity,
   SetBonusId,
@@ -10669,7 +10670,7 @@ const AFFIX_POOL: Array<keyof StatBlock> = ['attack', 'defense', 'magic', 'maxHp
  */
 export function getItemRequiredJobTier(
   item: Pick<ItemInstance, 'templateId' | 'kind' | 'slot' | 'classRestriction' | 'requiredJobTier'>
-): 0 | 1 | 2 {
+): JobTier {
   const tpl = ITEM_TEMPLATES[item.templateId];
   if (tpl?.isBeginnerWeapon) return 0;
   if (item.kind !== 'equipment') return 0;

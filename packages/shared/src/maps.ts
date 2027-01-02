@@ -11,6 +11,7 @@ import type {
   ObeliskState,
   PortalState,
   ResourceNodeState,
+  SubClassId,
   TileType,
   ZoneMapData
 } from './types.js';
@@ -12232,4 +12233,61 @@ export function buildGuildHallMap(
   blueprint.spawns = [{ templateId: 'training_dummy', x: 15, y: 11 }];
   return blueprint;
 }
+
+/**
+ * 1-player Starloom Monolith Mirror Sanctum instance for the Lv.70 3rd Job Awakening Trial.
+ * Exit portal begins locked until the player defeats their awakened Class Phantom boss.
+ */
+export function createThirdJobMirrorTrialMap(
+  zoneId: string,
+  subClass: SubClassId,
+  phantomTemplateId: string,
+  thirdJobName: string
+): ZoneBlueprint {
+  const w = 20;
+  const h = 16;
+  const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+  paintRect(tiles, 3, 3, w - 4, h - 4, 'stone');
+  paintRect(tiles, 6, 4, 13, 11, 'floor_sanctum');
+  paintRect(tiles, 8, 2, 11, 13, 'bridge');
+  // Four Starloom Monolith resonance pillars framing the dueling court
+  tiles[4][4] = 'wall';
+  tiles[4][15] = 'wall';
+  tiles[11][4] = 'wall';
+  tiles[11][15] = 'wall';
+
+  return {
+    map: {
+      id: zoneId,
+      name: `Mirror Sanctum — ${thirdJobName}`,
+      subtitle: 'Lv.70 3rd Job Awakening Trial • Defeat Your Awakened Class Phantom',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      isInstance: true,
+      spawnX: 10,
+      spawnY: 13,
+      tiles,
+      npcs: [],
+      portals: [
+        {
+          id: `portal_mirror_exit_${subClass}`,
+          x: 10,
+          y: 1,
+          label: 'Return to Sunscorched Dunes (Nomad Sage Zahra)',
+          targetZoneId: 'sunscorched_dunes',
+          targetX: 8,
+          targetY: 8,
+          edge: 'north',
+          style: 'orb',
+          locked: true,
+          lockedHint: `Defeat the ${thirdJobName} Phantom to unseal the Starloom Monolith exit!`
+        }
+      ],
+      obelisks: []
+    },
+    spawns: [{ templateId: phantomTemplateId, x: 10, y: 5 }]
+  };
+}
+
 

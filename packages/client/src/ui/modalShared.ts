@@ -135,6 +135,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  THIRD_JOB_UNLOCK_LEVEL,
   TOOL_SKILL_MAP,
   TRIAL_MODIFIER_LIST,
   TRIAL_MOUNT_UNLOCK_WAVE,
@@ -513,6 +514,7 @@ export interface ModalContext {
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
+  showThirdJobAura: boolean;
   showProximitySigns: boolean;
   dayNightCycle: boolean;
   reducedScreenShake: boolean;
@@ -551,6 +553,7 @@ export interface ModalContext {
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
   onToggleWeather: (enabled: boolean) => void;
+  onToggleThirdJobAura: (enabled: boolean) => void;
   onToggleProximitySigns: (enabled: boolean) => void;
   onToggleDayNightCycle: (enabled: boolean) => void;
   onToggleReducedShake: (enabled: boolean) => void;
@@ -939,19 +942,22 @@ export function renderItemClassBadge(
   if (opts.mini) {
     const miniJob =
       reqJobTier > 0
-        ? `<span class="item-req-pill is-job is-job-${reqJobTier} is-mini${jobStateCls}" title="${reqJobTier === 1 ? '1st Job required' : '2nd Job required'}">${reqJobTier === 1 ? '1st' : '2nd'}</span>`
+        ? `<span class="item-req-pill is-job is-job-${reqJobTier} is-mini${jobStateCls}" title="${reqJobTier === 3 ? '3rd Job required' : reqJobTier === 2 ? '2nd Job required' : '1st Job required'}">${reqJobTier === 3 ? '3rd' : reqJobTier === 2 ? '2nd' : '1st'}</span>`
         : '';
     const miniLvl = `<span class="item-req-pill is-lvl is-mini${levelStateCls}" title="Character Level ${minLevel} required">Lv.${minLevel}</span>`;
     return `${classPill}${miniJob}${miniLvl}`;
   }
 
-  const jobLabel = reqJobTier === 2 ? '2nd Job' : reqJobTier === 1 ? '1st Job' : 'Beginner+';
+  const jobLabel =
+    reqJobTier === 3 ? '3rd Job' : reqJobTier === 2 ? '2nd Job' : reqJobTier === 1 ? '1st Job' : 'Beginner+';
   const jobTitle =
-    reqJobTier === 2
-      ? `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}+)`
-      : reqJobTier === 1
-        ? `Requires 1st Job (${meta.classId ? meta.label : 'Class'}, Lv.${FIRST_JOB_UNLOCK_LEVEL}+)`
-        : 'Usable by Beginner (Lv.1+) and higher jobs';
+    reqJobTier === 3
+      ? `Requires 3rd Job Awakening (Lv.${THIRD_JOB_UNLOCK_LEVEL}+)`
+      : reqJobTier === 2
+        ? `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}+)`
+        : reqJobTier === 1
+          ? `Requires 1st Job (${meta.classId ? meta.label : 'Class'}, Lv.${FIRST_JOB_UNLOCK_LEVEL}+)`
+          : 'Usable by Beginner (Lv.1+) and higher jobs';
   const lvlTitle = levelUnmet
     ? `Requires Character Level ${minLevel} (you are Level ${viewerPlayer?.level ?? 1})`
     : `Requires Character Level ${minLevel}`;

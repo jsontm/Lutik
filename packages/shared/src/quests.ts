@@ -13,6 +13,7 @@ import {
   getQuestOfferPromptLabel,
   getQuestStageContinuation
 } from './npcDialogues.js';
+import { SUBCLASS_DEFS } from './skillTree.js';
 import type {
   ClassId,
   MountId,
@@ -26,7 +27,8 @@ import type {
   QuestLength,
   QuestProgressRecord,
   QuestStatus,
-  QuestUnlockId
+  QuestUnlockId,
+  SubClassId
 } from './types.js';
 
 export const JOB_INSTRUCTOR_NPC_BY_CLASS: Record<ClassId, string> = {
@@ -328,6 +330,7 @@ export interface QuestStageDef {
 export interface QuestRequirements {
   minLevel?: number;
   minQuestPoints?: number;
+  subClass?: SubClassId;
   skills?: Partial<Record<SkillKey, number>>;
   completedQuests?: string[];
 }
@@ -8799,6 +8802,477 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['3 Quest Points & 48,000 Hero XP', 'Emberforged Sovereign Mantle & 4× Starlight Bullion', '4,600 Gold']
     },
     completionSummary: 'You felled Ignis-Forged Sovereign Malakor and unlocked the Era 3 Raid Masterwork legacy!'
+  },
+
+  // ============================================================================
+  // LV.70 3RD JOB AWAKENING TRIAL QUESTS (6 SUBCLASS ASCENSIONS)
+  // ============================================================================
+  quest_3rd_job_paladin: {
+    id: 'quest_3rd_job_paladin',
+    order: 5.71,
+    name: 'Awakening of the Starloom Templar',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunscorched Dunes • Lv.70 3rd Job',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes as a Lv.70+ Paladin.',
+    shortSummary:
+      'Attune your Paladin oath with Sir Gareth, defeat the Starloom Templar Phantom inside the solo Mirror Trial, and return to Nomad Sage Zahra to awaken your Lv.70 3rd Job.',
+    requirements: { minLevel: 70, subClass: 'paladin' },
+    acceptDialogue: {
+      greeting:
+        'Your Paladin radiance resonates with the Starloom Monolith buried beneath these dunes! Consult Sir Gareth in Valenhold, enter the solo Mirror Sanctum to vanquish your Starloom Templar Phantom, then return to me for the Rite of Awakening.',
+      acceptLabel: 'Accept: 3rd Job — Awakening of the Starloom Templar',
+      acceptedReply:
+        'Speak with Sir Gareth, defeat the Starloom Templar Phantom inside your Mirror Trial, and return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'attune_gareth_templar',
+        journalEntry:
+          'Nomad Sage Zahra bade me consult Sir Gareth in Valenhold’s Knight Fortress to attune my Starloom Mirror Crest.',
+        objectiveLabel: 'Consult Sir Gareth in Valenhold Knight Fortress',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_instructor_knight',
+          buttonLabel: '[3rd Job] Attune the Starloom Templar Crest',
+          npcReply:
+            'Your shield has weathered every storm since Starfall Isle. Take this Starloom resonance—open your Mirror Trial from the Abilities panel or Zahra and best your Templar Phantom!'
+        }
+      },
+      {
+        id: 'defeat_phantom_templar',
+        journalEntry:
+          'My Mirror Crest is attuned! I must enter the solo Mirror Sanctum Trial and defeat the Starloom Templar Phantom.',
+        objectiveLabel: 'Defeat the Starloom Templar Phantom in the Mirror Trial',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'phantom_templar',
+          count: 1,
+          targetName: 'Starloom Templar Phantom'
+        }
+      },
+      {
+        id: 'rite_zahra_templar',
+        journalEntry:
+          'The Starloom Templar Phantom yielded! I must present my Awakening Seal to Nomad Sage Zahra in Sunscorched Dunes.',
+        objectiveLabel: 'Complete the Rite of Awakening with Nomad Sage Zahra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[3rd Job] Ascend as Starloom Templar',
+          npcReply:
+            'Rise, Starloom Templar! Solar Hammerfall, your 8-player Sanctuary Dome, and the Unbreakable Bulwark keystone are yours!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6000,
+      xp: 75000,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: [
+        '3rd Job Awakening: Starloom Templar (+5 Bonus Ability Points)',
+        'Unlocks Solar Hammerfall, Sanctuary Dome (8P) & Unbreakable Bulwark',
+        '3 Quest Points, 75,000 Hero XP & 6,000 Gold'
+      ]
+    },
+    completionSummary: 'You ascended to Lv.70 3rd Job: Starloom Templar!'
+  },
+
+  quest_3rd_job_berserker: {
+    id: 'quest_3rd_job_berserker',
+    order: 5.72,
+    name: 'Awakening of the Crimson Warlord',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunscorched Dunes • Lv.70 3rd Job',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes as a Lv.70+ Berserker.',
+    shortSummary:
+      'Attune your Berserker fury with Sir Gareth, defeat the Crimson Warlord Phantom inside the solo Mirror Trial, and return to Nomad Sage Zahra to awaken your Lv.70 3rd Job.',
+    requirements: { minLevel: 70, subClass: 'berserker' },
+    acceptDialogue: {
+      greeting:
+        'Your Berserker bloodlust shakes the Starloom Monolith itself! Speak with Sir Gareth in Valenhold, overcome your Crimson Warlord Phantom in the Mirror Sanctum, then return to me to seal your Awakening.',
+      acceptLabel: 'Accept: 3rd Job — Awakening of the Crimson Warlord',
+      acceptedReply:
+        'Speak with Sir Gareth, defeat the Crimson Warlord Phantom inside your Mirror Trial, and return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'attune_gareth_warlord',
+        journalEntry:
+          'Nomad Sage Zahra bade me consult Sir Gareth in Valenhold’s Knight Fortress to focus my Berserker rage into a Mirror Crest.',
+        objectiveLabel: 'Consult Sir Gareth in Valenhold Knight Fortress',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_instructor_knight',
+          buttonLabel: '[3rd Job] Attune the Crimson Warlord Crest',
+          npcReply:
+            'Raw fury breaks iron; disciplined fury breaks sovereigns. Enter your Mirror Trial and prove you command the Crimson Warlord within!'
+        }
+      },
+      {
+        id: 'defeat_phantom_warlord',
+        journalEntry:
+          'My Mirror Crest burns bright! I must enter the solo Mirror Sanctum Trial and defeat the Crimson Warlord Phantom.',
+        objectiveLabel: 'Defeat the Crimson Warlord Phantom in the Mirror Trial',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'phantom_warlord',
+          count: 1,
+          targetName: 'Crimson Warlord Phantom'
+        }
+      },
+      {
+        id: 'rite_zahra_warlord',
+        journalEntry:
+          'The Crimson Warlord Phantom fell! I must return to Nomad Sage Zahra in Sunscorched Dunes for the Rite of Awakening.',
+        objectiveLabel: 'Complete the Rite of Awakening with Nomad Sage Zahra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[3rd Job] Ascend as Crimson Warlord',
+          npcReply:
+            'Rise, Crimson Warlord! Sunder Earth, Avatar of Fury, and Blood-Forged Momentum now answer your blade!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6000,
+      xp: 75000,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: [
+        '3rd Job Awakening: Crimson Warlord (+5 Bonus Ability Points)',
+        'Unlocks Sunder Earth, Avatar of Fury & Blood-Forged Momentum',
+        '3 Quest Points, 75,000 Hero XP & 6,000 Gold'
+      ]
+    },
+    completionSummary: 'You ascended to Lv.70 3rd Job: Crimson Warlord!'
+  },
+
+  quest_3rd_job_pyromancer: {
+    id: 'quest_3rd_job_pyromancer',
+    order: 5.73,
+    name: 'Awakening of the Solar Archmage',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunscorched Dunes • Lv.70 3rd Job',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes as a Lv.70+ Pyromancer.',
+    shortSummary:
+      'Consult Archmage Selene in Valenhold, defeat the Solar Archmage Phantom inside the solo Mirror Trial, and return to Nomad Sage Zahra to awaken your Lv.70 3rd Job.',
+    requirements: { minLevel: 70, subClass: 'pyromancer' },
+    acceptDialogue: {
+      greeting:
+        'The desert sun bends toward your Pyromancer flame! Seek Archmage Selene in Valenhold, vanquish the Solar Archmage Phantom inside the Mirror Sanctum, and return to me to awaken the Sunspire’s fire.',
+      acceptLabel: 'Accept: 3rd Job — Awakening of the Solar Archmage',
+      acceptedReply:
+        'Speak with Archmage Selene, defeat the Solar Archmage Phantom inside your Mirror Trial, and return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'attune_selene_fire',
+        journalEntry:
+          'Nomad Sage Zahra asked me to consult Archmage Selene inside Valenhold’s Arcane Tower to attune my Solar Mirror Crest.',
+        objectiveLabel: 'Consult Archmage Selene in Valenhold Arcane Tower',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_instructor_wizard',
+          buttonLabel: '[3rd Job] Attune the Solar Archmage Crest',
+          npcReply:
+            'Your embercraft now rivals the First Guilds! Step into the Mirror Sanctum and outshine your Solar Archmage Phantom!'
+        }
+      },
+      {
+        id: 'defeat_phantom_fire',
+        journalEntry:
+          'My Solar Crest is attuned! I must enter the solo Mirror Sanctum Trial and defeat the Solar Archmage Phantom.',
+        objectiveLabel: 'Defeat the Solar Archmage Phantom in the Mirror Trial',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'phantom_archmage_fire',
+          count: 1,
+          targetName: 'Solar Archmage Phantom'
+        }
+      },
+      {
+        id: 'rite_zahra_fire',
+        journalEntry:
+          'The Solar Archmage Phantom collapsed into ash! I must return to Nomad Sage Zahra in Sunscorched Dunes.',
+        objectiveLabel: 'Complete the Rite of Awakening with Nomad Sage Zahra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[3rd Job] Ascend as Solar Archmage',
+          npcReply:
+            'Rise, Solar Archmage! Supernova Pillar, Solar Singularity, and Thermal Cascade blaze at your command!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6000,
+      xp: 75000,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: [
+        '3rd Job Awakening: Solar Archmage (+5 Bonus Ability Points)',
+        'Unlocks Supernova Pillar, Solar Singularity & Thermal Cascade',
+        '3 Quest Points, 75,000 Hero XP & 6,000 Gold'
+      ]
+    },
+    completionSummary: 'You ascended to Lv.70 3rd Job: Solar Archmage!'
+  },
+
+  quest_3rd_job_cryomancer: {
+    id: 'quest_3rd_job_cryomancer',
+    order: 5.74,
+    name: 'Awakening of the Glacial Archmage',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunscorched Dunes • Lv.70 3rd Job',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes as a Lv.70+ Cryomancer.',
+    shortSummary:
+      'Consult Archmage Selene in Valenhold, defeat the Glacial Archmage Phantom inside the solo Mirror Trial, and return to Nomad Sage Zahra to awaken your Lv.70 3rd Job.',
+    requirements: { minLevel: 70, subClass: 'cryomancer' },
+    acceptDialogue: {
+      greeting:
+        'Even under scorching dunes, your Cryomancer rime freezes the desert air! Consult Archmage Selene in Valenhold, conquer the Glacial Archmage Phantom in the Mirror Sanctum, then return to me.',
+      acceptLabel: 'Accept: 3rd Job — Awakening of the Glacial Archmage',
+      acceptedReply:
+        'Speak with Archmage Selene, defeat the Glacial Archmage Phantom inside your Mirror Trial, and return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'attune_selene_ice',
+        journalEntry:
+          'Nomad Sage Zahra asked me to consult Archmage Selene in Valenhold’s Arcane Tower to attune my Glacial Mirror Crest.',
+        objectiveLabel: 'Consult Archmage Selene in Valenhold Arcane Tower',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_instructor_wizard',
+          buttonLabel: '[3rd Job] Attune the Glacial Archmage Crest',
+          npcReply:
+            'Stillness is the sharpest spell of all. Enter your Mirror Trial and shatter the Glacial Archmage Phantom!'
+        }
+      },
+      {
+        id: 'defeat_phantom_ice',
+        journalEntry:
+          'My Glacial Crest hums with starlight frost! I must defeat the Glacial Archmage Phantom inside the solo Mirror Trial.',
+        objectiveLabel: 'Defeat the Glacial Archmage Phantom in the Mirror Trial',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'phantom_archmage_ice',
+          count: 1,
+          targetName: 'Glacial Archmage Phantom'
+        }
+      },
+      {
+        id: 'rite_zahra_ice',
+        journalEntry:
+          'The Glacial Archmage Phantom shattered! I must return to Nomad Sage Zahra in Sunscorched Dunes.',
+        objectiveLabel: 'Complete the Rite of Awakening with Nomad Sage Zahra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[3rd Job] Ascend as Glacial Archmage',
+          npcReply:
+            'Rise, Glacial Archmage! Absolute Zero Lance, 8-player Rime Tempest, and Shatter Resonance are yours!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6000,
+      xp: 75000,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: [
+        '3rd Job Awakening: Glacial Archmage (+5 Bonus Ability Points)',
+        'Unlocks Absolute Zero Lance, Rime Tempest (8P) & Shatter Resonance',
+        '3 Quest Points, 75,000 Hero XP & 6,000 Gold'
+      ]
+    },
+    completionSummary: 'You ascended to Lv.70 3rd Job: Glacial Archmage!'
+  },
+
+  quest_3rd_job_sniper: {
+    id: 'quest_3rd_job_sniper',
+    order: 5.75,
+    name: 'Awakening of the Starlight Marksman',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunscorched Dunes • Lv.70 3rd Job',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes as a Lv.70+ Marksman (Sniper).',
+    shortSummary:
+      'Consult Huntmaster Cael in Valenhold, defeat the Starlight Marksman Phantom inside the solo Mirror Trial, and return to Nomad Sage Zahra to awaken your Lv.70 3rd Job.',
+    requirements: { minLevel: 70, subClass: 'sniper' },
+    acceptDialogue: {
+      greeting:
+        'Your eye sees straight through desert mirages! Consult Huntmaster Cael in Valenhold, duel your Starlight Marksman Phantom in the Mirror Sanctum, and return to me to seal your 3rd Job Awakening.',
+      acceptLabel: 'Accept: 3rd Job — Awakening of the Starlight Marksman',
+      acceptedReply:
+        'Speak with Huntmaster Cael, defeat the Starlight Marksman Phantom inside your Mirror Trial, and return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'attune_cael_marksman',
+        journalEntry:
+          'Nomad Sage Zahra asked me to consult Huntmaster Cael in Valenhold’s Bowman Lodge to attune my Starlight Mirror Crest.',
+        objectiveLabel: 'Consult Huntmaster Cael in Valenhold Bowman Lodge',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_instructor_ranger',
+          buttonLabel: '[3rd Job] Attune the Starlight Marksman Crest',
+          npcReply:
+            'Steady breath, steady draw. Step into the Mirror Sanctum and outshoot your Starlight Marksman Phantom!'
+        }
+      },
+      {
+        id: 'defeat_phantom_marksman',
+        journalEntry:
+          'My Mirror Crest is sighted! I must defeat the Starlight Marksman Phantom inside the solo Mirror Trial.',
+        objectiveLabel: 'Defeat the Starlight Marksman Phantom in the Mirror Trial',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'phantom_marksman',
+          count: 1,
+          targetName: 'Starlight Marksman Phantom'
+        }
+      },
+      {
+        id: 'rite_zahra_marksman',
+        journalEntry:
+          'The Starlight Marksman Phantom yielded! I must return to Nomad Sage Zahra in Sunscorched Dunes.',
+        objectiveLabel: 'Complete the Rite of Awakening with Nomad Sage Zahra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[3rd Job] Ascend as Starlight Marksman',
+          npcReply:
+            'Rise, Starlight Marksman! Piercing Starbolt, 8-player True-Sight Volley, and Ballistic Cadence are yours!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6000,
+      xp: 75000,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: [
+        '3rd Job Awakening: Starlight Marksman (+5 Bonus Ability Points)',
+        'Unlocks Piercing Starbolt, True-Sight Volley (8P) & Ballistic Cadence',
+        '3 Quest Points, 75,000 Hero XP & 6,000 Gold'
+      ]
+    },
+    completionSummary: 'You ascended to Lv.70 3rd Job: Starlight Marksman!'
+  },
+
+  quest_3rd_job_warden: {
+    id: 'quest_3rd_job_warden',
+    order: 5.76,
+    name: 'Awakening of the Eclipse Pathfinder',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunscorched Dunes • Lv.70 3rd Job',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes as a Lv.70+ Shadow Warden.',
+    shortSummary:
+      'Consult Huntmaster Cael in Valenhold, defeat the Eclipse Pathfinder Phantom inside the solo Mirror Trial, and return to Nomad Sage Zahra to awaken your Lv.70 3rd Job.',
+    requirements: { minLevel: 70, subClass: 'warden' },
+    acceptDialogue: {
+      greeting:
+        'You walk the dunes like a whisper on the gale! Consult Huntmaster Cael in Valenhold, conquer your Eclipse Pathfinder Phantom in the Mirror Sanctum, and return to me to claim your 3rd Job Awakening.',
+      acceptLabel: 'Accept: 3rd Job — Awakening of the Eclipse Pathfinder',
+      acceptedReply:
+        'Speak with Huntmaster Cael, defeat the Eclipse Pathfinder Phantom inside your Mirror Trial, and return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'attune_cael_pathfinder',
+        journalEntry:
+          'Nomad Sage Zahra asked me to consult Huntmaster Cael in Valenhold’s Bowman Lodge to attune my Eclipse Mirror Crest.',
+        objectiveLabel: 'Consult Huntmaster Cael in Valenhold Bowman Lodge',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_instructor_ranger',
+          buttonLabel: '[3rd Job] Attune the Eclipse Pathfinder Crest',
+          npcReply:
+            'No trail outruns you now. Enter your Mirror Sanctum and claim the mantle of Eclipse Pathfinder!'
+        }
+      },
+      {
+        id: 'defeat_phantom_pathfinder',
+        journalEntry:
+          'My Eclipse Crest pulses! I must defeat the Eclipse Pathfinder Phantom inside the solo Mirror Trial.',
+        objectiveLabel: 'Defeat the Eclipse Pathfinder Phantom in the Mirror Trial',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'phantom_pathfinder',
+          count: 1,
+          targetName: 'Eclipse Pathfinder Phantom'
+        }
+      },
+      {
+        id: 'rite_zahra_pathfinder',
+        journalEntry:
+          'The Eclipse Pathfinder Phantom fell! I must return to Nomad Sage Zahra in Sunscorched Dunes.',
+        objectiveLabel: 'Complete the Rite of Awakening with Nomad Sage Zahra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[3rd Job] Ascend as Eclipse Pathfinder',
+          npcReply:
+            'Rise, Eclipse Pathfinder! Blightstorm Arrows, 8-player Gale Banner, and Shadow-Step Reflex are yours!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6000,
+      xp: 75000,
+      items: [{ templateId: 'starlight_stone', quantity: 5 }],
+      summaryLines: [
+        '3rd Job Awakening: Eclipse Pathfinder (+5 Bonus Ability Points)',
+        'Unlocks Blightstorm Arrows, Gale Banner (8P) & Shadow-Step Reflex',
+        '3 Quest Points, 75,000 Hero XP & 6,000 Gold'
+      ]
+    },
+    completionSummary: 'You ascended to Lv.70 3rd Job: Eclipse Pathfinder!'
   }
 };
 
@@ -9150,7 +9624,7 @@ export function getRequiredQuestUnlockForTemplate(_templateId: string): QuestUnl
 }
 
 export function checkQuestRequirements(
-  player: Pick<PlayerState, 'level' | 'skills' | 'quests'>,
+  player: Pick<PlayerState, 'level' | 'skills' | 'quests'> & Partial<Pick<PlayerState, 'subClass'>>,
   quest: QuestDefinition
 ): { met: boolean; checks: Array<{ label: string; met: boolean }> } {
   const checks: Array<{ label: string; met: boolean }> = [];
@@ -9160,6 +9634,13 @@ export function checkQuestRequirements(
     checks.push({
       label: `Combat Level ${req.minLevel}`,
       met: player.level >= req.minLevel
+    });
+  }
+  if (req.subClass) {
+    const subName = SUBCLASS_DEFS[req.subClass]?.name ?? req.subClass;
+    checks.push({
+      label: `2nd Job: ${subName}`,
+      met: player.subClass === req.subClass
     });
   }
   if (req.minQuestPoints && req.minQuestPoints > 0) {

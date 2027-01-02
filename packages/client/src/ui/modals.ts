@@ -198,6 +198,11 @@ import {
   STARFALL_CHAPTER_META,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  THIRD_JOB_BONUS_SP,
+  THIRD_JOB_DEFS,
+  THIRD_JOB_UNLOCK_LEVEL,
+  getThirdJobForSubClass,
+  getThirdJobSpellsForClass,
   TOOL_SKILL_MAP,
   TRIAL_MODIFIER_LIST,
   TRIAL_MOUNT_UNLOCK_WAVE,
@@ -1347,11 +1352,13 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
             <div class="paperdoll-stage-head">
               <strong class="paperdoll-hero-name">${player.isModerator ? `<span class="mod-name-badge" title="Lutik Moderator">${pixelIconHtml('mod_badge', 'px-icon-xs')}</span> ` : ''}${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}${player.isModerator ? ' <span class="mod-pill" title="Lutik Moderator">MOD</span>' : ''}</strong>
               <span class="paperdoll-hero-sub">Lv.${player.level}<span style="opacity:0.65;">/${MAX_CHARACTER_LEVEL}</span> ${
-                subDef
-                  ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
-                  : getPlayerJobTier(player) === 0
-                    ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
-                    : esc(cls.name)
+                player.thirdJob && THIRD_JOB_DEFS[player.thirdJob]
+                  ? `<span style="color:${THIRD_JOB_DEFS[player.thirdJob].color}; font-weight:700;">${esc(THIRD_JOB_DEFS[player.thirdJob].crestGlyph)} ${esc(THIRD_JOB_DEFS[player.thirdJob].name)}</span>`
+                  : subDef
+                    ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
+                    : getPlayerJobTier(player) === 0
+                      ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
+                      : esc(cls.name)
               } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
               <div class="char-era-strip">
                 <span class="char-era-pill" style="border-color:${prog.era.color}66; color:${prog.era.color};">Era ${prog.era.era} · ${esc(prog.era.name)}</span>
@@ -3739,7 +3746,20 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const beginnerSpells = getBeginnerSpells();
   const firstJobSpells = getFirstJobSpellsForClass(player.classId);
   const secondJobSpells = getSecondJobSpellsForClass(player.classId, player.subClass);
-  const allVisibleSpells: SpellDef[] = [...beginnerSpells, ...firstJobSpells, ...secondJobSpells];
+  const thirdDef = player.thirdJob
+    ? THIRD_JOB_DEFS[player.thirdJob]
+    : getThirdJobForSubClass(player.subClass);
+  const thirdJobSpells = getThirdJobSpellsForClass(player.classId, thirdDef?.id ?? player.thirdJob);
+  const mirrorTrialCleared = Boolean(
+    player.questFlags?.third_job_mirror_cleared ||
+      (player.subClass && player.questFlags?.[`third_job_mirror_cleared_${player.subClass}`])
+  );
+  const allVisibleSpells: SpellDef[] = [
+    ...beginnerSpells,
+    ...firstJobSpells,
+    ...secondJobSpells,
+    ...thirdJobSpells
+  ];
   const equippedBasic = getEquippedBasicAttack(player);
   const equippedMainSpell = getEquippedMainSpell(player);
   const effectiveBasic = getEffectiveBasicAttack(player);
@@ -3759,12 +3779,19 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const currentEntry = bars[selBar]?.[selSlot] ?? '';
 
   const getSpellLockReason = (sp: SpellDef): string => {
-    const tier = sp.jobTier ?? (sp.classId === 'beginner' ? 0 : sp.requiredSubClass ? 2 : 1);
+    const tier =
+      sp.jobTier ?? (sp.classId === 'beginner' ? 0 : sp.requiredThirdJob ? 3 : sp.requiredSubClass ? 2 : 1);
     if (tier === 1 && jobTier < 1) {
       return `1st Job (${cls.name}) • Lv.${sp.unlockLevel}`;
     }
     if (tier === 2 && !player.subClass) {
       return `2nd Job • Lv.${SUBCLASS_UNLOCK_LEVEL}`;
+    }
+    if (tier === 3 && !player.thirdJob) {
+      return `3rd Job Awakening • Lv.${THIRD_JOB_UNLOCK_LEVEL}`;
+    }
+    if (sp.requiredThirdJob && sp.requiredThirdJob !== player.thirdJob) {
+      return `${THIRD_JOB_DEFS[sp.requiredThirdJob].name} 3rd Job`;
     }
     if (sp.requiredSubClass && sp.requiredSubClass !== player.subClass) {
       return `${SUBCLASS_DEFS[sp.requiredSubClass].name} 2nd Job`;
@@ -3786,25 +3813,29 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   };
 
   const getBasicTierLabel = (tier: JobTier): string =>
-    tier === 0 ? 'Starter' : tier === 1 ? '1st Job' : '2nd Job';
+    tier === 0 ? 'Starter' : tier === 1 ? '1st Job' : tier === 2 ? '2nd Job' : '3rd Job';
 
   const getSpellKindTag = (sp: SpellDef): string =>
     isMovementSlotSpell(sp)
       ? '<span class="spell-role-tag tag-move">Dodge / Move</span>'
-      : sp.isSpammable
-        ? '<span class="spell-role-tag tag-spam">Main OK</span>'
-        : sp.kind === 'party_buff'
-          ? '<span class="spell-role-tag tag-party">Party Buff</span>'
-          : sp.kind === 'aura_circle'
-            ? '<span class="spell-role-tag tag-circle">Ground Aura</span>'
-            : sp.kind === 'self_buff'
-              ? '<span class="spell-role-tag tag-self">Self Buff</span>'
-              : '';
+      : sp.raidWide
+        ? '<span class="spell-role-tag tag-party">8P Raid</span>'
+        : sp.isSpammable
+          ? '<span class="spell-role-tag tag-spam">Main OK</span>'
+          : sp.kind === 'party_buff'
+            ? '<span class="spell-role-tag tag-party">Party Buff</span>'
+            : sp.kind === 'aura_circle'
+              ? '<span class="spell-role-tag tag-circle">Ground Aura</span>'
+              : sp.kind === 'self_buff'
+                ? '<span class="spell-role-tag tag-self">Self Buff</span>'
+                : '';
 
-  const getSpellSubTag = (sp: Pick<SpellDef, 'requiredSubClass'>): string =>
-    sp.requiredSubClass
-      ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].name)}</span>`
-      : '';
+  const getSpellSubTag = (sp: Pick<SpellDef, 'requiredSubClass' | 'requiredThirdJob'>): string =>
+    sp.requiredThirdJob && THIRD_JOB_DEFS[sp.requiredThirdJob]
+      ? `<span class="spell-role-tag tag-job" style="border-color:${THIRD_JOB_DEFS[sp.requiredThirdJob].color}88; color:${THIRD_JOB_DEFS[sp.requiredThirdJob].color}">${esc(THIRD_JOB_DEFS[sp.requiredThirdJob].crestGlyph)} ${esc(THIRD_JOB_DEFS[sp.requiredThirdJob].name)}</span>`
+      : sp.requiredSubClass
+        ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].name)}</span>`
+        : '';
 
   const jobSections: Array<{
     key: string;
@@ -3853,6 +3884,26 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                   : `<span class="ab-job-pill is-locked">Lv.${SUBCLASS_UNLOCK_LEVEL} Required</span>`,
             basicAttacks: classBasicAttacks.filter((a) => a.jobTier === 2),
             spells: secondJobSpells
+          }
+        ]
+      : []),
+    ...(player.level >= 50 || jobTier >= 3 || Boolean(player.thirdJob)
+      ? [
+          {
+            key: 'job3' as const,
+            title: `3rd Job — ${thirdDef ? `${thirdDef.crestGlyph} ${thirdDef.name}` : 'Awakening'}`,
+            subtitle: `Lv.${THIRD_JOB_UNLOCK_LEVEL}+ • Starloom Monolith`,
+            accent: thirdDef ? thirdDef.color : '#fde047',
+            statusHtml:
+              player.thirdJob
+                ? '<span class="ab-job-pill is-unlocked">Awakened ✦</span>'
+                : jobTier >= 2 && player.level >= THIRD_JOB_UNLOCK_LEVEL
+                  ? mirrorTrialCleared
+                    ? `<button type="button" class="btn-primary btn-xs" data-awaken-third-job="1">Awaken 3rd Job (+${THIRD_JOB_BONUS_SP} Ability Points)</button>`
+                    : `<button type="button" class="btn-primary btn-xs" data-start-third-trial="1">Enter Mirror Trial</button>`
+                  : `<span class="ab-job-pill is-locked">Lv.${THIRD_JOB_UNLOCK_LEVEL} Required</span>`,
+            basicAttacks: [],
+            spells: thirdJobSpells
           }
         ]
       : [])
@@ -4558,6 +4609,20 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     });
   });
 
+  container.querySelectorAll<HTMLButtonElement>('[data-start-third-trial]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('spells');
+      ctx.send({ type: 'start_third_job_trial' });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-awaken-third-job]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('spells');
+      ctx.send({ type: 'awaken_third_job' });
+    });
+  });
+
   container.querySelectorAll<HTMLButtonElement>('[data-select-bar-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.selectBarTab!);
@@ -4720,6 +4785,9 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
   const jobTier = getPlayerJobTier(player);
   const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
+  const thirdDef = player.thirdJob
+    ? THIRD_JOB_DEFS[player.thirdJob]
+    : getThirdJobForSubClass(player.subClass);
   const spScroll = player.inventory.find((i) => i.templateId === 'sp_reset_scroll');
 
   if (lastTreePlayerId !== player.id) {
@@ -4729,8 +4797,9 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
 
   const tier1Locked = jobTier < 1;
   const tier2Locked = jobTier < 2 || !subDef;
+  const tier3Locked = jobTier < 3 || !player.thirdJob;
   const paragonLocked = tier2Locked || player.level < PARAGON_UNLOCK_LEVEL;
-  const maxUnlockedTier: JobTier = !tier2Locked ? 2 : !tier1Locked ? 1 : 0;
+  const maxUnlockedTier: JobTier = !tier3Locked ? 3 : !tier2Locked ? 2 : !tier1Locked ? 1 : 0;
 
   const spent0 = getTierPointsSpent(player, 0);
   const max0 = getTierMaxPoints(player.classId, 0);
@@ -4738,15 +4807,22 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   const max1 = getTierMaxPoints(player.classId, 1);
   const spent2 = getTierPointsSpent(player, 2);
   const max2 = subDef ? getTierMaxPoints(player.classId, 2, subDef.id) : 21;
+  const spent3 = getTierPointsSpent(player, 3);
+  const max3 = player.thirdJob ? getTierMaxPoints(player.classId, 3, player.subClass, player.thirdJob) : 9;
   const spentParagon = getParagonPointsSpent(player);
   const maxParagon = getParagonMaxPoints();
 
   const tier1PointGate = !tier1Locked ? getPriorTierPointGate(player, 1) : { blocked: false };
   const tier2PointGate = !tier2Locked ? getPriorTierPointGate(player, 2) : { blocked: false };
+  const tier3PointGate = !tier3Locked ? getPriorTierPointGate(player, 3) : { blocked: false };
   const paragonPointGate = !paragonLocked ? getParagonPointGate(player) : { blocked: false };
 
   const defaultTab: JobTier | 'paragon' =
-    !paragonLocked && !paragonPointGate.blocked ? 'paragon' : maxUnlockedTier;
+    !tier3Locked && !tier3PointGate.blocked && spent3 < max3
+      ? 3
+      : !paragonLocked && !paragonPointGate.blocked
+        ? 'paragon'
+        : maxUnlockedTier;
   let activeTreeTab: JobTier | 'paragon' = treeTierTab ?? defaultTab;
   if (activeTreeTab === 'paragon' && paragonLocked) {
     activeTreeTab = maxUnlockedTier;
@@ -4767,10 +4843,22 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   const starterBranches = getSkillBranchesForTier(player.classId, 0);
   const firstJobBranches = getSkillBranchesForTier(player.classId, 1);
   const secondJobBranches = getSkillBranchesForTier(player.classId, 2, player.subClass);
-  const allVisibleBranches = [...starterBranches, ...firstJobBranches, ...secondJobBranches];
+  const thirdJobBranches = getSkillBranchesForTier(player.classId, 3, player.subClass, player.thirdJob);
+  const allVisibleBranches = [
+    ...starterBranches,
+    ...firstJobBranches,
+    ...secondJobBranches,
+    ...thirdJobBranches
+  ];
   const tierBranches =
-    activeTreeTab === 0 ? starterBranches : activeTreeTab === 1 ? firstJobBranches : secondJobBranches;
-  const allNodes = getSkillNodesForClass(player.classId, player.subClass);
+    activeTreeTab === 0
+      ? starterBranches
+      : activeTreeTab === 1
+        ? firstJobBranches
+        : activeTreeTab === 2
+          ? secondJobBranches
+          : thirdJobBranches;
+  const allNodes = getSkillNodesForClass(player.classId, player.subClass, player.thirdJob);
 
   const openTreeNodeTooltip = (nodeId: string, anchorEl: HTMLElement): void => {
     const pNode = PARAGON_NODES.find((n) => n.id === nodeId);
@@ -4862,12 +4950,19 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
       : undefined;
     const lockedByRival = Boolean(rival && rank === 0 && getSkillRank(player, rival.id) > 0);
     const spentInBranch = getBranchPointsSpent(player, node.branchId);
-    const kindLabel = node.kind === 'mutator' ? 'MUTATOR RUNE' : node.kind === 'passive' ? 'PASSIVE' : 'MASTERY';
+    const isKeystone = node.id.startsWith('key_');
+    const kindLabel = isKeystone
+      ? '3RD JOB KEYSTONE'
+      : node.kind === 'mutator'
+        ? 'MUTATOR RUNE'
+        : node.kind === 'passive'
+          ? 'PASSIVE'
+          : 'MASTERY';
     const pips = Array.from(
       { length: node.maxRank },
       (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`
     ).join('');
-    const isFirstNode = node.kind === 'mastery' || node.reqBranchPoints === 0;
+    const isFirstNode = !isKeystone && (node.kind === 'mastery' || node.reqBranchPoints === 0);
     const linkedSpell = isFirstNode ? (SPELLS[node.spellId ?? br?.spellId ?? ''] ?? null) : null;
     const abilityDescHtml = linkedSpell
       ? `
@@ -4894,7 +4989,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
             <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
           </div>
           <div class="equip-tooltip-badges">
-            <span class="item-rarity-pill" style="color:${node.kind === 'mutator' ? '#f4b860' : node.kind === 'passive' ? '#7dd3fc' : '#fde68a'};">${kindLabel}</span>
+            <span class="item-rarity-pill" style="color:${isKeystone ? '#fde047' : node.kind === 'mutator' ? '#f4b860' : node.kind === 'passive' ? '#7dd3fc' : '#fde68a'};">${kindLabel}</span>
             <span class="item-rarity-pill">Rank ${rank}/${node.maxRank}</span>
             ${br ? `<span class="item-rarity-pill">${esc(br.name)}</span>` : ''}
           </div>
@@ -4905,7 +5000,9 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         <span class="tree-tt-req${spentInBranch >= node.reqBranchPoints ? ' is-met' : ''}">${
           node.reqBranchPoints > 0
             ? `1 pt/rank • Req ${node.reqBranchPoints} pt${node.reqBranchPoints === 1 ? '' : 's'} (${spentInBranch}/${node.reqBranchPoints})`
-            : '1 pt/rank • Base Tier'
+            : isKeystone
+              ? '1 pt/rank • Awakening Keystone'
+              : '1 pt/rank • Base Tier'
         }</span>
       </div>
       ${abilityDescHtml}
@@ -5029,16 +5126,19 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
 
           const lockedByJob = br.jobTier > jobTier;
           const lockedBySub = Boolean(br.requiredSubClass && br.requiredSubClass !== player.subClass);
+          const lockedByThird = Boolean(br.requiredThirdJob && br.requiredThirdJob !== player.thirdJob);
           const lockedByLevel = (br.unlockLevel ?? 1) > player.level;
-          const branchLocked = lockedByJob || lockedBySub || lockedByLevel || activeTierGate.blocked;
+          const branchLocked = lockedByJob || lockedBySub || lockedByThird || lockedByLevel || activeTierGate.blocked;
 
           const branchPillHtml = lockedByJob
-            ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : '2nd Job'}</span>`
-            : lockedBySub && br.requiredSubClass
-              ? `<span class="branch-pts-pill is-locked">${esc(SUBCLASS_DEFS[br.requiredSubClass].badge)}</span>`
-              : lockedByLevel
-                ? `<span class="branch-pts-pill is-locked">Lv.${br.unlockLevel}</span>`
-                : `<span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>`;
+            ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : br.jobTier === 2 ? '2nd Job' : '3rd Job'}</span>`
+            : lockedByThird && br.requiredThirdJob
+              ? `<span class="branch-pts-pill is-locked">${esc(THIRD_JOB_DEFS[br.requiredThirdJob].badge)}</span>`
+              : lockedBySub && br.requiredSubClass
+                ? `<span class="branch-pts-pill is-locked">${esc(SUBCLASS_DEFS[br.requiredSubClass].badge)}</span>`
+                : lockedByLevel
+                  ? `<span class="branch-pts-pill is-locked">Lv.${br.unlockLevel}</span>`
+                  : `<span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>`;
 
           const masteryRank = mastery ? getSkillRank(player, mastery.id) : 0;
           const mutLeftRank = mutLeft ? getSkillRank(player, mutLeft.id) : 0;
@@ -5133,6 +5233,25 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
               </button>`;
           };
 
+          const singleNode = nodes.length === 1 && !mutLeft && !mutRight ? nodes[0] : null;
+          if (singleNode) {
+            const singleRank = getSkillRank(player, singleNode.id);
+            const singleIsKeystone = singleNode.id.startsWith('key_');
+            return `
+              <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
+                <div class="ability-tree-branch-head">
+                  <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
+                  ${branchPillHtml}
+                </div>
+                <div class="ability-tree-stage" style="min-height:132px;">
+                  <svg class="ability-tree-edges" viewBox="0 0 160 140" preserveAspectRatio="none" aria-hidden="true">
+                    <circle cx="80" cy="64" r="38" fill="none" stroke="${br.accent}" stroke-opacity="${singleRank > 0 ? '0.45' : '0.18'}" stroke-width="2" stroke-dasharray="${singleIsKeystone ? '5 4' : 'none'}" />
+                  </svg>
+                  ${renderTreeNode(singleNode, 50, 46)}
+                </div>
+              </div>`;
+          }
+
           return `
             <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
               <div class="ability-tree-branch-head">
@@ -5169,7 +5288,35 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         ? 'Starter Trees (Lv.1–9) • 20 pts max'
         : activeTreeTab === 1
           ? `${cls.name} 1st Job Trees (Lv.10–29) • 42 pts max`
-          : `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30–39) • ${max2} pts max`;
+          : activeTreeTab === 2
+            ? `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30–39) • ${max2} pts max`
+            : `${thirdDef ? `${thirdDef.crestGlyph} ${thirdDef.name}` : '3rd Job'} Awakening Trees (Lv.${THIRD_JOB_UNLOCK_LEVEL}+) • ${max3} pts max`;
+
+  const canChallengeMirror = jobTier === 2 && player.level >= THIRD_JOB_UNLOCK_LEVEL && !player.thirdJob && Boolean(thirdDef);
+  const mirrorClearedFlag = Boolean(
+    player.questFlags?.third_job_mirror_cleared ||
+      (player.subClass && player.questFlags?.[`third_job_mirror_cleared_${player.subClass}`])
+  );
+  const thirdJobCtaHtml = canChallengeMirror && thirdDef
+    ? `
+      <div class="talents-banner" style="border-color:${thirdDef.color}88; margin-bottom:8px;">
+        <div>
+          <div class="talents-banner-title" style="color:${thirdDef.color};">${esc(thirdDef.crestGlyph)} 3rd Job Awakening Ready: ${esc(thirdDef.name)}</div>
+          <div class="talents-banner-sub">${
+            mirrorClearedFlag
+              ? `Mirror Trial conquered! Awaken now to claim +${THIRD_JOB_BONUS_SP} Ability Points, 2 Lv.${THIRD_JOB_UNLOCK_LEVEL} abilities, and the ${esc(thirdDef.keystoneName)} keystone.`
+              : `Enter the Starloom Mirror Sanctum to duel your ${esc(thirdDef.name)} Phantom and unlock your Lv.${THIRD_JOB_UNLOCK_LEVEL} 3rd Job!`
+          }</div>
+        </div>
+        <div class="talents-banner-actions">
+          ${
+            mirrorClearedFlag
+              ? `<button type="button" class="btn-primary btn-xs" data-awaken-third-job="1">Awaken 3rd Job (+${THIRD_JOB_BONUS_SP} Ability Points)</button>`
+              : `<button type="button" class="btn-primary btn-xs" data-start-third-trial="1">Enter Mirror Trial</button>`
+          }
+        </div>
+      </div>`
+    : '';
 
   const gateOverlayHtml = activeTierGate.blocked
     ? `
@@ -5188,6 +5335,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   container.innerHTML = `
     ${tabsHtml}
     <div class="talents-body">
+      ${thirdJobCtaHtml}
       <div class="talents-banner ability-tree-top-bar">
         <div>
           <div class="talents-banner-title">Ability Points: <strong style="color:#c084fc">${unspentSp}</strong></div>
@@ -5227,6 +5375,20 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
             : ''
         }
         ${
+          player.level >= 50 || !tier3Locked
+            ? `<button
+          type="button"
+          role="tab"
+          class="ability-tree-tier-btn${activeTreeTab === 3 ? ' active' : ''}${tier3Locked ? ' is-tier-locked' : tier3PointGate.blocked ? ' is-tier-point-gated' : ''}"
+          data-tree-tier="3"
+          ${tier3Locked ? `disabled aria-disabled="true" title="Awaken 3rd Job at Lv.${THIRD_JOB_UNLOCK_LEVEL} via the Starloom Mirror Trial"` : tier3PointGate.blocked ? `title="${esc(tier3PointGate.message ?? '')}"` : ''}
+        >
+          <span>3rd Job</span>
+          <span class="ability-tree-tier-count">${tier3Locked ? `${TREE_TIER_LOCK_SVG}Lv.${THIRD_JOB_UNLOCK_LEVEL}` : tier3PointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spent3}/${max3}` : `${spent3}/${max3}`}</span>
+        </button>`
+            : ''
+        }
+        ${
           player.level >= 30 || !paragonLocked
             ? `<button
           type="button"
@@ -5258,6 +5420,20 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
     });
   });
 
+  container.querySelectorAll<HTMLButtonElement>('[data-start-third-trial]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('spells');
+      ctx.send({ type: 'start_third_job_trial' });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-awaken-third-job]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('spells');
+      ctx.send({ type: 'awaken_third_job' });
+    });
+  });
+
   container.querySelectorAll<HTMLButtonElement>('[data-tree-tier], [data-goto-tree-tier]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
@@ -5272,7 +5448,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
       const nextTier = Number(raw) as JobTier;
       if (nextTier > maxUnlockedTier) return;
       dismissEquipTooltip('spells');
-      if (nextTier === 0 || nextTier === 1 || nextTier === 2) {
+      if (nextTier === 0 || nextTier === 1 || nextTier === 2 || nextTier === 3) {
         treeTierTab = nextTier;
         renderSpells(container, ctx);
       }
@@ -5810,6 +5986,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
+          <strong>3rd Job Awakening Aura</strong>
+          <span class="settings-toggle-desc">Display the golden class-tinted Starloom ring beneath Level 70+ awakened 3rd Job heroes.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle 3rd Job Awakening Aura">
+          <input id="modal-toggle-third-job-aura" type="checkbox" ${ctx.showThirdJobAura ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
           <strong>Proximity Sign Labels</strong>
           <span class="settings-toggle-desc">Show concise, semi-transparent tooltips when walking near town shops and roadside signs.</span>
         </div>
@@ -6225,6 +6411,10 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLInputElement>('#modal-toggle-weather')?.addEventListener('change', (ev) => {
     ctx.onToggleWeather((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-third-job-aura')?.addEventListener('change', (ev) => {
+    ctx.onToggleThirdJobAura((ev.currentTarget as HTMLInputElement).checked);
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-proximity-signs')?.addEventListener('change', (ev) => {
@@ -7860,6 +8050,44 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
+  const thirdDef = player.thirdJob
+    ? THIRD_JOB_DEFS[player.thirdJob]
+    : getThirdJobForSubClass(player.subClass);
+  const canAwakenThird =
+    isOwnClass && jobTier === 2 && Boolean(player.subClass) && player.level >= THIRD_JOB_UNLOCK_LEVEL && !player.thirdJob;
+  const mirrorCleared = Boolean(
+    player.questFlags?.third_job_mirror_cleared ||
+      (player.subClass && player.questFlags?.[`third_job_mirror_cleared_${player.subClass}`])
+  );
+
+  const thirdJobCardHtml =
+    isOwnClass && thirdDef && (player.level >= 50 || jobTier >= 2)
+      ? `
+        <h3 class="section-heading" style="margin:10px 0 4px;">3rd Job Awakening (Lv.${THIRD_JOB_UNLOCK_LEVEL})</h3>
+        <div class="subclass-card${player.thirdJob ? ' is-chosen' : canAwakenThird ? ' is-ready' : ''}" style="--sub-accent:${thirdDef.color}; border-color:${thirdDef.color}88;">
+          <div class="subclass-card-head">
+            <div>
+              <strong style="color:${thirdDef.color};">${esc(thirdDef.crestGlyph)} ${esc(thirdDef.name)}</strong>
+              <span class="subclass-title">${esc(thirdDef.title)} • ${esc(thirdDef.raidRole)}</span>
+            </div>
+            <span class="subclass-badge" style="border-color:${thirdDef.color}; color:${thirdDef.color};">${esc(thirdDef.badge)}</span>
+          </div>
+          <p class="subclass-desc">${esc(thirdDef.description)}</p>
+          <ul class="subclass-perks">${thirdDef.perks.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+          <div class="subclass-actions">
+            ${
+              player.thirdJob
+                ? `<span class="ab-job-pill is-unlocked">✦ Awakened 3rd Job Active</span>`
+                : canAwakenThird
+                  ? mirrorCleared
+                    ? `<button type="button" class="btn-primary btn-sm" data-awaken-third-job="1">Awaken as ${esc(thirdDef.name)} (+${THIRD_JOB_BONUS_SP} Ability Points)</button>`
+                    : `<button type="button" class="btn-primary btn-sm" data-start-third-trial="1">Enter Starloom Mirror Trial</button>`
+                  : `<button type="button" class="btn-secondary btn-sm" disabled>Unlocks at Level ${THIRD_JOB_UNLOCK_LEVEL}</button>`
+            }
+          </div>
+        </div>`
+      : '';
+
   const roadmapHtml = isOwnClass
     ? `
       <div class="job-roadmap-strip">
@@ -7873,25 +8101,32 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
           <strong>1st Job: ${esc(cls.name)}</strong>
         </div>
         <span class="job-step-arrow">→</span>
-        <div class="job-step${jobTier >= 2 ? ' is-current' : canAdvanceSecondJob ? ' is-ready' : ''}">
+        <div class="job-step${jobTier === 2 ? ' is-current' : jobTier >= 3 ? ' is-done' : canAdvanceSecondJob ? ' is-ready' : ''}">
           <span class="job-step-lvl">Lv.${SUBCLASS_UNLOCK_LEVEL}</span>
           <strong>2nd Job: ${subDef ? esc(subDef.name) : 'Specialization'}</strong>
+        </div>
+        <span class="job-step-arrow">→</span>
+        <div class="job-step${jobTier >= 3 ? ' is-current' : canAwakenThird ? ' is-ready' : ''}">
+          <span class="job-step-lvl">Lv.${THIRD_JOB_UNLOCK_LEVEL}</span>
+          <strong>3rd Job: ${thirdDef ? esc(thirdDef.name) : 'Awakening'}</strong>
         </div>
       </div>
 
       <div class="talents-banner">
         <div>
-          <div class="talents-banner-title">Current Job: <span style="color:${subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor}">${esc(getPlayerJobDisplayName(player))}</span> • Level ${player.level}</div>
+          <div class="talents-banner-title">Current Job: <span style="color:${player.thirdJob && thirdDef ? thirdDef.color : subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor}">${player.thirdJob && thirdDef ? `${esc(thirdDef.crestGlyph)} ` : ''}${esc(getPlayerJobDisplayName(player))}</span> • Level ${player.level}</div>
           <div class="talents-banner-sub">${
-            subDef
-              ? `You have mastered the 2nd Job path of the ${subDef.title}. You may switch paths below with a Tome of Reawakening or 1,500g.`
-              : canAdvanceFirstJob
-                ? `You reached Level ${FIRST_JOB_UNLOCK_LEVEL}! Advance to ${cls.name} below to unlock real weapons, 1st Job abilities & +2 Ability Points.`
-                : jobTier === 0
-                  ? `Train as a Beginner until Level ${FIRST_JOB_UNLOCK_LEVEL} to advance into your 1st Job (${cls.name}), then specialize at Level ${SUBCLASS_UNLOCK_LEVEL}!`
-                  : secondJobUnlocked
-                    ? `Choose your Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
-                    : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
+            player.thirdJob && thirdDef
+              ? `You have awakened as ${thirdDef.name} (${thirdDef.title})! Switching 2nd Job below will also remap your 3rd Job powers cleanly.`
+              : subDef
+                ? `You have mastered the 2nd Job path of the ${subDef.title}. ${canAwakenThird ? `Challenge your Lv.${THIRD_JOB_UNLOCK_LEVEL} Mirror Trial below to awaken your 3rd Job!` : `Reach Level ${THIRD_JOB_UNLOCK_LEVEL} to unlock your 3rd Job Awakening, or switch paths below.`}`
+                : canAdvanceFirstJob
+                  ? `You reached Level ${FIRST_JOB_UNLOCK_LEVEL}! Advance to ${cls.name} below to unlock real weapons, 1st Job abilities & +2 Ability Points.`
+                  : jobTier === 0
+                    ? `Train as a Beginner until Level ${FIRST_JOB_UNLOCK_LEVEL} to advance into your 1st Job (${cls.name}), then specialize at Level ${SUBCLASS_UNLOCK_LEVEL}!`
+                    : secondJobUnlocked
+                      ? `Choose your Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
+                      : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
           }</div>
         </div>
       </div>
@@ -7906,6 +8141,7 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
       ${firstJobCardHtml}
       <h3 class="section-heading" style="margin:8px 0 4px;">2nd Job Specializations (Lv.${SUBCLASS_UNLOCK_LEVEL})</h3>
       <div class="subclass-grid">${jobCards}</div>
+      ${thirdJobCardHtml}
     </div>
   `;
 
@@ -7925,6 +8161,18 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
       btn.addEventListener('click', () => {
         const sc = btn.dataset.respecSubclass as SubClassId;
         if (sc) ctx.send({ type: 'respec_subclass', subClass: sc });
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-start-third-trial]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'start_third_job_trial' });
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-awaken-third-job]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'awaken_third_job' });
       });
     });
   }

@@ -8,8 +8,16 @@ export type CoreStatAllocation = Record<CoreStatKey, number>;
 
 export type SubClassId = 'paladin' | 'berserker' | 'pyromancer' | 'cryomancer' | 'sniper' | 'warden';
 
-/** Job advancement tier: 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+) */
-export type JobTier = 0 | 1 | 2;
+export type ThirdJobId =
+  | 'templar'
+  | 'warlord'
+  | 'archmage_fire'
+  | 'archmage_ice'
+  | 'marksman'
+  | 'pathfinder';
+
+/** Job advancement tier: 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+), 3 = 3rd Job (Lv.70+) */
+export type JobTier = 0 | 1 | 2 | 3;
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 
@@ -560,10 +568,15 @@ export interface SpellBuffSpec {
   magicBonus?: number;
   defenseBonus?: number;
   critBonus?: number;
+  critDamageBonus?: number;
+  speedBonus?: number;
   moveSpeedBonus?: number;
   hpRegenPerTick?: number;
   mpRegenPerTick?: number;
   damageReductionPct?: number;
+  lifeLeechPct?: number;
+  unstoppable?: boolean;
+  dashCdrPct?: number;
 }
 
 export type SpellHitShape = 'circle' | 'cone' | 'line' | 'wedge' | 'cross';
@@ -591,8 +604,11 @@ export type SpellWeaponRequirement =
 export interface SpellDef {
   id: string;
   classId: ClassId | 'beginner';
-  jobTier?: JobTier; // 0 = Starter (Beginner), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
-  requiredSubClass?: SubClassId; // MapleStory-style 2nd Job exclusive ability!
+  jobTier?: JobTier; // 0 = Starter (Beginner), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+), 3 = 3rd Job (Lv.70+)
+  requiredSubClass?: SubClassId; // 2nd Job exclusive specialization
+  requiredThirdJob?: ThirdJobId; // 3rd Job Lv.70 exclusive awakening
+  /** When true, party/aura/debuff utility scales cleanly up to 8 guildmates inside an 8-player Guild Raid */
+  raidWide?: boolean;
   requiredWeapon?: SpellWeaponRequirement; // Explicit weapon category needed to cast (defaults via getSpellWeaponRequirement)
   name: string;
   unlockLevel: number;
@@ -680,6 +696,8 @@ export interface ActiveBuff {
   kind?: 'buff' | 'debuff'; // defaults to 'buff'; 'debuff' for Poison, Burn, Chill, etc.
   expiresAt: number;
   critBonus?: number;
+  critDamageBonus?: number;
+  speedBonus?: number;
   defenseBonus?: number;
   attackBonus?: number;
   magicBonus?: number;
@@ -687,6 +705,9 @@ export interface ActiveBuff {
   hpRegenPerTick?: number;
   mpRegenPerTick?: number;
   damageReductionPct?: number; // e.g. 0.25 = 25% incoming damage reduction
+  lifeLeechPct?: number; // e.g. 0.20 = heal 20% of damage dealt
+  unstoppable?: boolean; // immune to slows & knockback
+  dashCdrPct?: number; // e.g. 0.15 = -15% dash/movement skill cooldown
   dotDamagePerTick?: number; // negative effect DoT damage per 2s tick (e.g. Poison, Burn)
   fortuneBonus?: number; // extra drop luck & gold bonus (e.g. Fortune Shrine)
   xpBonusPct?: number; // bonus character & skill XP multiplier (e.g. Scholar's Elixir)
@@ -809,8 +830,9 @@ export interface PlayerState {
   unspentAp?: number;
   unspentSp?: number;
   skillRanks?: Record<string, number>;
-  jobTier?: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
+  jobTier?: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+), 3 = 3rd Job (Lv.70+)
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   highestRiftTier?: number; // deepest procedural Rift cleared (0..10)
   bestTrialWave?: number; // highest Endless Trial Arena wave cleared
   bestSoloTrialWave?: number; // highest Solo Endless Trial Arena wave cleared
@@ -1090,6 +1112,7 @@ export interface PublicPlayer {
   classId: ClassId;
   jobTier?: JobTier;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   x: number;
   y: number;
   dir: Direction;
@@ -1204,6 +1227,9 @@ export interface MonsterState {
   poisonedUntil?: number;
   bleedingUntil?: number;
   exposedUntil?: number;
+  armorShatterUntil?: number;
+  magicVulnUntil?: number;
+  markedRaidUntil?: number;
 }
 
 export interface GroundLoot {
@@ -1425,6 +1451,7 @@ export interface PartyMemberSummary {
   classId: ClassId;
   jobTier?: JobTier;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   level: number;
   hp: number;
   maxHp: number;
@@ -1483,6 +1510,7 @@ export interface GuildMember {
   name: string;
   classId: ClassId;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   level: number;
   rank: GuildRank;
   contributionXp: number;
@@ -1602,6 +1630,7 @@ export interface RaidLobbyMember {
   level: number;
   classId: ClassId;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   guildTag?: string;
   partyId?: string;
   ready: boolean;
@@ -1747,6 +1776,7 @@ export interface PlayerInspectSnapshot {
   classId: ClassId;
   jobTier?: JobTier;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   level: number;
   zoneId: string;
   zoneName: string;
@@ -1958,6 +1988,7 @@ export interface HiscoreEntry {
   classId?: ClassId;
   jobTier?: JobTier;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   guildTag?: string | null;
   guildColor?: string | null;
   primaryValue: number;
@@ -2059,6 +2090,7 @@ export interface CharacterSlotSummary {
   classId: ClassId;
   jobTier?: JobTier;
   subClass?: SubClassId | null;
+  thirdJob?: ThirdJobId | null;
   level: number;
   zoneId: string;
   zoneName: string;
@@ -2246,6 +2278,8 @@ export type ClientMessage =
   | { type: 'advance_first_job' }
   | { type: 'choose_subclass'; subClass: SubClassId }
   | { type: 'respec_subclass'; subClass: SubClassId }
+  | { type: 'start_third_job_trial' }
+  | { type: 'awaken_third_job' }
   | { type: 'interact_npc'; npcId: string }
   | { type: 'mark_npc_met'; npcId: string }
   | {
