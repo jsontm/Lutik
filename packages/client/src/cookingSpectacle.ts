@@ -634,6 +634,109 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Brushing golden Anchor glaze!', callout: 'GLAZE!', badgeLabel: 'Banquet' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Unveiling First Guild {dish}!', callout: 'BANQUET!', badgeLabel: 'Grand' }
     ]
+  },
+
+  // === Era 2 Frontier & Crypts Dishes ===
+  ironfang_timber_skillet: {
+    styleId: 'ironfang_timber_skillet',
+    ingredientColors: ['#92400e', '#f59e0b', '#22c55e', '#fde047'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#fef3c7'],
+    steamColor: '#fef3c7',
+    accentColor: '#f59e0b',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Prepping {dish}', callout: 'PREP!', badgeLabel: 'Skillet' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 250, pillTemplate: 'Stoking timber coals!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.48, beatMs: 185, pillTemplate: 'Dicing timber mushrooms', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.78, beatMs: 220, pillTemplate: 'Searing {dish}!', callout: 'SIZZLE!', badgeLabel: 'Skillet' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'HEARTY!', badgeLabel: 'Plating' }
+    ]
+  },
+  bastion_honey_flatbread: {
+    styleId: 'bastion_honey_flatbread',
+    ingredientColors: ['#fef3c7', '#fbbf24', '#d97706', '#ffffff'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#fef9c3'],
+    steamColor: '#fef9c3',
+    accentColor: '#fbbf24',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Rolling {dish} dough', callout: 'KNEAD!', badgeLabel: 'Bake' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 250, pillTemplate: 'Heating stone hearth!', callout: 'WARM UP!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.48, beatMs: 190, pillTemplate: 'Brushing wild honey', callout: 'GLAZE!', badgeLabel: 'Honey' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.8, beatMs: 9999, pillTemplate: 'Baking crisp {dish}!', callout: 'GOLDEN!', badgeLabel: 'Oven' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving warm {dish}!', callout: 'CRISP!', badgeLabel: 'Plating' }
+    ]
+  },
+  catacomb_herb_broth: {
+    styleId: 'catacomb_herb_broth',
+    ingredientColors: ['#6366f1', '#a855f7', '#4ade80', '#e0e7ff'],
+    flameColors: ['#7c3aed', '#a855f7', '#38bdf8', '#f0f9ff'],
+    steamColor: '#e9d5ff',
+    accentColor: '#a855f7',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Steeping {dish} herbs', callout: 'STEEP!', badgeLabel: 'Brew' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 250, pillTemplate: 'Simmering kettle coals!', callout: 'BOIL!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.48, beatMs: 195, pillTemplate: 'Infusing Moonpetal leaf', callout: 'INFUSE!', badgeLabel: 'Herbs' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.82, beatMs: 255, pillTemplate: 'Whisking {dish}!', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'CLARITY!', badgeLabel: 'Plating' }
+    ]
+  },
+  frontier_garrison_roast: {
+    styleId: 'frontier_garrison_roast',
+    ingredientColors: ['#991b1b', '#f87171', '#d97706', '#fde047'],
+    flameColors: ['#b91c1c', '#ea580c', '#f59e0b', '#fef08a'],
+    steamColor: '#fed7aa',
+    accentColor: '#ea580c',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Trussing {dish}', callout: 'PREP!', badgeLabel: 'Roast' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 250, pillTemplate: 'Blazing garrison pit!', callout: 'ROAR!', badgeLabel: 'Hearth' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.58, beatMs: 9999, pillTemplate: 'Slow-roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.84, beatMs: 225, pillTemplate: 'Herb-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Carving {dish}!', callout: 'FEAST!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // === Era 3 Ashen Borderlands Raid Dishes ===
+  ashwatch_war_stew: {
+    styleId: 'ashwatch_war_stew',
+    ingredientColors: ['#dc2626', '#f97316', '#facc15', '#4ade80'],
+    flameColors: ['#b91c1c', '#f97316', '#fbbf24', '#fef3c7'],
+    steamColor: '#ffedd5',
+    accentColor: '#f97316',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Chopping Emberroot for {dish}', callout: 'PREP!', badgeLabel: 'Kettle' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 245, pillTemplate: 'Stoking basalt brazier!', callout: 'IGNITE!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.48, beatMs: 185, pillTemplate: 'Spicing war-kettle', callout: 'SPICE!', badgeLabel: 'Ember' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.82, beatMs: 245, pillTemplate: 'Simmering {dish}!', callout: 'ROILING!', badgeLabel: 'Cauldron' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling hot {dish}!', callout: 'VANGUARD!', badgeLabel: 'Plating' }
+    ]
+  },
+  cinder_spring_chowder: {
+    styleId: 'cinder_spring_chowder',
+    ingredientColors: ['#38bdf8', '#fb923c', '#facc15', '#fef3c7'],
+    flameColors: ['#ea580c', '#f97316', '#fbbf24', '#fffbeb'],
+    steamColor: '#fde68a',
+    accentColor: '#fb923c',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Dicing thermal-spring catch for {dish}', callout: 'DICE!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 245, pillTemplate: 'Glowing volcanic coals!', callout: 'STOKED!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.48, beatMs: 185, pillTemplate: 'Whisking cinder-pepper broth', callout: 'SPICE!', badgeLabel: 'Broth' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.82, beatMs: 220, pillTemplate: 'Simmering {dish}!', callout: 'SIMMER!', badgeLabel: 'Kettle' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'STEAMY!', badgeLabel: 'Plating' }
+    ]
+  },
+  sovereign_raid_feast: {
+    styleId: 'sovereign_raid_feast',
+    ingredientColors: ['#f43f5e', '#f97316', '#fbbf24', '#fef08a'],
+    flameColors: ['#be123c', '#ea580c', '#facc15', '#ffffff'],
+    steamColor: '#fef08a',
+    accentColor: '#f43f5e',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Laying out 8-Raider {dish}', callout: 'BANQUET!', badgeLabel: 'Raid' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 240, pillTemplate: 'Roaring Crucible Hearth!', callout: 'BLAZE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 180, pillTemplate: 'Carving Sovereign cuts', callout: 'CARVE!', badgeLabel: 'Prep' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 9999, pillTemplate: 'Flame-roasting {dish}!', callout: 'IGNIS!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.86, beatMs: 215, pillTemplate: 'Glazing raid platter!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'SOVEREIGN!', badgeLabel: 'Banquet' }
+    ]
   }
 };
 

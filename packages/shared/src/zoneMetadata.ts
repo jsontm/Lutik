@@ -244,7 +244,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   ruins: {
     id: 'ruins',
     name: 'Ashen Ruins',
-    subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders & Ember Imps',
+    subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Ashen Raiders, Orc Marauders, Cinder Hounds & Ember Imps',
     isSafeZone: false,
     isInterior: false,
     npcs: [
@@ -252,13 +252,50 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'board_ruins', name: 'Shattered Citadel Warboard', role: 'quest_board' }
     ]
   },
-  ashen_citadel: {
-    id: 'ashen_citadel',
-    name: 'Ashen Citadel',
-    subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 51–60 Crypt Dreadblades & Iron Golems',
+  vanguard_camp: {
+    id: 'vanguard_camp',
+    name: 'Ashwatch Vanguard Camp',
+    subtitle: 'Era 3 Forward Military Hub (Safe) • Command Vault, Crucible Foundry, Canteen & 8-Player Raid Staging',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [
+      { id: 'npc_vanguard_healer', name: 'Vanguard Healer Tessa', role: 'healer' },
+      { id: 'npc_raid_herald_valen', name: 'Raid Herald Valen', role: 'pq_guide' },
+      { id: 'npc_vanguard_scout_torva', name: 'Scout Torva', role: 'explorer' },
+      { id: 'board_vanguard_camp', name: 'Ashwatch Vanguard Warboard', role: 'quest_board' }
+    ]
+  },
+  cinder_flats: {
+    id: 'cinder_flats',
+    name: 'Cinder Flats',
+    subtitle: 'Era 3 Scorched Ash Plains • Lv. 44–49 Ash Stalkers, Slag Golems, Pyromancers & Mineral Hot Springs',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_engineer_dain', name: 'Crucible Engineer Dain', role: 'explorer' }]
+  },
+  foundry_approach: {
+    id: 'foundry_approach',
+    name: 'Foundry Viaduct',
+    subtitle: 'Era 3 Basalt Magma Viaduct • Lv. 48–53 Foundry Automatons, Smelter Cultists & Basalt Wyrmlings',
     isSafeZone: false,
     isInterior: false,
     npcs: []
+  },
+  slag_trenches: {
+    id: 'slag_trenches',
+    name: 'Slag Siege Trenches',
+    subtitle: 'Era 3 Fortified Siege Front • Lv. 51–56 Choir Emberblades, Siege Bombardiers & Trench Colossi',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_warden_varek', name: 'Trench Warden Varek', role: 'explorer' }]
+  },
+  ashen_citadel: {
+    id: 'ashen_citadel',
+    name: 'Ashen Citadel',
+    subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 52–60 Dread Knights, Inquisitors, Ashen Golems & 8-Player Raid Gate',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_citadel_raid_herald', name: 'Siege Captain Rourke', role: 'pq_guide' }]
   },
   sunscorched_dunes: {
     id: 'sunscorched_dunes',
@@ -546,6 +583,57 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: false,
     isInterior: true,
     npcs: []
+  },
+  vanguard_command_hall: {
+    id: 'vanguard_command_hall',
+    name: 'Ashwatch Command Hall & Vault',
+    subtitle: 'Era 3 Vanguard Vault & Archive • Speak with Quartermaster Orlov or Archivist Selina',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [
+      { id: 'npc_vanguard_banker', name: 'Quartermaster Orlov', role: 'banker' },
+      { id: 'npc_vanguard_archivist', name: 'Archivist Selina', role: 'librarian' }
+    ]
+  },
+  vanguard_foundry: {
+    id: 'vanguard_foundry',
+    name: 'Vanguard Crucible Foundry',
+    subtitle: 'Era 3 Master Foundry (Tier 3) • Mithril/Starlight Smelting, Raid Cores & Gear Tempering',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_vanguard_smith', name: 'Forgemaster Brek', role: 'blacksmith' }]
+  },
+  vanguard_mess_hall: {
+    id: 'vanguard_mess_hall',
+    name: 'Ashwatch Canteen & Provisions',
+    subtitle: 'Era 3 Forward Provisioner & Grand Kitchen (Tier 3) • War-Rations, Potions & Feasts',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_vanguard_chef', name: 'Ash-Chef Mirella', role: 'merchant' }]
+  },
+  lair_cinder_vault: {
+    id: 'lair_cinder_vault',
+    name: 'Sunken Cinder Vault',
+    subtitle: 'Hidden Aqueduct Catacomb • Lv. 44–49 Ashen Raiders, Ash Stalkers & Cinder Pyromancers',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_slag_kiln: {
+    id: 'lair_slag_kiln',
+    name: 'Subterranean Slag Kiln',
+    subtitle: 'Hidden Basalt Forge Cavern • Lv. 50–55 Foundry Automatons, Smelter Cultists & Emberblades',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_ash_reliquary: {
+    id: 'lair_ash_reliquary',
+    name: 'Sealed Ash Reliquary',
+    subtitle: 'Citadel Undercroft Sanctum • Lv. 55–60 Trench Colossi, Ash Reliquary Wraiths & Inquisitors',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
   }
 };
 
@@ -559,7 +647,10 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_blight_burrow: 'blightwood_glade',
   lair_goblin_war_tunnel: 'goblin_outpost',
   lair_ironfang_mine: 'ironfang_timberlands',
-  lair_bone_reliquary: 'sunken_catacombs'
+  lair_bone_reliquary: 'sunken_catacombs',
+  lair_cinder_vault: 'ruins',
+  lair_slag_kiln: 'foundry_approach',
+  lair_ash_reliquary: 'ashen_citadel'
 };
 
 /** Maps every enterable building interior (including Valenhold halls, Mirrorlake Boathouse & quest buildings) to its parent overworld zone. */
@@ -581,7 +672,10 @@ export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   briarwood_chapel: 'briarwood_chapel_grounds',
   frontier_outpost_barracks: 'frontier_outpost',
   frontier_outpost_smithy: 'frontier_outpost',
-  frontier_outpost_tavern: 'frontier_outpost'
+  frontier_outpost_tavern: 'frontier_outpost',
+  vanguard_command_hall: 'vanguard_camp',
+  vanguard_foundry: 'vanguard_camp',
+  vanguard_mess_hall: 'vanguard_camp'
 };
 
 /** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */
@@ -666,6 +760,7 @@ export function getZoneSignpostTheme(
     case 'sunken_catacombs':
     case 'bonechill_barrows':
     case 'ashen_citadel':
+    case 'slag_trenches':
       return 'bone';
     case 'frostpeak_summit':
     case 'glacier_ridge':
@@ -675,6 +770,9 @@ export function getZoneSignpostTheme(
     case 'meadows_quarry':
     case 'highland_watch':
     case 'ironfang_fortress':
+    case 'vanguard_camp':
+    case 'cinder_flats':
+    case 'foundry_approach':
       return 'stone';
     case 'sunscorched_dunes':
     case 'mirage_canyon':

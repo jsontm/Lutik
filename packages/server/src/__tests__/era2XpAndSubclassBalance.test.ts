@@ -210,6 +210,9 @@ async function runSubclassSimulation(spec: SubclassSimSpec, numTargets: number):
   p.mp = initialStats.maxMp;
   p.maxMp = initialStats.maxMp;
 
+  // Reset PRNG phase after world/zone initialization so adding future Era zones never shifts combat crit rolls
+  step = 0;
+
   world.handleMessage(p.id, { type: 'cast_spell', spellId: spec.buff, aimX: 1, aimY: 0 }, now);
   now += 250;
   world.tick(now);

@@ -1121,8 +1121,17 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'bonechill_barrows_diary_cape':
       return drawCape24('crypt');
     case 'ironfang_fortress_diary_cape':
+    case 'ashen_ruins_diary_cape':
+    case 'cinder_flats_diary_cape':
+    case 'slag_trenches_diary_cape':
+    case 'emberforged_sovereign_mantle':
       return drawCape24('crimson');
+    case 'vanguard_camp_diary_cape':
+    case 'foundry_approach_diary_cape':
+    case 'ironfang_raider_cloak':
+      return drawCape24('gatherer');
     case 'warlord_ironfang_core':
+    case 'ashen_citadel_raid_core':
       return drawOre24('magma');
     case 'frontier_artisan_hood':
       return drawHelm24('coif');
@@ -1222,6 +1231,36 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawRing24();
     case 'starfall_salvage_goblet':
       return drawSalvageGoblet24();
+    // Era 2 Skilling Parity Crafted Gear & Runecrafting Imbue Runes
+    case 'frontier_tracker_boots':
+      return drawBoots24();
+    case 'barrow_silk_gloves':
+      return drawGloves24('crypt');
+    case 'catacomb_ruby_circlet':
+      return drawHelm24('ember_crown');
+    case 'ironfang_fury_imbue_rune':
+      return drawRuneStone24('#991b1b', '#f87171', '#fde047');
+    case 'bastion_bulwark_imbue_rune':
+      return drawRuneStone24('#1e3a8a', '#60a5fa', '#e0f2fe');
+    case 'catacomb_soul_imbue_rune':
+      return drawRuneStone24('#581c87', '#c084fc', '#f3e8ff');
+    // Era 3 Artificer, Imbue Runes & 8-Player Ashen Citadel Raid Masterworks
+    case 'foundry_artificer_apron':
+      return drawArmor24('warden');
+    case 'sovereign_ashblade':
+      return drawSword24('valen');
+    case 'sovereign_cinderstaff':
+      return drawStaff24('archlich');
+    case 'sovereign_basalt_bow':
+      return drawBow24('eclipse');
+    case 'emberforged_sovereign_crown':
+      return drawHelm24('ember_crown');
+    case 'emberforged_sovereign_plate':
+      return drawArmor24('warden');
+    case 'cinderforge_imbue_rune':
+      return drawRuneStone24('#9a3412', '#fb923c', '#fef08a');
+    case 'obsidian_raid_imbue_rune':
+      return drawRuneStone24('#881337', '#fb7185', '#fde047');
   }
 
   // Fallback by template icon category

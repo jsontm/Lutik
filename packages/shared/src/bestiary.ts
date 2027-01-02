@@ -373,10 +373,95 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     resistances: ['fire', 'bleed'],
     tacticTip: 'Dodge Warfront Mortar Barrage rings and weave between his 5-shot fire fans.'
   },
+  ashen_warlord_boss: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire', 'heavy'],
+    tacticTip: 'Interrupt Siege Cataclysm windups and chill his fiery armor with Frost or Radiant damage.'
+  },
   wb_ember_titan: {
     weaknesses: ['frost', 'magic'],
     resistances: ['fire'],
     tacticTip: 'Frost chills its magma core; weave through its radial ring volleys.'
+  },
+  ashen_raider: {
+    weaknesses: ['magic', 'poison'],
+    resistances: ['heavy'],
+    tacticTip: 'Punish its wide axe swings with arcane or poison damage from mid-range.'
+  },
+  cinder_hound: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Sidestep its Cinder Lunge lane and quench its blazing pelt with Frost.'
+  },
+  ash_stalker: {
+    weaknesses: ['radiant', 'frost'],
+    resistances: ['fire'],
+    tacticTip: 'Watch the ash haze for its dash windup and counter right after Ash Ambush.'
+  },
+  slag_golem: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'bleed'],
+    tacticTip: 'Frost cracks its molten shell; step outside Slag Quake rings.'
+  },
+  cinder_pyromancer: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire', 'magic'],
+    tacticTip: 'Weave between its 3-fireball fan and pressure its fragile robes with piercing strikes.'
+  },
+  foundry_automaton: {
+    weaknesses: ['magic', 'frost'],
+    resistances: ['bleed', 'poison'],
+    tacticTip: 'Arcane and Frost penetrate First-Foundry plating; dodge Crucible Piston Slam.'
+  },
+  smelter_cultist: {
+    weaknesses: ['radiant', 'piercing'],
+    resistances: ['fire', 'magic'],
+    tacticTip: 'Close the distance between its arcane orb fans to break its ritual cadence.'
+  },
+  basalt_wyrmling: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Chill its volcanic scales and strafe wide of its triple ember spit.'
+  },
+  choir_emberblade: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire', 'bleed'],
+    tacticTip: 'Sidestep Emberblade Charge cleanly and burst with Radiant or Frost.'
+  },
+  siege_bombardier: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Keep moving out of targeted Siege Mortar circles and chill its fuse pack.'
+  },
+  trench_colossus: {
+    weaknesses: ['magic', 'frost'],
+    resistances: ['heavy', 'piercing'],
+    tacticTip: 'Arcane bursts cleave through its iron tower-shield; retreat from Trench Tremor.'
+  },
+  ash_reliquary_wraith: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['bleed', 'poison'],
+    tacticTip: 'Radiant strikes unravel its spectral anchor tether rapidly.'
+  },
+  citadel_inquisitor: {
+    weaknesses: ['radiant', 'piercing'],
+    resistances: ['fire', 'magic'],
+    tacticTip: 'Weave through its 4-orb Choir volley and interrupt with crisp physical or radiant pressure.'
+  },
+  obsidian_vanguard: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'bleed'],
+    tacticTip: 'Bait out Obsidian Cleave and shatter its dark plate with Frost or Arcane.'
+  },
+  raid_crucible_warden: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'heavy'],
+    tacticTip: 'Destroy both West & East Crucible Pylons first to strip Kael-Vorn’s 60% raid barrier!'
+  },
+  raid_ignis_sovereign: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire', 'bleed'],
+    tacticTip: 'Coordinate all 8 raiders to interrupt Sovereign Anchor Cataclysm, weave radial magma rings, and burn Phase 2 adds with Frost & Radiant!'
   },
   wb_dune_colossus: {
     weaknesses: ['frost', 'magic'],
@@ -719,7 +804,14 @@ const ZONE_TAG_LABELS: Record<string, string> = {
   ironfang_fortress: 'Ironfang Fortress',
   pq_warfront: 'Ironfang Warfront PQ',
   ruins: 'Ashen Ruins',
+  lair_cinder_vault: 'Sunken Cinder Vault (Ruins Lair)',
+  cinder_flats: 'Cinder Flats',
+  foundry_approach: 'Foundry Viaduct',
+  lair_slag_kiln: 'Subterranean Slag Kiln (Foundry Lair)',
+  slag_trenches: 'Slag Siege Trenches',
   ashen_citadel: 'Ashen Citadel',
+  lair_ash_reliquary: 'Sealed Ash Reliquary (Citadel Lair)',
+  pq_ashen_citadel_raid: 'Ashen Citadel Guild Raid (8P)',
   sunscorched_dunes: 'Sunscorched Dunes',
   mirage_canyon: 'Mirage Canyon',
   frostpeak_summit: 'Frostpeak Summit',
@@ -753,7 +845,14 @@ const ZONE_SORT_ORDER: Record<string, number> = {
   ironfang_fortress: 7.5,
   pq_warfront: 7.8,
   ruins: 8,
+  lair_cinder_vault: 8.2,
+  cinder_flats: 8.4,
+  foundry_approach: 8.6,
+  lair_slag_kiln: 8.7,
+  slag_trenches: 8.8,
   ashen_citadel: 9,
+  lair_ash_reliquary: 9.2,
+  pq_ashen_citadel_raid: 9.5,
   sunscorched_dunes: 10,
   mirage_canyon: 11,
   frostpeak_summit: 12,

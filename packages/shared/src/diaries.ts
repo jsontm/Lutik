@@ -137,7 +137,13 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'goblin_outpost_diary_cape',
       'timberlands_diary_cape',
       'bonechill_barrows_diary_cape',
-      'ironfang_fortress_diary_cape'
+      'ironfang_fortress_diary_cape',
+      'ashen_ruins_diary_cape',
+      'vanguard_camp_diary_cape',
+      'cinder_flats_diary_cape',
+      'foundry_approach_diary_cape',
+      'slag_trenches_diary_cape',
+      'ashen_citadel_raid_core'
     ]
   },
   {
@@ -310,6 +316,11 @@ export type DiaryPerkId =
   | 'barrows_ward_resonance'
   | 'ironfang_fortress_conqueror'
   | 'catacombs_undead_ward'
+  | 'ruins_vanguard_grit'
+  | 'ashwatch_logistics'
+  | 'cinder_thermal_harvest'
+  | 'foundry_crucible_temper'
+  | 'trench_siege_resolve'
   | 'citadel_siege_prowess'
   | 'dunes_desert_bounty'
   | 'frostpeak_crit_mastery'
@@ -903,6 +914,189 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
           (p.bestiaryKills?.meadow_skeleton ?? 0) +
           (p.bestiaryKills?.crypt_skeleton ?? 0) +
           (p.bestiaryKills?.bone_archer ?? 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_ruins',
+    zoneId: 'ruins',
+    name: 'Ashen Ruins Diary',
+    color: '#f87171',
+    perkId: 'ruins_vanguard_grit',
+    perkLabel: '+35 Max HP & +10% Combat Gold in Era 3 Borderlands permanently',
+    rewardGold: 1150,
+    rewardXp: 4200,
+    rewardCapeTemplateId: 'ashen_ruins_diary_cape',
+    tasks: [
+      {
+        id: 'ar_discover',
+        label: 'Explore Ashen Ruins & uncover the Sunken Cinder Vault',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('ruins') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_cinder_vault') ? 1 : 0)
+      },
+      {
+        id: 'ar_slay',
+        label: 'Defeat 12 Ashen Axe-Raiders, Orc Marauders, or Cinderjaw Ash-Hounds',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.ashen_raider ?? 0) +
+          (p.bestiaryKills?.orc_marauder ?? 0) +
+          (p.bestiaryKills?.cinder_hound ?? 0)
+      },
+      {
+        id: 'ar_story',
+        label: 'Complete "Ashen Ch. 1: Ashwatch Rally" or "Ashen Vanguard"',
+        goal: 1,
+        current: (p) =>
+          p.quests?.quest_e3_ch1_ashwatch_rally?.status === 'completed' ||
+          p.quests?.quest_ashen_vanguard?.status === 'completed'
+            ? 1
+            : 0
+      }
+    ]
+  },
+  {
+    id: 'diary_vanguard_camp',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch Vanguard Camp Diary',
+    color: '#facc15',
+    perkId: 'ashwatch_logistics',
+    perkLabel: '+10% Cooking, Farming, Ranching & Wayfaring XP permanently',
+    rewardGold: 1200,
+    rewardXp: 4500,
+    rewardCapeTemplateId: 'vanguard_camp_diary_cape',
+    tasks: [
+      {
+        id: 'vc_explore',
+        label: 'Visit Ashwatch Vanguard Camp & enter its Command Hall, Foundry & Canteen',
+        goal: 3,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('vanguard_camp') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('vanguard_foundry') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('vanguard_mess_hall') ||
+          (p.discoveredZones ?? []).includes('vanguard_command_hall')
+            ? 1
+            : 0)
+      },
+      {
+        id: 'vc_skills',
+        label: 'Reach Cooking, Smithing, or Wayfaring Level 36',
+        goal: 36,
+        current: (p) =>
+          Math.max(p.skills.cooking.level, p.skills.smithing.level, p.skills.wayfaring?.level ?? 1)
+      },
+      {
+        id: 'vc_bounties',
+        label: 'Cook 12 meals or smelt/forge 12 bars & gear pieces across Lutik',
+        goal: 12,
+        current: (p) => (p.diaryStats?.foodsCooked ?? 0) + (p.diaryStats?.barsSmithed ?? 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_cinder_flats',
+    zoneId: 'cinder_flats',
+    name: 'Cinder Flats Diary',
+    color: '#fb923c',
+    perkId: 'cinder_thermal_harvest',
+    perkLabel: '+12% Fishing & Herblore XP permanently',
+    rewardGold: 1250,
+    rewardXp: 4800,
+    rewardCapeTemplateId: 'cinder_flats_diary_cape',
+    tasks: [
+      {
+        id: 'cf_discover',
+        label: 'Explore Cinder Flats',
+        goal: 1,
+        current: (p) => ((p.discoveredZones ?? []).includes('cinder_flats') ? 1 : 0)
+      },
+      {
+        id: 'cf_slay',
+        label: 'Defeat 12 Ash-Veil Stalkers, Molten Slag Golems, or Cinder-Pyromancers',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.ash_stalker ?? 0) +
+          (p.bestiaryKills?.slag_golem ?? 0) +
+          (p.bestiaryKills?.cinder_pyromancer ?? 0)
+      },
+      {
+        id: 'cf_gather',
+        label: 'Reach Fishing or Herblore Level 34',
+        goal: 34,
+        current: (p) => Math.max(p.skills.fishing.level, p.skills.herblore?.level ?? 1)
+      }
+    ]
+  },
+  {
+    id: 'diary_foundry_approach',
+    zoneId: 'foundry_approach',
+    name: 'Foundry Viaduct Diary',
+    color: '#f59e0b',
+    perkId: 'foundry_crucible_temper',
+    perkLabel: '+12% Mining, Smithing & Crafting XP permanently',
+    rewardGold: 1320,
+    rewardXp: 5100,
+    rewardCapeTemplateId: 'foundry_approach_diary_cape',
+    tasks: [
+      {
+        id: 'fa_discover',
+        label: 'Explore Foundry Viaduct & uncover the Subterranean Slag Kiln',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('foundry_approach') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_slag_kiln') ? 1 : 0)
+      },
+      {
+        id: 'fa_slay',
+        label: 'Defeat 12 Foundry Automatons, Choir Smelter Priests, or Basalt Wyrmlings',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.foundry_automaton ?? 0) +
+          (p.bestiaryKills?.smelter_cultist ?? 0) +
+          (p.bestiaryKills?.basalt_wyrmling ?? 0)
+      },
+      {
+        id: 'fa_story',
+        label: 'Complete "Ashen Ch. 2: The First Foundry Blueprints"',
+        goal: 1,
+        current: (p) => (p.quests?.quest_e3_ch2_foundry_blueprints?.status === 'completed' ? 1 : 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_slag_trenches',
+    zoneId: 'slag_trenches',
+    name: 'Slag Siege Trenches Diary',
+    color: '#e879f9',
+    perkId: 'trench_siege_resolve',
+    perkLabel: '+40 Max HP, +5% Crit Damage & +12% Slayer XP permanently',
+    rewardGold: 1450,
+    rewardXp: 5600,
+    rewardCapeTemplateId: 'slag_trenches_diary_cape',
+    tasks: [
+      {
+        id: 'st_level',
+        label: 'Reach Character Level 52 & Awaken a 2nd Job Subclass',
+        goal: 52,
+        current: (p) => (p.subClass ? p.level : Math.min(51, p.level))
+      },
+      {
+        id: 'st_slay',
+        label: 'Defeat 12 Choir Emberblades, Siege Bombardiers, or Slag-Trench Colossi',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.choir_emberblade ?? 0) +
+          (p.bestiaryKills?.siege_bombardier ?? 0) +
+          (p.bestiaryKills?.trench_colossus ?? 0)
+      },
+      {
+        id: 'st_raid',
+        label: 'Clear the 8-Player Ashen Citadel Raid or defeat the Emberforged Titan',
+        goal: 1,
+        current: (p) =>
+          (p.pqClearsById?.ashen_citadel_raid ?? 0) > 0 || (p.bestiaryKills?.wb_ember_titan ?? 0) > 0 ? 1 : 0
       }
     ]
   },

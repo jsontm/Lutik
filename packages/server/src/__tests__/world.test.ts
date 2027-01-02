@@ -2705,7 +2705,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
     expect(COLLECTION_LOG_CATEGORIES.length).toBe(7);
-    expect(ZONE_DIARIES.length).toBe(19);
+    expect(ZONE_DIARIES.length).toBe(24);
 
     const store = new MemoryCharacterStore();
     // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
@@ -7100,8 +7100,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(catacombSpecies).toEqual(new Set(['meadow_skeleton', 'crypt_skeleton', 'bone_archer']));
 
     // 4. All 29 overworld zones exist on the World Map with non-overlapping coordinates
-    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(29);
-    expect(WORLD_MAP_ZONES.length).toBe(29);
+    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(33);
+    expect(WORLD_MAP_ZONES.length).toBe(33);
 
     // 5. Cooperative Party Quest Dungeons retain higher enemy density (>= 8 Stage 1 spawns) for multi-player groups
     for (const pq of Object.values(PQ_DEFINITIONS)) {
@@ -7788,7 +7788,10 @@ describe('Lutik MMORPG Core Systems', () => {
       'valenhold_salon',
       'valenhold_sanctuary',
       'valenhold_shop',
-      'valenhold_wizard_tower'
+      'valenhold_wizard_tower',
+      'vanguard_command_hall',
+      'vanguard_foundry',
+      'vanguard_mess_hall'
     ]);
 
     const store = new MemoryCharacterStore();

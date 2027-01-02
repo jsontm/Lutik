@@ -2523,6 +2523,457 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  // === Era 3: Ashen Borderlands Living NPCs ===
+  npc_vanguard_healer: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Step beneath the canvas canopy, {playerName}! I'm Vanguard Healer Tessa. Cinder-ash eats right through iron mail if you stay out on the viaduct too long—rest here whenever you need full restoration.",
+        replies: [
+          {
+            id: 'tessa_intro_triage',
+            label: 'How are the Ashwatch wounded holding up?',
+            playerLine: "How are Marshal Kaelen's scouts faring against the Choir's fire?",
+            npcReaction: "Holding fast! Every Thermal Ward Flask our herbalists brew at the Field Cauldron cuts burn recovery time in half."
+          },
+          {
+            id: 'tessa_intro_cauldron',
+            label: 'Can I use the Ashwatch Field Cauldron?',
+            playerLine: "Is the camp cauldron open to adventurers brewing Era 3 flasks?",
+            npcReaction: "Always! Gather Emberroot from Cinder Flats or Foundry Viaduct and brew right here in the plaza whenever you like."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Breathe slow, {playerName}—cool ash-salve and clean spring water will mend even Ignis Sovereign scorches.",
+        replies: [
+          {
+            id: 'tessa_chat_raid',
+            label: 'Any healing tips for the 8-Player Ashen Citadel Raid?',
+            playerLine: "What should a raid party pack before stepping into the Ashen Citadel Raid?",
+            npcReaction: "Bring Ashwatch Thermal Ward Flasks and Sovereign Raid Feasts—Ignis Sovereign Malakor's Phase 2 surges hit the whole chamber at once!"
+          },
+          {
+            id: 'tessa_chat_herbs',
+            label: 'Where does fresh Emberroot grow thickest?',
+            playerLine: "Where can I forage the best Emberroot in the Ashen Borderlands?",
+            npcReaction: "Around the mineral springs in Cinder Flats and along the terraced cliffs of Foundry Viaduct."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_raid_herald_valen: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Hail, {playerName}! Raid Herald Valen of the Ashwatch Vanguard. You're looking at the staging square for Lutik's first 8-Player Multi-Party Guild Raid—the Ashen Citadel Raid!",
+        replies: [
+          {
+            id: 'valen_intro_8p',
+            label: 'How does an 8-Player Guild Raid work?',
+            playerLine: "Wait—we can actually rally up to 8 guildmates into the Ashen Citadel Raid?",
+            npcReaction: "Aye! Step up with your Party and online Guildmates in the same zone—up to 8 heroes march together through 6 chambers to face Crucible Warden Kael-Vorn and Ignis-Forged Sovereign Malakor!"
+          },
+          {
+            id: 'valen_intro_weekly',
+            label: 'What does the Weekly Raid Lockout Bonus award?',
+            playerLine: "What's the special reward for clearing the Ashen Citadel Raid each week?",
+            npcReaction: "Your first clear every 7 days guarantees a Heart of the Ignis Sovereign Raid Core plus bonus Raid Tokens—and you can still run practice clears anytime afterward!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "War-horns are tuned and obsidian gate keys are ready, {playerName}. Tell me when your guild wants to storm Malakor's crucible!",
+        replies: [
+          {
+            id: 'valen_chat_solo',
+            label: 'Can smaller parties or solo heroes enter too?',
+            playerLine: "Do I have to bring all 8 players, or can a smaller squad challenge the raid?",
+            npcReaction: "Any squad from 1 to 8 heroes can launch the raid! A full guild roster tears through the Twin Crucible Pylons fastest, though bold solo veterans are welcome to test their steel."
+          },
+          {
+            id: 'valen_chat_craft',
+            label: 'Who forges the Heart of the Ignis Sovereign?',
+            playerLine: "Once I loot a Heart of the Ignis Sovereign, where do I turn it into gear?",
+            npcReaction: "Bring it straight inside to Forgemaster Brek at the Vanguard Crucible Foundry for Lv.58 Sovereign Weapons and Emberforged Sovereign Warplate!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_scout_torva: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Eyes sharp, {playerName}! Scout Torva—I chart every Choir patrol from Ashen Ruins to the Citadel's shadow, and I run the Ashwatch Rampart Wayfaring Circuit overhead.",
+        replies: [
+          {
+            id: 'torva_intro_lairs',
+            label: 'Have your scouts spotted hidden lairs in the Borderlands?',
+            playerLine: "Any secret vaults or Choir hideouts my map doesn't show yet?",
+            npcReaction: "Three! Check southwest Ashen Ruins for the Sunken Cinder Vault, beneath southeast Foundry Viaduct for the Slag Kiln, and northwest Ashen Citadel for the Sealed Ash Reliquary."
+          },
+          {
+            id: 'torva_intro_circuit',
+            label: 'Tell me about the Ashwatch Rampart Circuit.',
+            playerLine: "How does the 3-post Wayfaring circuit here in camp work?",
+            npcReaction: "Vault the West Parapet, race the North Watchtower, and sprint the East Signal Post—great Lv.42+ Wayfaring XP and Wayfarer Marks every lap!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Wind's blowing east off the Citadel braziers today, {playerName}. Means the Choir's stoking something big inside the vault.",
+        replies: [
+          {
+            id: 'torva_chat_diary',
+            label: 'How do Zone Diaries help across the Borderlands?',
+            playerLine: "Are there Zone Diaries for all six Ashen Borderlands zones now?",
+            npcReaction: "Every single one—all 6 zones! Complete them for Epic Borderlands Capes and permanent HP, Crit Damage, Gold, Slayer, and Skilling XP perks."
+          },
+          {
+            id: 'torva_chat_routes',
+            label: 'What is the fastest route to Ashen Citadel?',
+            playerLine: "Which road gets me to Ashen Citadel quickest from Ashwatch Camp?",
+            npcReaction: "Either march east through Slag Siege Trenches and drop south, or cut south through Ashen Ruins and cross the direct viaduct!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_banker: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Welcome to Ashwatch's obsidian strongbox, {playerName}! Quartermaster Orlov at your service—our enchanted chests mirror Valenhold's Royal Bank down to the last copper.",
+        replies: [
+          {
+            id: 'orlov_intro_vault',
+            label: 'Is my Valenhold bank stash really linked here?',
+            playerLine: "Wait—I can access all my Valenhold Royal Bank gear right here in Era 3?",
+            npcReaction: "Every last bar, scroll, and Raid Core! Marshal Kaelen insisted our raiders never have to hike back across two eras just to swap armor sets."
+          },
+          {
+            id: 'orlov_intro_supplies',
+            label: 'What should I keep stocked for Era 3?',
+            playerLine: "What gear or materials are worth banking while campaigning in the Borderlands?",
+            npcReaction: "Save Mithril Bars, Starlight Bullion, Cinderforge Imbue Runes, and extra Thermal Ward Flasks—you'll burn through them once the Citadel raid begins!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Double-bolted obsidian doors and zero slag leaks, {playerName}. Your vault's safer here than in Valenhold itself!",
+        replies: [
+          {
+            id: 'orlov_chat_sets',
+            label: 'How many gear sets can I collect in the Borderlands?',
+            playerLine: "How many Era 3 armor sets are circulating through the campaign?",
+            npcReaction: "Nine distinct sets—from Ashwatch Sentinel and Cinderstep Stalker all the way up to Emberforged Sovereign raid armor!"
+          },
+          {
+            id: 'orlov_chat_thanks',
+            label: 'Good to know—let me check my vault.',
+            playerLine: "Thanks, Quartermaster Orlov. I'll keep my raid supplies sorted.",
+            npcReaction: "Anytime, Steward! Good hunting out on the basalt ridge."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_archivist: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Ah—the Steward who brought Archivist Mira's Half-Cipher across the Frontier! I'm Archivist Selina. Look closely at these scorched First-Foundry tablets: Anchor #3 isn't a bell or stone—it's a living Starloom Crucible.",
+        replies: [
+          {
+            id: 'selina_intro_anchor',
+            label: 'Why is the Choir targeting Anchor #3?',
+            playerLine: "What does Vesper's Choir gain by overloading the Crucible Anchor beneath Ashen Citadel?",
+            npcReaction: "Anchor #3 regulates thermal ley-pressure for the entire western continent. If Vesper melts its lock, he can forge unbreakable weapons—and tear open the path east into the Sunscorched Desert!"
+          },
+          {
+            id: 'selina_intro_bestiary',
+            label: 'Do your records track Era 3 monster weaknesses?',
+            playerLine: "Have you cataloged the elemental weaknesses of the Choir and Foundry constructs?",
+            npcReaction: "All 22 Ashen Borderlands species! Ice tears right through firebound Choir zealots and magma wyrmlings, while Lightning cracks brass Foundry Automatons."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Every tablet we rescue from Foundry Viaduct brings the true history of the Seven Anchors back into focus, {playerName}.",
+        replies: [
+          {
+            id: 'selina_chat_third_job',
+            label: 'What lies beyond Era 3 for our classes?',
+            playerLine: "Marshal Kaelen mentioned something about a 3rd Job Awakening past Lv.60?",
+            npcReaction: "Aye! Our scribes are already translating the Lv.70 3rd Job Awakening rites for all six 2nd Job paths—once Anchor #3 stands firm, the Desert awaits!"
+          },
+          {
+            id: 'selina_chat_reliquary',
+            label: 'Tell me about the Sealed Ash Reliquary.',
+            playerLine: "What happened to the First Foundry smiths who built Ashen Citadel?",
+            npcReaction: "Many sealed themselves inside the northwestern Ash Reliquary to shield the Anchor keys. Lay their wraiths to rest when you're strong enough."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_smith: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Ha! Stand clear of the bellows, {playerName}—Forgemaster Brek! You're standing inside a genuine Tier 3 Vanguard Crucible Foundry, fed straight off the deep volcanic vents.",
+        replies: [
+          {
+            id: 'brek_intro_raid_gear',
+            label: 'What can I forge with a Heart of the Ignis Sovereign?',
+            playerLine: "What masterwork gear can this Tier 3 Foundry hammer from Raid Cores?",
+            npcReaction: "Three Lv.58 Sovereign Weapons—Ashblade, Cinderstaff, and Basalt Recurve—plus the full Emberforged Sovereign armor set! Nothing stronger in Era 3!"
+          },
+          {
+            id: 'brek_intro_tier3',
+            label: 'Does this Foundry handle Mithril and Starlight Ore too?',
+            playerLine: "Can I smelt Era 3 Mithril and Starlight Bullion right here instead of traveling back?",
+            npcReaction: "Every ore, every Artificer plate, and every tempering scroll up to Lv.200! Hammer away whenever the furnace calls."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Good volcanic steel sings like a tuning fork when you strike it right, {playerName}!",
+        replies: [
+          {
+            id: 'brek_chat_imbue',
+            label: 'Should I imbue my raid weapon before fighting Malakor?',
+            playerLine: "Are the new Cinderforge and Obsidian Imbue Runes worth socketing before raiding?",
+            npcReaction: "Worth their weight in Starlight! An Obsidian Sovereign Imbue Rune turns a strong blade into a Citadel-breaker."
+          },
+          {
+            id: 'brek_chat_mithril',
+            label: 'Where are the richest Mithril and Starlight veins?',
+            playerLine: "Where should I mine for Mithril and Starlight Ore around here?",
+            npcReaction: "Cinder Flats and Foundry Viaduct brim with Mithril, while Slag Siege Trenches and Ashen Citadel hide fresh Starlight seams!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vanguard_chef: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Pull up a bench and grab a ladle, {playerName}! Ash-Chef Mirella, head cook of Ashwatch Canteen. My Tier 3 Kitchen keeps eight-player raid squads fed with hot War-Stew and Sovereign Feasts!",
+        replies: [
+          {
+            id: 'mirella_intro_feast',
+            label: 'What makes Sovereign Raid Feast so special?',
+            playerLine: "How much stronger are Era 3 raid dishes compared to Frontier rations?",
+            npcReaction: "Ashwatch War-Stew, Cinder-Spiced Trout, and Sovereign Raid Feasts pack massive HP, Attack, Defense, and Crit buffs that stay active through long multi-chamber boss fights!"
+          },
+          {
+            id: 'mirella_intro_farm',
+            label: 'Where do you grow fresh produce in an ash wasteland?',
+            playerLine: "Wait—how do you keep fresh greens and livestock fed out here in the Borderlands?",
+            npcReaction: "Volcanic ash is the richest soil in Lutik once you irrigate it! Check the Ashwatch Terrace Farm and War-Mount Stables right outside!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Kettle's bubbling and the Tier 3 oven is roaring, {playerName}. Cook all the rations your guild can carry!",
+        replies: [
+          {
+            id: 'mirella_chat_fish',
+            label: 'Can you actually fish in Cinder Flats?',
+            playerLine: "I heard scouts talking about fishing inside Cinder Flats—is that real?",
+            npcReaction: "The mineral hot springs! Ash-Fin Trout love the warm vents, and grilled over basalt coals they're unbeatable."
+          },
+          {
+            id: 'mirella_chat_shop',
+            label: 'Do you sell raid potions and supplies too?',
+            playerLine: "Can I restock potions and travel gear at your counter before raiding?",
+            npcReaction: "Always stocked! Grab whatever you need before Raid Herald Valen blows the horn."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_engineer_dain: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Watch your boots around the steam valves, {playerName}! Crucible Engineer Dain. These Cinder Flats hot springs are actually cooling exhausts from the First Foundry's subterranean conduits!",
+        replies: [
+          {
+            id: 'dain_intro_conduits',
+            label: 'Are the First Foundry conduits still active?',
+            playerLine: "You mean the ancient engines under Foundry Viaduct are still running?",
+            npcReaction: "Running—and overheating! The Choir hijacked our brass Foundry Automatons and built a secret Slag Kiln right under the viaduct piers."
+          },
+          {
+            id: 'dain_intro_springs',
+            label: 'Are the Cinder Flats springs safe for skilling?',
+            playerLine: "What resources can adventurers gather out here in Cinder Flats?",
+            npcReaction: "Mineral hot-spring fishing, Emberroot patches, volcanic ash-bed farming, and rich Mithril veins—just watch out for Ash-Veil Stalkers!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Thermal gauges are twitching again, {playerName}—means either a Cinder Spring Bloom event is starting or the Slag Kiln's roaring!",
+        replies: [
+          {
+            id: 'dain_chat_gorge',
+            label: 'What is that leap over on Foundry Viaduct?',
+            playerLine: "I saw a broken viaduct span over the magma gorge—can you cross it?",
+            npcReaction: "With Lv.48 Wayfaring! The Basalt Gorge Leap saves minutes and awards crisp Wayfaring XP every vault."
+          },
+          {
+            id: 'dain_chat_event',
+            label: 'Tell me about the Borderlands Mini World Events.',
+            playerLine: "What happens during a Foundry Slag Surge or Cinder Spring Bloom?",
+            npcReaction: "Foundry Slag Surge doubles down on combat XP and drops across the viaduct and trenches, while Cinder Spring Bloom supercharges Fishing and Herblore!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_warden_varek: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Keep your head below the iron parapet, {playerName}! Trench Warden Varek. You've stepped into Slag Siege Trenches—the last Choir battery shielding Ashen Citadel.",
+        replies: [
+          {
+            id: 'varek_intro_trench',
+            label: 'What Choir forces are holding these trenches?',
+            playerLine: "What enemies should I brace for while pushing through Slag Siege Trenches?",
+            npcReaction: "Choir Emberblades rush the line, Siege Bombardiers rain slag shells, and towering Slag-Trench Colossi lock shields across the south bridge!"
+          },
+          {
+            id: 'varek_intro_slayer',
+            label: 'Are these monsters on the Slayer circuit?',
+            playerLine: "Can I hunt Slag Siege Trenches enemies for Era 3 Slayer contracts?",
+            npcReaction: "You bet—and finishing the Slag Siege Trenches Zone Diary permanently grants +40 Max HP, +5% Crit Damage, and +12% Slayer XP!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Every trench brazier we quench brings Marshal Kaelen's banners one step closer to Malakor's throne, {playerName}.",
+        replies: [
+          {
+            id: 'varek_chat_citadel',
+            label: 'How tough is Ashen Citadel just south of here?',
+            playerLine: "What awaits once I cross the southern trench ramp into Ashen Citadel?",
+            npcReaction: "Lv.52–59 Choir Inquisitors, Obsidian Vanguards, Crypt Dreadblades—and Siege Captain Rourke holding the gate to the 8-Player Raid!"
+          },
+          {
+            id: 'varek_chat_hold',
+            label: 'Hold the trench line, Warden!',
+            playerLine: "Stay sharp out here, Warden Varek—I'll keep pushing the Choir back.",
+            npcReaction: "Vanguard holds! Watch the mortar arcs!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_citadel_raid_herald: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "You fought all the way to the Obsidian Gate, {playerName}! Siege Captain Rourke. Beyond this arch roars the inner sanctum of the 8-Player Ashen Citadel Raid—six brutal chambers ending at Ignis-Forged Sovereign Malakor!",
+        replies: [
+          {
+            id: 'rourke_intro_chambers',
+            label: 'What awaits inside the 6 raid chambers?',
+            playerLine: "Give me the tactical breakdown of the Ashen Citadel Raid chambers.",
+            npcReaction: "Chamber 1 breaks the Outer Ash Gate; 2 shatters the Foundry Reliquaries; 3 pits you against Crucible Warden Kael-Vorn; 4 silences the Choir Ritual Obelisks; 5 faces Malakor on his Obsidian Throne; and 6 opens the 60-second Ash-Vault Treasury!"
+          },
+          {
+            id: 'rourke_intro_east',
+            label: 'What lies beyond the eastern gate of Ashen Citadel?',
+            playerLine: "Once we stabilize Anchor #3, where does the eastern Citadel gate lead?",
+            npcReaction: "Straight into Era 4's Sunscorched Dunes—where Nomad Sage Zahra waits and Vesper's trail burns toward Anchor #4!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "The Obsidian Gate stands unbarred, {playerName}. Rally your party or up to 8 guildmates and march straight into legend!",
+        replies: [
+          {
+            id: 'rourke_chat_ready',
+            label: 'Can I launch the raid from either Ashwatch or right here?',
+            playerLine: "Do I have to return to Ashwatch Camp to start the raid, or can we launch here?",
+            npcReaction: "Either works! Both Raid Herald Valen in Ashwatch Camp and I right here at the Obsidian Gate can muster your 8-player Guild Raid!"
+          },
+          {
+            id: 'rourke_chat_core',
+            label: 'Will Malakor drop the Heart of the Ignis Sovereign?',
+            playerLine: "How do I earn the Heart of the Ignis Sovereign raid masterwork core?",
+            npcReaction: "Your first clear of the Ashen Citadel Raid each week guarantees a Heart of the Ignis Sovereign plus bonus Raid Tokens—and Act 3 Ch. 5 awards one too!"
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -7193,6 +7644,930 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Frontier & Crypts stands safe—ready for Ashen Borderlands!",
           playerLine: "Good to fight beside you again, Marshal Kaelen. Vesper won't take Anchor #3 either!",
           npcReaction: "To the First Guilds and the Starloom, Steward!"
+        }
+      ]
+    }
+  ],
+
+  // ============================================================================
+  // ACT 3 STARLOOM MAIN STORYLINE & ERA 3 ASHEN BORDERLANDS QUEST DIALOGUES
+  // ============================================================================
+  'accept:quest_e3_ch1_ashwatch_rally': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Vesper's Choir struck before our mortar crews finished digging in, {playerName}! Ashen Axe-Raiders are pressing the aqueduct while smoke curls over the First Foundry. Clear 6 Ashen Axe-Raiders right here in Ashen Ruins, march north into Ashwatch Vanguard Camp, and brief Scout Torva!",
+      replies: [
+        {
+          id: 'e3_ch1_acc_1',
+          label: "I'll break the raiders and carry your dispatch to Ashwatch!",
+          playerLine: "Leave the aqueduct raiders to me, Marshal—I'll be at Ashwatch Camp before dusk.",
+          npcReaction: "That's the Briarwood grit I remember! Tell Torva and Selina we're holding the south bridge!"
+        },
+        {
+          id: 'e3_ch1_acc_2',
+          label: "What's inside Ashwatch Vanguard Camp?",
+          playerLine: "Tell me what facilities are up inside Ashwatch Vanguard Camp.",
+          npcReaction: "Full safe hub—Bank Vault, Archivist Selina, Forgemaster Brek's Tier 3 Crucible Foundry, Mirella's Canteen, and Raid Herald Valen!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch1_ashwatch_rally:brief_torva_selina': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Scout Torva! The Ashen Ruins aqueduct is clear—Marshal Kaelen sent his Anchor #3 dispatch straight from the south bridge."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Right on cue, {playerName}! Archivist Selina just finished translating a charred First-Foundry tablet inside Command Hall—step inside and hear what Vesper is stoking beneath Ashen Citadel!",
+      replies: [
+        {
+          id: 'e3_ch1_fin_1',
+          label: "I'll head into Ashwatch Command Hall and meet Archivist Selina.",
+          playerLine: "Good to know the camp is braced—heading in to see Selina now!",
+          npcReaction: "Take this Ashwatch Sentinel Visor and hot War-Stew first—you earned them!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch2_foundry_blueprints': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "This First-Foundry tablet confirms our worst suspicion, {playerName}: Anchor #3 is the subterranean Crucible Engine beneath Ashen Citadel! Meet Crucible Engineer Dain out in Cinder Flats, dismantle 6 Foundry Crucible Automatons on Foundry Viaduct for their core schematics, and rush them to Forgemaster Brek!",
+      replies: [
+        {
+          id: 'e3_ch2_acc_1',
+          label: "Heading to Cinder Flats to meet Engineer Dain!",
+          playerLine: "If those brass Automatons hold the Anchor schematics, I'll pry them loose myself!",
+          npcReaction: "Watch for thermal vents in Cinder Flats—and bring Lightning skills if you have them!"
+        },
+        {
+          id: 'e3_ch2_acc_2',
+          label: "Why would the First Foundry build Anchor #3 as a crucible?",
+          playerLine: "Why is Anchor #3 an engine instead of a bell like Heartland's?",
+          npcReaction: "The First Smiths forged the Starloom's volcanic pressure valves—without Anchor #3 steady, the entire western ridge could fracture!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch2_foundry_blueprints:consult_engineer_dain': [
+    {
+      speaker: 'player',
+      mood: 'curious',
+      text: "Crucible Engineer Dain? Archivist Selina sent me—we need the First Foundry Anchor #3 schematics before Vesper overloads the Citadel."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "You're right on time, {playerName}! The Choir reprogrammed our brass Foundry Crucible Automatons along Foundry Viaduct just east of here—dismantle 6 of them and pull their core schematic plates!",
+      replies: [
+        {
+          id: 'e3_ch2_dain_1',
+          label: "Marching east onto Foundry Viaduct right now!",
+          playerLine: "Six brass Automatons won't stop me—I'll bring those plates straight to Forgemaster Brek.",
+          npcReaction: "Strike fast before their vents superheat!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch2_foundry_blueprints:deliver_schematics_brek': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Forgemaster Brek! Here are the First Foundry schematic plates pulled straight off Foundry Viaduct!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "By the anvil, {playerName}—look at these feeder valves! Vesper's Choir is channeling raw trench-fire out of Slag Siege Trenches straight into Ashen Citadel's core! We've got to snap those conduits before the Citadel pops!",
+      replies: [
+        {
+          id: 'e3_ch2_fin_1',
+          label: "Forge what we need—I'll cut the trench siphon myself!",
+          playerLine: "Tell me how to quench those conduits and I'll march on Slag Siege Trenches next.",
+          npcReaction: "Grab these Foundry Artificer Goggles—I'm hammering quenching spikes right now!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch3_trench_sabotage': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Quenching spikes are red-hot and ready, {playerName}! Carry them east from Ashwatch Camp into Slag Siege Trenches to Trench Warden Varek, crush 6 Choir Emberblade Zealots and 5 Siege Bombardiers guarding the ritual braziers, and snap that siphon clean!",
+      replies: [
+        {
+          id: 'e3_ch3_acc_1',
+          label: "Taking the quenching spikes straight to Warden Varek!",
+          playerLine: "Choir zealots and mortar batteries won't hold those trenches once Varek and I hit them!",
+          npcReaction: "Keep your Thermal Ward Flasks on your belt—those Bombardiers pack a scorch!"
+        },
+        {
+          id: 'e3_ch3_acc_2',
+          label: "Will cutting the siphon weaken Malakor inside Ashen Citadel?",
+          playerLine: "Once the trench braziers go dark, will the Obsidian Gate finally open?",
+          npcReaction: "It'll cut half the Choir's outer barrier and give Marshal Kaelen's horn the opening we've waited weeks for!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch3_trench_sabotage:meet_warden_varek': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Trench Warden Varek! Forgemaster Brek sent quenching spikes to collapse the Choir's thermal siphon."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Music to my ears, {playerName}! Clear 6 Choir Emberblade Zealots off the eastern brazier line and silence 5 Siege Bombardiers shelling our ridge—then we drive Brek's spikes home!",
+      replies: [
+        {
+          id: 'e3_ch3_varek_1',
+          label: "On it—breaking the Emberblades and Bombardiers now!",
+          playerLine: "Keep your sappers ready, Warden—I'll clear the whole battery!",
+          npcReaction: "Vanguard holds! Strike true!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch3_trench_sabotage:confirm_siphon_cut': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Emberblades and Siege Bombardiers are down, Warden—and Brek's quenching spikes cracked the siphon wide open!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Look south, {playerName}—the violet flames across the Citadel's outer battlements are guttering out! Marshal Kaelen just sounded the advance horn back in Ashen Ruins—get to him for the Citadel assault!",
+      replies: [
+        {
+          id: 'e3_ch3_fin_1',
+          label: "Rushing back to Marshal Kaelen in Ashen Ruins!",
+          playerLine: "Let's finish what we started at Anchor #3—heading to Kaelen now!",
+          npcReaction: "Take these Slag-Iron Crush Gauntlets for the breach!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch4_emberforged_crucible': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Varek's signal flare turned the whole ash-sky gold, {playerName}! Vesper retreated inside Ashen Citadel's vault and awakened Ignis-Forged Sovereign Malakor to shield Anchor #3. Coordinate with Raid Herald Valen in Ashwatch Camp, break 5 Choir Citadel Inquisitors and 5 Obsidian Vanguards inside Ashen Citadel, and link up with Siege Captain Rourke!",
+      replies: [
+        {
+          id: 'e3_ch4_acc_1',
+          label: "Time to storm Ashen Citadel and unbar the Obsidian Gate!",
+          playerLine: "Checking in with Raid Herald Valen now—then we break straight into Ashen Citadel!",
+          npcReaction: "Every banner in Ashwatch marches behind you, Steward!"
+        },
+        {
+          id: 'e3_ch4_acc_2',
+          label: "Who is Ignis-Forged Sovereign Malakor?",
+          playerLine: "What kind of guardian did Vesper wake inside the Citadel vault?",
+          npcReaction: "An ancient First-Foundry warlord bound in living magma—only an 8-player Guild Raid or a truly hardened champion can bring him down!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch4_emberforged_crucible:rally_raid_herald': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Raid Herald Valen! Marshal Kaelen ordered the Citadel breach—how do we unbar the Obsidian Raid Gate?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Clean and decisive, {playerName}: march into Ashen Citadel, silence 5 Choir Citadel Inquisitors chanting at the inner gate, break 5 Obsidian Honor Vanguards, and signal Siege Captain Rourke beside the Obsidian Arch!",
+      replies: [
+        {
+          id: 'e3_ch4_valen_1',
+          label: "Marching straight into Ashen Citadel!",
+          playerLine: "Tell Rourke to keep his raid keys warm—I'll clear the inner causeway!",
+          npcReaction: "For Ashwatch and the Starloom!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch4_emberforged_crucible:link_captain_rourke': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Siege Captain Rourke! The Choir Inquisitors and Obsidian Vanguards are broken—the Obsidian Gate is ours!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The seals just shattered, {playerName}! Below our boots roars Malakor's crucible—and the Third Starloom Anchor hangs in the balance. Muster your guildmates or allies and speak to me when you're ready for the Act 3 Finale!",
+      replies: [
+        {
+          id: 'e3_ch4_fin_1',
+          label: "Ready to claim the Third Anchor and topple Malakor!",
+          playerLine: "Let me check my Raid Elixirs and I'll step straight into the Ashen Citadel Raid!",
+          npcReaction: "Take this Citadel Siege-Lord Medallion and two Raid Elixirs first—you'll need every ounce of steel!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ch5_third_anchor': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "This is the decisive hour of Act 3, {playerName}! Ignis-Forged Sovereign Malakor is overloading Anchor #3 inside the Obsidian Vault while Vesper slips east toward the Sunscorched Desert. Clear the 8-Player Ashen Citadel Raid, report Anchor #3 safe to Marshal Kaelen, and ride east through the Citadel gate to warn Nomad Sage Zahra!",
+      replies: [
+        {
+          id: 'e3_ch5_acc_1',
+          label: "Blow the war-horns—we're taking down Malakor!",
+          playerLine: "Anchor #3 stays standing, and Vesper won't escape the Desert either!",
+          npcReaction: "Rally up to 8 guildmates right here or with Valen in Ashwatch—glory awaits inside!"
+        },
+        {
+          id: 'e3_ch5_acc_2',
+          label: "What happens after we stabilize Anchor #3?",
+          playerLine: "Where does Vesper's trail lead once Ashen Citadel is won?",
+          npcReaction: "Straight through our eastern bastion gate into Era 4's Sunscorched Dunes—where Nomad Sage Zahra guards the path to Anchor #4 and 3rd Job Awakening!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch5_third_anchor:deliver_anchor_kaelen': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Kaelen! Ignis-Forged Sovereign Malakor has fallen inside the Citadel Raid—Anchor #3 is steady and glowing clear!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "I felt the volcanic tremor settle all the way out on the aqueduct, {playerName}! Three Anchors saved—Heartland, Frontier, and now the Ashen Borderlands! Vesper's hoofprints head straight east through Ashen Citadel into Sunscorched Dunes. Ride east and warn Nomad Sage Zahra!",
+      replies: [
+        {
+          id: 'e3_ch5_kaelen_1',
+          label: "Riding east into Sunscorched Dunes to meet Zahra!",
+          playerLine: "Hold Ashwatch strong, Marshal—I'll catch Vesper before he touches Anchor #4!",
+          npcReaction: "Walk tall, Steward of the Starloom!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ch5_third_anchor:handoff_zahra_desert': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Nomad Sage Zahra! Marshal Kaelen sent me straight from Ashen Citadel—Anchor #3 is safe, but Vesper fled east into your dunes!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Even the desert heat cooled the moment Malakor fell, {playerName}. Welcome to the Sunscorched Dunes! Rest beneath our oasis banners—with Anchor #3 secure and a Heart of the Ignis Sovereign in hand, your Era 4 chapter and road to Lv.70 3rd Job Awakening begin!",
+      replies: [
+        {
+          id: 'e3_ch5_fin_1',
+          label: "Act 3 complete—onward into Era 4 Sunscorched Desert!",
+          playerLine: "Thank you, Sage Zahra. We'll protect Anchor #4 just as we held Ashen Citadel!",
+          npcReaction: "May the desert stars guide your blade, Steward!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 3 Regional, Hidden Lair, Skilling & Raid Side Quests ===
+  'accept:quest_e3_ruins_aqueduct_sweep': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ashwatch supply carts coming out of Sunken Catacombs keep getting jumped by Cinderjaw Ash-Hounds and Orc Marauders, {playerName}! Clear 6 Cinderjaw Ash-Hounds and 5 Orc Marauders along Ashen Ruins and report back.",
+      replies: [
+        {
+          id: 'e3_sweep_acc_1',
+          label: "I'll clear the aqueduct road for your caravans!",
+          playerLine: "Six Ash-Hounds and five Orc Marauders—the supply lane will be open shortly!",
+          npcReaction: "Clean sweep, hero—Ashwatch Sentinel Greaves are waiting when you return!"
+        },
+        {
+          id: 'e3_sweep_acc_2',
+          label: "Where do the Ash-Hounds prowl?",
+          playerLine: "Which part of Ashen Ruins are the hounds ambushing?",
+          npcReaction: "Mostly around the western aqueduct arches and broken stone piers!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ruins_aqueduct_sweep:return_kaelen_sweep': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Ash-Hounds and Orc Marauders are cleared off the aqueduct, Marshal Kaelen!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Already see our timber wagons rolling north, {playerName}! Take these Ashwatch Sentinel Greaves with the Vanguard's thanks!",
+      replies: [
+        {
+          id: 'e3_sweep_fin_1',
+          label: "Glad to keep the borderlands roads open!",
+          playerLine: "Anytime, Marshal—onward to the next objective.",
+          npcReaction: "Keep your boots steady on the slag!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ashwatch_rampart_drill': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Think you can outrun Choir mortar fire, {playerName}? Prove it on our 3-post Ashwatch Rampart Wayfaring Circuit right here in camp—complete one full lap and report back!",
+      replies: [
+        {
+          id: 'e3_drill_acc_1',
+          label: "Challenge accepted—starting the Rampart Circuit!",
+          playerLine: "West Parapet, Watchtower, East Signal Post—watch me set a camp record!",
+          npcReaction: "Go, go, go! I'm counting every second!"
+        },
+        {
+          id: 'e3_drill_acc_2',
+          label: "What Wayfaring level does the Rampart Circuit require?",
+          playerLine: "Do I need high Wayfaring for these parapets?",
+          npcReaction: "Lv.42 Wayfaring unlocks the posts—or build up on the Frontier Bastion wall-run first!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ashwatch_rampart_drill:return_torva_drill': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "All three Ashwatch Rampart posts vaulted in one clean lap, Scout Torva!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Fastest parapet sprint all month, {playerName}! Take these Wayfarer Marks and Foundry Overclock Serums!",
+      replies: [
+        {
+          id: 'e3_drill_fin_1',
+          label: "Ready to dodge Malakor's fire now!",
+          playerLine: "Great course, Torva—my footwork feels sharper already.",
+          npcReaction: "Run it whenever you need quick Wayfaring XP!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_cinder_vault_delve': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "My outriders saw Choir Cinder-Pyromancers slipping into a hidden drain on the southwest rim of Ashen Ruins—the Sunken Cinder Vault! Uncover that secret lair, defeat 6 Choir Cinder-Pyromancers inside, and report back, {playerName}.",
+      replies: [
+        {
+          id: 'e3_vault_acc_1',
+          label: "I'll hunt down the Sunken Cinder Vault!",
+          playerLine: "Southwest Ashen Ruins—I'll flush those pyromancers out of their hideout.",
+          npcReaction: "Stay low when their cinder-orbs flare!"
+        },
+        {
+          id: 'e3_vault_acc_2',
+          label: "What are the Choir hiding inside the vault?",
+          playerLine: "Why are pyromancers stashing caches beneath Ashen Ruins?",
+          npcReaction: "Probably spare fire-salts to ambush our rear flank—clear them out and keep whatever gear you claim!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_cinder_vault_delve:return_torva_vault': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Found the Sunken Cinder Vault beneath southwest Ashen Ruins and cleared all 6 Choir Cinder-Pyromancers!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "One less Choir ambush nest behind our banners, {playerName}! Take this Cinderstep Stalker Hood!",
+      replies: [
+        {
+          id: 'e3_vault_fin_1',
+          label: "Nice—now our western flank is secure!",
+          playerLine: "Let me know if your scouts spot any more hidden vaults.",
+          npcReaction: "Check beneath Foundry Viaduct and northwest Ashen Citadel next!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_mirella_raid_rations': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Eight hungry guild raiders empty three kettles before the horn even finishes blowing, {playerName}! Forage 5 fresh Emberroot clusters out in the borderlands, cook 3 hot dishes at any hearth or my Tier 3 Canteen Kitchen, and check back with me!",
+      replies: [
+        {
+          id: 'e3_mirella_acc_1',
+          label: "I'll gather Emberroot and fire up the Canteen kettles!",
+          playerLine: "Five Emberroot clusters and three cooked dishes—consider the mess hall stocked!",
+          npcReaction: "Wait till you taste my Sovereign Raid Feast once you're done!"
+        },
+        {
+          id: 'e3_mirella_acc_2',
+          label: "Does your Tier 3 Canteen Kitchen boost Cooking?",
+          playerLine: "Can I cook Era 3 War-Stew and Sovereign Feasts right beside your counter?",
+          npcReaction: "Of course—my Tier 3 Kitchen handles every dish in Lutik with crisp bonus Cooking yield!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_mirella_raid_rations:return_mirella_rations': [
+    {
+      speaker: 'player',
+      mood: 'warm',
+      text: "Emberroot gathered and three fresh batches of rations cooked hot, Ash-Chef Mirella!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Now THAT smells like victory, {playerName}! Pack these Ashwatch War-Stews and Sovereign Raid Feasts for your next Citadel push!",
+      replies: [
+        {
+          id: 'e3_mirella_fin_1',
+          label: "Nothing beats hot raid food before a boss pull!",
+          playerLine: "Thanks, Mirella—my guildmates will love these feasts.",
+          npcReaction: "Come back anytime your pots run dry!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_cinder_spring_survey': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ash-Veil Stalkers and Molten Slag Golems keep trampling my thermal gauges around the Cinder Flats hot springs, {playerName}! Clear 6 Ash-Veil Stalkers and 5 Molten Slag Golems here in Cinder Flats so I can finish my conduit survey.",
+      replies: [
+        {
+          id: 'e3_survey_acc_1',
+          label: "I'll clear the stalkers and golems around the springs!",
+          playerLine: "Keep your instruments safe, Dain—I'll sweep Cinder Flats clean.",
+          npcReaction: "Watch out when the Stalkers fade into the steam!"
+        },
+        {
+          id: 'e3_survey_acc_2',
+          label: "Why are Molten Slag Golems drawn to the hot springs?",
+          playerLine: "What keeps pulling Slag Golems into Cinder Flats?",
+          npcReaction: "The mineral vents pulse with First-Foundry heat—clearing them lets our anglers and herbalists work safely too!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_cinder_spring_survey:return_dain_survey': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six Ash-Veil Stalkers and five Molten Slag Golems down—your Cinder Flats hot-spring gauges are clear, Dain!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Readings are steady across every spring, {playerName}! Take this Cinderstep Stalker Jerkin I pulled from the reserve locker!",
+      replies: [
+        {
+          id: 'e3_survey_fin_1',
+          label: "Glad the survey is back on track!",
+          playerLine: "Great craftsmanship—I'll put this jerkin to work.",
+          npcReaction: "Stay sharp around the viaduct piers!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_healer_tessa_ember_balm': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Yesterday's viaduct skirmish nearly drained our triage chests, {playerName}! Brew 3 Herblore potions or Thermal Ward Flasks at our Ashwatch Field Cauldron and report back so I can restock our medics.",
+      replies: [
+        {
+          id: 'e3_tessa_acc_1',
+          label: "I'll brew 3 Herblore flasks at the Field Cauldron!",
+          playerLine: "Count on me, Tessa—I'll have fresh flasks simmering in no time.",
+          npcReaction: "Thank you, hero—I've set aside Thermal Ward Flasks and a Cinderforge Imbue Rune for you!"
+        },
+        {
+          id: 'e3_tessa_acc_2',
+          label: "Do any Era 2 or Era 3 Herblore recipes count?",
+          playerLine: "Which brews can I make to help restock your triage crates?",
+          npcReaction: "Any 3 Herblore elixirs or ward flasks brewed at a Cauldron will keep our scouts fighting!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_healer_tessa_ember_balm:return_tessa_balm': [
+    {
+      speaker: 'player',
+      mood: 'warm',
+      text: "Fresh batch of Herblore brews ready for the triage tent, Vanguard Healer Tessa!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Bless your steady hands, {playerName}! Take these Ashwatch Thermal Ward Flasks and a Cinderforge Imbue Rune for your own kit!",
+      replies: [
+        {
+          id: 'e3_tessa_fin_1',
+          label: "Glad to keep Ashwatch triage stocked!",
+          playerLine: "These flasks and imbue rune will come in huge for the trenches.",
+          npcReaction: "Stay safe out past the ramparts!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_brek_crucible_steel': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Volcanic mithril makes spearheads that shear right through Choir bronze, {playerName}! Mine 6 ore veins across Cinder Flats or Foundry Viaduct, smelt or forge 3 items right here in my Tier 3 Crucible Foundry, and show me your temper!",
+      replies: [
+        {
+          id: 'e3_brek_acc_1',
+          label: "Grabbing my pickaxe—I'll mine and forge at your Foundry!",
+          playerLine: "Six ore veins and three smithed pieces coming right up, Forgemaster!",
+          npcReaction: "Show me clean hammer-marks and zero slag inclusions!"
+        },
+        {
+          id: 'e3_brek_acc_2',
+          label: "What reward do you have for master smiths?",
+          playerLine: "What are you hammering on the side anvil there, Brek?",
+          npcReaction: "A pair of Foundry Artificer Tongs-Gloves and 4 crisp Mithril Bars—all yours once you pass my drill!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_brek_crucible_steel:return_brek_steel': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six borderlands ore seams mined and three fresh pieces forged on your Crucible anvil, Forgemaster Brek!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ring like silver bells and zero bubbles in the grain, {playerName}! Take these Foundry Artificer Tongs-Gloves and 4 Mithril Bars!",
+      replies: [
+        {
+          id: 'e3_brek_fin_1',
+          label: "Best Tier 3 Foundry in Lutik!",
+          playerLine: "Thanks, Brek—I'll be back the moment I claim a Heart of the Ignis Sovereign.",
+          npcReaction: "My bellows stay hot day and night!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_selina_foundry_codex': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Choir Smelter Priests chanting along Foundry Viaduct carry brass hymn-plates detailing how Vesper bends Starloom fire, {playerName}. Defeat 6 Choir Smelter Priests on Foundry Viaduct and bring those cipher-notes back to Command Hall!",
+      replies: [
+        {
+          id: 'e3_codex_acc_1',
+          label: "I'll recover the Smelter Choir hymn-plates for you!",
+          playerLine: "Six Choir Smelter Priests on Foundry Viaduct—I'll bring back every brass plate.",
+          npcReaction: "Be careful around their flame-chants—Ice spells break their cadence fast!"
+        },
+        {
+          id: 'e3_codex_acc_2',
+          label: "What can you learn from the Choir's hymns?",
+          playerLine: "How will those hymn-plates help us inside Ashen Citadel?",
+          npcReaction: "They expose the resonance pattern of the Choir Ritual Obelisks inside Chamber 4 of the Raid!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_selina_foundry_codex:return_selina_codex': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Recovered the Choir's brass hymn-plates from six Smelter Priests along Foundry Viaduct, Archivist Selina!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Brilliant work, {playerName}—now our raid heralds know every counter-chord! Take this Choir Emberweaver Signet from the archive vault!",
+      replies: [
+        {
+          id: 'e3_codex_fin_1',
+          label: "Knowledge and firepower both—thank you, Selina!",
+          playerLine: "Let me know if you uncover any more First Foundry records.",
+          npcReaction: "Stay tuned—the Sealed Ash Reliquary holds even deeper secrets!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_slag_kiln_breach': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "My pressure valves just spiked red, {playerName}! The Choir built an illegal Subterranean Slag Kiln right beneath the southeast piers of Foundry Viaduct! Uncover that hidden lair, dismantle 5 Foundry Crucible Automatons and 5 Choir Smelter Priests, and shut it down!",
+      replies: [
+        {
+          id: 'e3_kiln_acc_1',
+          label: "I'll find the Subterranean Slag Kiln and cool it down!",
+          playerLine: "Southeast Foundry Viaduct—I'll smash their secret furnace and report back.",
+          npcReaction: "Watch your footing inside—those slag channels glow white-hot!"
+        },
+        {
+          id: 'e3_kiln_acc_2',
+          label: "What happens if the Slag Kiln keeps over-pressurizing?",
+          playerLine: "Why is that hidden kiln so dangerous to Cinder Flats?",
+          npcReaction: "It could blow the whole viaduct span right into the magma gorge—shut it down and my Slag-Iron Juggernaut Greathelm is yours!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_slag_kiln_breach:return_dain_kiln': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Found the Subterranean Slag Kiln beneath Foundry Viaduct and cleared its Automatons and Smelter Priests, Engineer Dain!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Conduit pressure just dropped forty percent across the entire gorge, {playerName}! Take this Slag-Iron Juggernaut Greathelm!",
+      replies: [
+        {
+          id: 'e3_kiln_fin_1',
+          label: "That viaduct span will hold for another century!",
+          playerLine: "Thanks, Dain—this greathelm feels solid as basalt.",
+          npcReaction: "Best engineering partner Ashwatch could ask for!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_viaduct_wyrm_hunt': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Basalt Magma Wyrmlings keep diving out of the gorge smoke to roast our signal couriers, {playerName}! Clip the wings of 6 Basalt Magma Wyrmlings along Foundry Viaduct or Slag Siege Trenches and check back with me.",
+      replies: [
+        {
+          id: 'e3_wyrm_acc_1',
+          label: "I'll clear those Basalt Magma Wyrmlings out of the skies!",
+          playerLine: "Six Magma Wyrmlings—your couriers will fly clear before you know it.",
+          npcReaction: "Hit them with frost or piercing arrows before they swoop!"
+        },
+        {
+          id: 'e3_wyrm_acc_2',
+          label: "Are those wyrmlings nesting in the trenches too?",
+          playerLine: "Where do Basalt Magma Wyrmlings spawn thickest?",
+          npcReaction: "Both along the eastern half of Foundry Viaduct and the western rim of Slag Siege Trenches!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_viaduct_wyrm_hunt:return_varek_wyrms': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six Basalt Magma Wyrmlings brought down, Warden Varek—the gorge air lanes are open!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Two supply riders just galloped through unscathed, {playerName}! Take these Cinderstep Prowler Boots and Starlight Stones!",
+      replies: [
+        {
+          id: 'e3_wyrm_fin_1',
+          label: "Always glad to clear the skies for the Vanguard!",
+          playerLine: "Great boots—ready for the heavy trench lines next.",
+          npcReaction: "Stay low when the Colossi march!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_trench_artillery_check': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Every time our Vanguard pushes south toward Ashen Citadel, towering Slag-Trench Colossi lock iron shields across the choke-point, {playerName}! Topple 6 Slag-Trench Colossi right here in Slag Siege Trenches and break their wall!",
+      replies: [
+        {
+          id: 'e3_colossi_acc_1',
+          label: "I'll shatter those 6 Slag-Trench Colossi!",
+          playerLine: "Shield wall or not, six Colossi won't keep us out of Ashen Citadel!",
+          npcReaction: "Smash their knees and dodge the molten slam—a Slag-Iron Juggernaut Cuirass waits for you!"
+        },
+        {
+          id: 'e3_colossi_acc_2',
+          label: "What's the best way to crack a Slag-Trench Colossus?",
+          playerLine: "Do those iron Colossi have an elemental weak spot?",
+          npcReaction: "Lightning cracks their slag plating wide open, and Ice slows their heavy swing!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_trench_artillery_check:return_varek_colossi': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six Slag-Trench Colossi toppled—the Choir shield-wall across the southern approach is shattered, Warden!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "You punched a lane wide enough for an entire raid regiment, {playerName}! Wear this Slag-Iron Juggernaut Cuirass with pride!",
+      replies: [
+        {
+          id: 'e3_colossi_fin_1',
+          label: "The road to Ashen Citadel is wide open!",
+          playerLine: "Thank you, Warden Varek—see you at the Obsidian Gate!",
+          npcReaction: "Give Malakor hell for the trench squad!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_ash_reliquary_seals': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Beneath the northwestern colonnade of Ashen Citadel lies a hidden chamber—the Sealed Ash Reliquary—where First-Foundry spirits were bound when Vesper corrupted Anchor #3, {playerName}. Uncover that secret lair, grant rest to 6 Ash-Reliquary Wraiths, and return to me.",
+      replies: [
+        {
+          id: 'e3_reliq_acc_1',
+          label: "I'll uncover the Sealed Ash Reliquary and free those spirits!",
+          playerLine: "Northwest Ashen Citadel—I'll bring peace to the First-Foundry wraiths.",
+          npcReaction: "Holy and Fire magic calm their restless ash quickly—stay vigilant!"
+        },
+        {
+          id: 'e3_reliq_acc_2',
+          label: "Why were the First-Foundry smiths trapped inside?",
+          playerLine: "How did those spirits get sealed beneath Ashen Citadel?",
+          npcReaction: "They locked the Vault of Keys from the inside centuries ago rather than yield the Starloom to dark hands."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_ash_reliquary_seals:return_selina_reliquary': [
+    {
+      speaker: 'player',
+      mood: 'warm',
+      text: "I uncovered the Sealed Ash Reliquary and laid six Ash-Reliquary Wraiths to rest, Archivist Selina."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "May the First Smiths rest in Starloom light at last, {playerName}. Take this Choir Emberweaver Circlet and Obsidian Sovereign Imbue Rune in their honor!",
+      replies: [
+        {
+          id: 'e3_reliq_fin_1',
+          label: "An honor to free them—this Imbue Rune is incredible!",
+          playerLine: "Thank you, Selina. Their Crucible won't fall to Vesper.",
+          npcReaction: "With heroes like you, it never will!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_citadel_honor_guard': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Guild squads rallying toward the Obsidian Raid Gate keep getting jumped along the inner causeway, {playerName}! Break 5 Crypt Dreadblades and 5 Ashen Golems right here in Ashen Citadel so our raid staging stays clear.",
+      replies: [
+        {
+          id: 'e3_guard_acc_1',
+          label: "I'll clear the Dreadblades and Ashen Golems off the causeway!",
+          playerLine: "Five Dreadblades and five Ashen Golems—your raid staging will be safe.",
+          npcReaction: "Clear that square and this Citadel Siege-Lord Barbute is yours!"
+        },
+        {
+          id: 'e3_guard_acc_2',
+          label: "How tough are the monsters inside Ashen Citadel?",
+          playerLine: "What level range should I expect along the inner causeway?",
+          npcReaction: "Lv.52 to Lv.59 elites—bring top-tier rations, imbued gear, or a party buddy!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_citadel_honor_guard:return_rourke_guard': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Five Crypt Dreadblades and five Ashen Golems cleared off the Citadel causeway, Captain Rourke!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Every guild squad marching up to the Obsidian Gate owes you one, {playerName}! Take this Citadel Siege-Lord Barbute!",
+      replies: [
+        {
+          id: 'e3_guard_fin_1',
+          label: "Ready to rally 8 players for the Raid itself!",
+          playerLine: "Thanks, Captain—keep the Obsidian Gate unbarred!",
+          npcReaction: "Whenever your raid team gives the word!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_raid_herald_mustering': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "History in the making, {playerName}! For the first time in Lutik, our war-horns muster up to EIGHT guildmates and party allies into a single raid wing! Conquer all 6 chambers of the Ashen Citadel Raid and return to me for a Raid Captain's Cache!",
+      replies: [
+        {
+          id: 'e3_muster_acc_1',
+          label: "Rallying the squad—we're clearing the Ashen Citadel Raid!",
+          playerLine: "Crucible Warden Kael-Vorn and Ignis Sovereign Malakor won't know what hit them!",
+          npcReaction: "Remember: your first clear every 7 days guarantees a Heart of the Ignis Sovereign Raid Core!"
+        },
+        {
+          id: 'e3_muster_acc_2',
+          label: "Can we practice the raid again after our weekly bonus?",
+          playerLine: "What happens if we run the Ashen Citadel Raid multiple times in one week?",
+          npcReaction: "Practice clears stay open all week for regular Raid XP, Gold, Tokens, and Milestone progress!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_raid_herald_mustering:return_valen_muster': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Raid Herald Valen! All six chambers of the Ashen Citadel Raid are conquered—Malakor has fallen!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Bards from Valenhold to Frontier Bastion will sing of your raid for ten eras, {playerName}! Claim this Emberforged Sovereign Signet and two Warding Charms!",
+      replies: [
+        {
+          id: 'e3_muster_fin_1',
+          label: "Best guild raid night in Lutik!",
+          playerLine: "Already looking forward to next week's Raid Core lockout!",
+          npcReaction: "My war-horn stands ready whenever your guild calls!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e3_sovereign_core_legacy': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Every master smith dreams of hammering a true Heart of the Ignis Sovereign, {playerName}! March into the Ashen Citadel Raid, bring down Ignis-Forged Sovereign Malakor himself, and return to my Crucible Foundry for a masterwork mantle!",
+      replies: [
+        {
+          id: 'e3_legacy_acc_1',
+          label: "I'll fell Ignis Sovereign Malakor and claim his legacy!",
+          playerLine: "Keep the Tier 3 furnace blazing, Brek—I'm bringing Malakor's title back to Ashwatch!",
+          npcReaction: "Aim for his cracked chestplate once Phase 2 ignites!"
+        },
+        {
+          id: 'e3_legacy_acc_2',
+          label: "What gear can I craft from Malakor's Raid Core?",
+          playerLine: "Which Lv.58 weapons and armor open up at your Foundry?",
+          npcReaction: "Sovereign Ashblade, Sovereign Cinderstaff, Sovereign Basalt Recurve, and Emberforged Sovereign Warplate!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e3_sovereign_core_legacy:return_brek_legacy': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Ignis-Forged Sovereign Malakor lies defeated in the Obsidian Vault, Forgemaster Brek!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ha! I felt the crucible hearth roar in salute, {playerName}! Wear this Emberforged Sovereign Mantle and take 4 Starlight Bullion—every Raid Masterwork blueprint in my Tier 3 Foundry is yours!",
+      replies: [
+        {
+          id: 'e3_legacy_fin_1',
+          label: "Time to forge a Lv.58 Sovereign Weapon!",
+          playerLine: "Couldn't have done it without Ashwatch's finest Forgemaster!",
+          npcReaction: "Strike true and let the sparks fly, champion!"
         }
       ]
     }

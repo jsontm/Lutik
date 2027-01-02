@@ -1736,6 +1736,140 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkillXp: 300
       }
     ]
+  },
+
+  board_vanguard_camp: {
+    id: 'board_vanguard_camp',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch Vanguard Warboard',
+    townName: 'Ashwatch Vanguard Camp',
+    subtitle: 'Era 3 Ashwatch Command Orders • Cinder Flats, Foundry Viaduct, Slag Trenches & Citadel Siege',
+    levelBand: 'Lv. 41–60',
+    minSuggestedLevel: 41,
+    maxSuggestedLevel: 60,
+    theme: 'iron_slate',
+    accentColor: '#f87171',
+    contracts: [
+      {
+        id: 'vc_slay_cinder_stalkers',
+        boardId: 'board_vanguard_camp',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        title: 'Cinder Flats Perimeter Sweep',
+        description: 'Clear 10 Ash-Veil Stalkers, Cinder Hounds, or Molten Slag Golems roaming Cinder Flats.',
+        areaHint: 'Cinder Flats (Lv. 44–49)',
+        target: 10,
+        zoneIds: ['cinder_flats'],
+        monsterTemplateIds: ['cinder_hound', 'ash_stalker', 'slag_golem', 'cinder_pyromancer'],
+        baseGold: 520,
+        baseXp: 920
+      },
+      {
+        id: 'vc_slay_foundry_constructs',
+        boardId: 'board_vanguard_camp',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        title: 'Foundry Viaduct Breachers',
+        description: 'Disable 10 Foundry Automatons, Smelter Priests, or Basalt Wyrmlings along Foundry Viaduct.',
+        areaHint: 'Foundry Viaduct (Lv. 48–53)',
+        target: 10,
+        zoneIds: ['foundry_approach'],
+        monsterTemplateIds: ['slag_golem', 'foundry_automaton', 'smelter_cultist', 'basalt_wyrmling'],
+        baseGold: 560,
+        baseXp: 1020
+      },
+      {
+        id: 'vc_slay_trench_choir',
+        boardId: 'board_vanguard_camp',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        title: 'Slag Trench Choir Suppression',
+        description: 'Defeat 10 Choir Emberblades, Siege Bombardiers, or Slag-Trench Colossi in Slag Siege Trenches.',
+        areaHint: 'Slag Siege Trenches (Lv. 51–56)',
+        target: 10,
+        zoneIds: ['slag_trenches'],
+        monsterTemplateIds: ['choir_emberblade', 'siege_bombardier', 'trench_colossus', 'basalt_wyrmling'],
+        baseGold: 610,
+        baseXp: 1120
+      },
+      {
+        id: 'vc_trophy_foundry_gears',
+        boardId: 'board_vanguard_camp',
+        slot: 'trophy',
+        kind: 'gather_trophy',
+        title: 'First-Foundry Crucible Cogs',
+        description: 'Salvage 6 Crucible Piston Cogs from Foundry Automatons or Slag Golems on Foundry Viaduct.',
+        areaHint: 'Foundry Viaduct',
+        target: 6,
+        zoneIds: ['foundry_approach', 'lair_slag_kiln'],
+        monsterTemplateIds: ['foundry_automaton', 'slag_golem', 'smelter_cultist'],
+        trophyName: 'Crucible Piston Cog',
+        trophyDropChance: 0.85,
+        baseGold: 575,
+        baseXp: 1050
+      },
+      {
+        id: 'vc_trophy_choir_censers',
+        boardId: 'board_vanguard_camp',
+        slot: 'trophy',
+        kind: 'gather_trophy',
+        title: 'Choir Ritual Censers',
+        description: 'Confiscate 6 Choir Ritual Censers from Slag Trenches or Ashen Citadel elites.',
+        areaHint: 'Slag Trenches / Citadel',
+        target: 6,
+        zoneIds: ['slag_trenches', 'ashen_citadel', 'lair_ash_reliquary'],
+        monsterTemplateIds: ['choir_emberblade', 'siege_bombardier', 'citadel_inquisitor', 'obsidian_vanguard'],
+        trophyName: 'Choir Ritual Censer',
+        trophyDropChance: 0.85,
+        baseGold: 635,
+        baseXp: 1180
+      },
+      {
+        id: 'vc_resource_ashwatch_ore',
+        boardId: 'board_vanguard_camp',
+        slot: 'resource',
+        kind: 'mine_ore',
+        title: 'Ashwatch Foundry Ingots',
+        description: 'Mine 5 Mithril or Starlight seams across Cinder Flats, Foundry Viaduct, or Slag Trenches.',
+        areaHint: 'Ashen Borderlands',
+        target: 5,
+        zoneIds: ['ruins', 'cinder_flats', 'foundry_approach', 'slag_trenches', 'ashen_citadel'],
+        baseGold: 540,
+        baseXp: 960,
+        bonusSkill: 'mining',
+        bonusSkillXp: 380
+      },
+      {
+        id: 'vc_resource_cinder_herbs',
+        boardId: 'board_vanguard_camp',
+        slot: 'resource',
+        kind: 'gather_herb',
+        title: 'Ashwatch Field Medics',
+        description: 'Harvest 5 Emberroot clusters across Cinder Flats, Foundry Viaduct, or Slag Trenches.',
+        areaHint: 'Ashen Borderlands',
+        target: 5,
+        zoneIds: ['ruins', 'cinder_flats', 'foundry_approach', 'slag_trenches', 'ashen_citadel'],
+        baseGold: 530,
+        baseXp: 940,
+        bonusSkill: 'herblore',
+        bonusSkillXp: 360
+      },
+      {
+        id: 'vc_resource_rampart_laps',
+        boardId: 'board_vanguard_camp',
+        slot: 'resource',
+        kind: 'wayfare_lap',
+        title: 'Ashwatch Rampart Readiness',
+        description: 'Complete 1 full lap of the Ashwatch Rampart Wayfaring Circuit inside Ashwatch Vanguard Camp.',
+        areaHint: 'Ashwatch Vanguard Camp',
+        target: 1,
+        zoneIds: ['vanguard_camp'],
+        baseGold: 510,
+        baseXp: 900,
+        bonusSkill: 'wayfaring',
+        bonusSkillXp: 420
+      }
+    ]
   }
 };
 
