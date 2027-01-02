@@ -152,11 +152,14 @@ describe('INT-Gated Mage Gear, Progression Drops, Class-Distinct Visuals & Mage 
       expect(abilitySrc).toContain(iconKey);
     }
 
-    // Clean waist-locked floating mage robes + universal boot tips + dedicated unarmored hover legs
+    // Clean waist-locked floating mage robes + universal boot tips + dedicated unarmored hover legs (zero L/R shift!)
+    const spritesSrc = readFileSync(resolve(__dirname, '../../../client/src/sprites.ts'), 'utf8');
     expect(charSrc).toContain('function resolveBootPalette(');
     expect(charSrc).toContain('function drawWizardHoverLegs(');
     expect(charSrc).toContain('const isWizardHoverPose =');
     expect(charSrc).toContain('const waistX = isSideProfile ? cx - 4 : cx - 5;');
     expect(charSrc).not.toContain('px(ctx, cx - 7 - Math.floor(flare / 2), cy + 10, outline');
+    expect(charSrc).not.toContain('trailFlutter');
+    expect(spritesSrc).not.toContain('hemShift');
   });
 });

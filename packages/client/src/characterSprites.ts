@@ -5146,10 +5146,10 @@ function drawWizardHoverLegs(
     drawHoverBoot(cx - 1, y0 + 5, true, 'side');
   }
 
-  // Subtle glowing levitation motes pulsing cleanly below the floating soles
+  // Subtle glowing levitation motes pulsing vertically beneath the floating soles (zero left-right drift)
   const moteY = y0 + 11;
-  px(ctx, cx - 3 + (isFloatAlt ? 1 : 0), moteY, '#38bdf8', 2, 1);
-  px(ctx, cx + 2 - (isFloatAlt ? 1 : 0), moteY + 1, '#fef08a', 2, 1);
+  px(ctx, cx - 3, moteY + (isFloatAlt ? 1 : 0), '#38bdf8', 2, 1);
+  px(ctx, cx + 2, moteY + (isFloatAlt ? 0 : 1), '#fef08a', 2, 1);
   if (pose === 'mage_channel' || pose === 'mage_burst_cast') {
     px(ctx, cx - 1, moteY, '#ffffff', 2, 1);
   }
@@ -5173,7 +5173,8 @@ function drawLegsAndBoots(
   const { bootM, bootH, bootD, bootCuff } = resolveBootPalette(boots, armor);
 
   // Wizard in any mage robe / class-adapted combat armor levitates smoothly with a waist-locked
-  // A-line flowing robe skirt, continuous stole embroidery, sleek peeking boot tips & arcane hover motes!
+  // A-line robe skirt, continuous stole embroidery, sleek peeking boot tips & arcane hover motes
+  // with ZERO left-right shifting across float, walk, or cast frames!
   if (isFloatingMageRobe(classId, armor)) {
     const volcanic = isCalderaArmor(armor);
     const isWarden = armor === 'warden_plate';
@@ -5214,32 +5215,26 @@ function drawLegsAndBoots(
       !isSkillingPose(pose);
     const tw = pm.isFrontDiag ? pm.twist + 1 : isSideProfile ? 2 : pm.twist;
 
-    // Lock the top of the skirt 1:1 to drawSculptedTorsoShell's tapered waist span (zero disconnect!)
+    // Lock the top of the skirt 1:1 to drawSculptedTorsoShell's tapered waist span (zero disconnect, zero L/R shift!)
     const waistX = isSideProfile ? cx - 4 : cx - 5;
     const waistW = isSideProfile ? 8 : 10;
     const isCastSurge = pose === 'mage_channel' || pose === 'mage_burst_cast';
     const isFloatAlt = pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast';
-    // Only the trailing back hem flutters 1px on side/diagonal hover or cast — front & waist stay rock-steady!
-    const trailFlutter =
-      !isCardinalFB && (pose === 'float1' || pose === 'strideR' || pose === 'mage_cast_r' || pose === 'mage_burst_cast')
-        ? 1
-        : 0;
 
     for (let i = 0; i < 10; i++) {
       const y = cy + 10 + i;
       const aFlare = i < 2 ? 0 : 1;
       const surgeFlare = isCastSurge && i >= 5 ? 1 : 0;
-      const hemTrail = i >= 7 ? trailFlutter : 0;
-      const rowL = waistX - aFlare - surgeFlare - hemTrail;
+      const rowL = waistX - aFlare - surgeFlare;
       const rowR = waistX + waistW - 1 + aFlare + surgeFlare;
       const rowW = rowR - rowL + 1;
 
       if (i === 9) {
-        // Ornate embroidered hem band with subtle shimmering glint
+        // Ornate embroidered hem band with calm centered shimmer (no horizontal drift)
         px(ctx, rowL, y, hemTrim, rowW, 1);
-        const glintX = rowL + 2 + (isFloatAlt ? 1 : 0);
+        const glintX = rowL + 2;
         if (glintX + 1 <= rowR - 1) {
-          px(ctx, glintX, y, hemGlint, 2, 1);
+          px(ctx, glintX, y, isFloatAlt ? hemGlint : shadeHex(hemTrim, 1.12), 2, 1);
         }
       } else {
         px(ctx, rowL, y, robeM, rowW, 1);
@@ -5286,10 +5281,10 @@ function drawLegsAndBoots(
       }
     }
 
-    // Crisp hover motes pulsing cleanly below the hem & boot outline
+    // Crisp hover motes pulsing vertically below the hem & boot outline (zero left-right drift)
     const moteY = boots ? cy + 24 : cy + 22;
-    px(ctx, cx - 4 + (isFloatAlt ? 1 : 0), moteY, moteA, 2, 1);
-    px(ctx, cx + 2 - (isFloatAlt ? 1 : 0), moteY + 1, moteB, 2, 1);
+    px(ctx, cx - 4, moteY + (isFloatAlt ? 1 : 0), moteA, 2, 1);
+    px(ctx, cx + 2, moteY + (isFloatAlt ? 0 : 1), moteB, 2, 1);
     if (isCastSurge) {
       px(ctx, cx - 1, moteY, '#ffffff', 2, 1);
     }
@@ -11291,7 +11286,7 @@ export function getFullCharacterSprite(
     isPropSkilling ||
     (isFishing && !isHoldingFishingPoleInSlot) ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v34|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v35|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) {
     // True LRU promotion so hot directional walk frames stay resident on mobile RAM budgets

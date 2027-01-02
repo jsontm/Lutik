@@ -236,11 +236,10 @@ function drawWizard32(frame: number): HTMLCanvasElement {
     px(ctx, 10, 21, '#c99328', 12, 2);
     px(ctx, 14, 21, '#5ec8f2', 4, 2); // sapphire belt gem
 
-    // Billowing floating robe hem (lifts off bottom rows 29-31 so Wizard visibly levitates!)
-    const hemShift = frame === 1 ? -1 : 1;
-    px(ctx, 8 + hemShift, 26, '#3c7cc7', 16, 2);
-    px(ctx, 9 + hemShift, 28, '#66aef5', 5, 1);
-    px(ctx, 17 + hemShift, 28, '#66aef5', 5, 1);
+    // Clean centered floating robe hem (lifts off bottom rows 29-31 so Wizard visibly levitates without L/R shift!)
+    px(ctx, 8, 26, '#3c7cc7', 16, 2);
+    px(ctx, 9, 28, '#66aef5', 5, 1);
+    px(ctx, 17, 28, '#66aef5', 5, 1);
 
     // === 4. GNARLED OAK ARCANE STAFF & GLOWING STARLIGHT CRYSTAL ===
     px(ctx, 27, 13, '#6b4222', 2, 16);
@@ -508,30 +507,29 @@ function renderNpcLegs(
     px(ctx, cx + 4 + rDx, 41 + rDy, bD, 1, 3);
     px(ctx, cx + 1 + rDx, 43 + rDy, bD, 4, 1);
   } else {
-    const hemShift = stride;
-    // Sculpted layered gown / robe skirt with smooth waist-to-hem flare & 3-tone vertical drapery folds
+    // Sculpted layered gown / robe skirt with smooth waist-to-hem flare & 3-tone vertical drapery folds (zero L/R shift!)
     px(ctx, cx - 5, hipY - 1, opts.main, 10, 4);
-    px(ctx, cx - 6 + hemShift, hipY + 3, opts.main, 12, 6);
+    px(ctx, cx - 6, hipY + 3, opts.main, 12, 6);
     // Top-left sunlit drapery pleats & shadowed right drapery fold
     px(ctx, cx - 5, hipY, opts.hi, 3, 4);
-    px(ctx, cx - 6 + hemShift, hipY + 3, opts.hi, 3, 5);
+    px(ctx, cx - 6, hipY + 3, opts.hi, 3, 5);
     px(ctx, cx - 1, hipY + 1, opts.hi, 1, 7);
     px(ctx, cx + 3, hipY, opts.dark, 2, 4);
-    px(ctx, cx + 3 + hemShift, hipY + 3, opts.dark, 3, 6);
+    px(ctx, cx + 3, hipY + 3, opts.dark, 3, 6);
     px(ctx, cx, hipY + 1, opts.dark, 1, 7);
     if (opts.trim) {
-      px(ctx, cx - 6 + hemShift, hipY + 8, opts.trim, 12, 1);
-      px(ctx, cx - 5 + hemShift, hipY + 8, shadeNpcHex(opts.trim, 1.18), 4, 1);
+      px(ctx, cx - 6, hipY + 8, opts.trim, 12, 1);
+      px(ctx, cx - 5, hipY + 8, shadeNpcHex(opts.trim, 1.18), 4, 1);
     }
     // Neat grounded slippers/boots locked flush onto row 43
     const lDy = stride === -1 ? -1 : 0;
     const rDy = stride === 1 ? -1 : 0;
-    px(ctx, cx - 5 + (stride === -1 ? -1 : 0), 41 + lDy, bM, 4, 3);
-    px(ctx, cx - 5 + (stride === -1 ? -1 : 0), 41 + lDy, bH, 2, 1);
-    px(ctx, cx - 5 + (stride === -1 ? -1 : 0), 43 + lDy, bD, 4, 1);
-    px(ctx, cx + 1 + (stride === 1 ? 1 : 0), 41 + rDy, bM, 4, 3);
-    px(ctx, cx + 1 + (stride === 1 ? 1 : 0), 41 + rDy, bH, 2, 1);
-    px(ctx, cx + 1 + (stride === 1 ? 1 : 0), 43 + rDy, bD, 4, 1);
+    px(ctx, cx - 5, 41 + lDy, bM, 4, 3);
+    px(ctx, cx - 5, 41 + lDy, bH, 2, 1);
+    px(ctx, cx - 5, 43 + lDy, bD, 4, 1);
+    px(ctx, cx + 1, 41 + rDy, bM, 4, 3);
+    px(ctx, cx + 1, 41 + rDy, bH, 2, 1);
+    px(ctx, cx + 1, 43 + rDy, bD, 4, 1);
   }
 }
 
