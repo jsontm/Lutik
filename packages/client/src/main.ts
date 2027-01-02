@@ -5,7 +5,9 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  DEFAULT_MAX_LIVE_ERA,
   DEFAULT_WEIGHTY_COMBAT_FEEL,
+  normalizeMaxLiveEra,
   EMOTE_LIST,
   findBestResourceGatherSpot,
   findPath,
@@ -163,7 +165,7 @@ import {
 } from './layoutMode';
 import { initMobileViewportController } from './mobileViewport';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
-import { music } from './music';
+import { music, type MusicTrackId } from './music';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
@@ -2848,6 +2850,7 @@ let authTabMode: 'signin' | 'register' = 'signin';
 let activeSession: ActiveAccountSession | null = null;
 let pendingCreateSlotIndex = 0;
 let serverPublicConfig: ServerPublicConfig | null = null;
+let liveRealmMaxEra = DEFAULT_MAX_LIVE_ERA;
 
 let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
@@ -3729,7 +3732,9 @@ async function refreshServerConfigAndGoogleUi(): Promise<void> {
   try {
     const cfg = await fetchServerConfig(baseUrl);
     serverPublicConfig = cfg;
-    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online)`;
+    liveRealmMaxEra = normalizeMaxLiveEra(cfg.maxLiveEra);
+    const eraTag = liveRealmMaxEra < DEFAULT_MAX_LIVE_ERA ? ` • Era ${liveRealmMaxEra} (Lv.${liveRealmMaxEra * 20} Cap)` : '';
+    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online${eraTag})`;
 
     let anySocialEnabled = false;
     const appleClientId = cfg.appleSignInEnabled && cfg.appleClientId ? cfg.appleClientId.trim() : '';
@@ -4597,6 +4602,9 @@ network.subscribe((msg: ServerMessage) => {
       selfPlayer = msg.player;
       currentMap = msg.map;
       currentZoneEpoch = typeof msg.zoneEpoch === 'number' ? msg.zoneEpoch : 0;
+      if (typeof msg.maxLiveEra === 'number') {
+        liveRealmMaxEra = normalizeMaxLiveEra(msg.maxLiveEra);
+      }
       currentParties = msg.parties;
       currentGuild = msg.guild ?? null;
       currentGuildDirectory = msg.guildDirectory ?? [];
@@ -8432,6 +8440,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     hiscoresCategory,
     worldBoss: currentSnapshot?.worldBoss ?? null,
     miniEvent: currentSnapshot?.miniEvent ?? null,
+    maxLiveEra: liveRealmMaxEra,
     chatPrefillText,
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
@@ -8480,6 +8489,12 @@ function buildModalContext(winId: ModalId): ModalContext {
     musicVolume: music.volume,
     currentTrackTitle: track.title,
     currentTrackVibe: track.vibe,
+    musicCatalog: music.getTrackCatalog(),
+    previewTrackId: music.getPreviewTrackId(),
+    musicQualityMode: music.qualityMode,
+    musicRenderSource: music.getActiveRenderSource(),
+    dynamicCombatMusic: music.dynamicCombatEnabled,
+    combatPreviewActive: music.isCombatPreviewActive(),
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
@@ -8695,6 +8710,24 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onChangeMusicVolume: (volume: number) => {
       music.setVolume(volume);
+    },
+    onPreviewMusicTrack: (trackId: string | null) => {
+      music.previewTrack(trackId as MusicTrackId | null);
+      syncMusicUi();
+      renderGameWindow('settings');
+    },
+    onChangeMusicQuality: (mode: 'studio' | 'synth') => {
+      music.setQualityMode(mode);
+      syncMusicUi();
+      renderGameWindow('settings');
+    },
+    onToggleDynamicCombatMusic: (enabled: boolean) => {
+      music.setDynamicCombatEnabled(enabled);
+      renderGameWindow('settings');
+    },
+    onToggleCombatPreview: (active: boolean) => {
+      music.setCombatPreview(active);
+      renderGameWindow('settings');
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
@@ -10316,6 +10349,32 @@ function updateHud(): void {
     selfPlayer.targetId && currentSnapshot
       ? currentSnapshot.monsters.find((m) => m.id === selfPlayer!.targetId)
       : undefined;
+
+  // Drive beat-synchronized Dynamic Combat & Boss music intensity from live encounter state
+  if (!currentSnapshot || currentSnapshot.isSafeZone) {
+    music.setCombatIntensity(0);
+  } else {
+    let combatLevel = currentSnapshot.trial?.isBossWave ? 1.0 : 0;
+    if (targeted && selfPlayer.isAttacking) {
+      if (targeted.isBoss || targeted.isWorldBoss) combatLevel = Math.max(combatLevel, 1.0);
+      else if (targeted.isElite || targeted.isSuperior) combatLevel = Math.max(combatLevel, 0.78);
+      else combatLevel = Math.max(combatLevel, 0.55);
+    }
+    if (combatLevel < 1.0) {
+      for (let i = 0; i < currentSnapshot.monsters.length; i++) {
+        const m = currentSnapshot.monsters[i];
+        if (m.hp > 0 && m.targetPlayerId === selfPlayer.id) {
+          if (m.isBoss || m.isWorldBoss) {
+            combatLevel = 1.0;
+            break;
+          }
+          if (m.isElite || m.isSuperior) combatLevel = Math.max(combatLevel, 0.78);
+          else combatLevel = Math.max(combatLevel, 0.55);
+        }
+      }
+    }
+    music.setCombatIntensity(combatLevel);
+  }
   if (targeted) {
     targetFrame.hidden = false;
     const affixNote =

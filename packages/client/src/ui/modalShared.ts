@@ -449,6 +449,7 @@ export interface ModalContext {
   hiscoresCategory: HiscoreCategory;
   worldBoss: WorldBossStatus | null;
   miniEvent: MiniWorldEventStatus | null;
+  maxLiveEra?: number;
   chatPrefillText: string;
   nearbyPlayers: PublicPlayer[];
   serverNow: number;
@@ -497,6 +498,12 @@ export interface ModalContext {
   musicVolume: number;
   currentTrackTitle: string;
   currentTrackVibe: string;
+  musicCatalog?: Array<{ id: string; title: string; vibe: string }>;
+  previewTrackId?: string | null;
+  musicQualityMode?: 'studio' | 'synth';
+  musicRenderSource?: 'studio' | 'synth';
+  dynamicCombatMusic?: boolean;
+  combatPreviewActive?: boolean;
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
@@ -552,6 +559,10 @@ export interface ModalContext {
   onChangeSfxVolume: (volume: number) => void;
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
+  onPreviewMusicTrack?: (trackId: string | null) => void;
+  onChangeMusicQuality?: (mode: 'studio' | 'synth') => void;
+  onToggleDynamicCombatMusic?: (enabled: boolean) => void;
+  onToggleCombatPreview?: (active: boolean) => void;
   onCycleZoom: () => void;
   onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;

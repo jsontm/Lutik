@@ -159,6 +159,10 @@ import {
   isInteriorZone,
   LAIR_BLUEPRINTS,
   OVERWORLD_BLUEPRINTS,
+  DEFAULT_MAX_LIVE_ERA,
+  getZoneEra,
+  isRegionOpenInLiveEra,
+  isZoneOpenInLiveEra,
   WORLD_MAP_CONTINENT_NAME,
   WORLD_MAP_EDGES,
   WORLD_MAP_REGION_MAP,
@@ -2902,36 +2906,41 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         ? WORLD_MAP_REGION_MAP[modalUiState.selectedWorldMapRegionId] ?? null
         : null;
 
+    const maxLiveEra = currentCtx.maxLiveEra ?? DEFAULT_MAX_LIVE_ERA;
+
     if (activeLayer === 'continent') {
       layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} — 7 Regions`;
       const focusRegId = selectedContinentRegion?.id ?? currentRegion.id;
-      surfaceSig = `continent:${discoveredKey}:${focusRegId}:${selectedContinentRegion?.id ?? ''}`;
+      surfaceSig = `continent:${discoveredKey}:${focusRegId}:${selectedContinentRegion?.id ?? ''}:${maxLiveEra}`;
       if (surfaceSig !== lastSurfaceSig) {
         surfaceInnerHtml = renderContinentMapBackdrop(discovered, focusRegId, selectedContinentRegion?.id ?? null);
       }
 
       pinLayerHtml = WORLD_MAP_REGIONS.map((reg) => {
         const regZones = reg.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
+        const isEraSealed = !isRegionOpenInLiveEra(reg, maxLiveEra);
         const isCurrentReg = currentRegion.id === reg.id;
         const isSelectedReg = selectedContinentRegion?.id === reg.id;
         const discCount = reg.zoneIds.filter((id) => discovered.has(id)).length;
-        const hasAnyDiscovered = discCount > 0;
+        const hasAnyDiscovered = discCount > 0 && !isEraSealed;
         const partyCount = reg.zoneIds.reduce((sum, id) => sum + (partyByZone.get(id)?.length ?? 0), 0);
         const friendCount = reg.zoneIds.reduce((sum, id) => sum + (friendsByZone.get(id)?.length ?? 0), 0);
         const hasLocatedFriend = locatedRegionId === reg.id && Boolean(locatedFriend?.online);
-        const hasWb = Boolean(wbZoneId && reg.zoneIds.includes(wbZoneId));
-        const hasEvent = Boolean(miniEventZoneId && reg.zoneIds.includes(miniEventZoneId));
-        const hasMainStory = Boolean(mainStoryZoneId && reg.zoneIds.includes(mainStoryZoneId));
+        const hasWb = !isEraSealed && Boolean(wbZoneId && reg.zoneIds.includes(wbZoneId));
+        const hasEvent = !isEraSealed && Boolean(miniEventZoneId && reg.zoneIds.includes(miniEventZoneId));
+        const hasMainStory = !isEraSealed && Boolean(mainStoryZoneId && reg.zoneIds.includes(mainStoryZoneId));
         const hasWaypoint = Boolean(currentCtx.activeWaypointZoneId && reg.zoneIds.includes(currentCtx.activeWaypointZoneId));
-        const hasSlayer = Boolean(slayerTaskZoneId && reg.zoneIds.includes(slayerTaskZoneId));
+        const hasSlayer = !isEraSealed && Boolean(slayerTaskZoneId && reg.zoneIds.includes(slayerTaskZoneId));
 
         const prioOrder = ['main_turnin', 'main_avail', 'turnin', 'hunt', 'avail', 'main_obj'] as const;
         let bestQuestPrio: ReturnType<typeof getZoneQuestPriority> = null;
-        for (const zId of reg.zoneIds) {
-          const p = getZoneQuestPriority(zId);
-          if (!p) continue;
-          if (!bestQuestPrio || prioOrder.indexOf(p) < prioOrder.indexOf(bestQuestPrio)) {
-            bestQuestPrio = p;
+        if (!isEraSealed) {
+          for (const zId of reg.zoneIds) {
+            const p = getZoneQuestPriority(zId);
+            if (!p) continue;
+            if (!bestQuestPrio || prioOrder.indexOf(p) < prioOrder.indexOf(bestQuestPrio)) {
+              bestQuestPrio = p;
+            }
           }
         }
 
@@ -2956,7 +2965,9 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           .join('');
 
         const pinGlyphSvg = getWorldMapPinGlyphSvg(reg.id === 'heartland_valleys' ? 'town' : 'region', reg.id);
-        const subMeta = `${reg.levelLabel} • ${regZones.length} ${regZones.length === 1 ? 'Map' : 'Maps'}`;
+        const subMeta = isEraSealed
+          ? `${reg.eraLabel} Expansion • Coming Soon`
+          : `${reg.levelLabel} • ${regZones.length} ${regZones.length === 1 ? 'Map' : 'Maps'}`;
 
         return `
           <button
@@ -2967,12 +2978,12 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
             data-pin-y="${reg.continentY}"
             data-pin-anchor="-44%"
             style="--zone-accent:${reg.accentColor};"
-            title="${esc(reg.name)} — ${esc(reg.subtitle)} (Pinch or double-tap to zoom in)"
+            title="${esc(reg.name)} — ${isEraSealed ? `Sealed until ${reg.eraLabel} Expansion` : `${esc(reg.subtitle)} (Pinch or double-tap to zoom in)`}"
           >
             ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
             <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
             <span class="worldmap-ribbon wm-region-ribbon">
-              <span class="worldmap-node-name">${esc(reg.name)}</span>
+              <span class="worldmap-node-name">${isEraSealed ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(reg.name)}</span>
               <span class="worldmap-region-sub">${esc(subMeta)}</span>
             </span>
           </button>`;
@@ -2980,21 +2991,24 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
       if (selectedContinentRegion) {
         const selMapCount = selectedContinentRegion.zoneIds.length;
-        const selMeta = compactPhone
-          ? `${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`
-          : `${selectedContinentRegion.eraLabel} • ${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`;
+        const selEraSealed = !isRegionOpenInLiveEra(selectedContinentRegion, maxLiveEra);
+        const selMeta = selEraSealed
+          ? `${selectedContinentRegion.eraLabel} Expansion • Frontier Gate Sealed`
+          : compactPhone
+            ? `${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`
+            : `${selectedContinentRegion.eraLabel} • ${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`;
         bottomPlaqueHtml = `
           <div class="wm-region-plaque" style="--region-accent:${selectedContinentRegion.accentColor};">
             <div class="wm-region-plaque-info">
               <span class="wm-region-plaque-swatch" aria-hidden="true"></span>
               <div class="wm-region-plaque-text">
-                <span class="wm-region-plaque-title">${esc(selectedContinentRegion.name)}</span>
+                <span class="wm-region-plaque-title">${selEraSealed ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(selectedContinentRegion.name)}</span>
                 <span class="wm-region-plaque-meta">${esc(selMeta)}</span>
               </div>
             </div>
             <div class="wm-region-plaque-actions">
               <button type="button" class="wm-region-enter-btn" id="btn-wm-enter-region" data-enter-region="${selectedContinentRegion.id}">
-                Zoom In ▸
+                ${selEraSealed ? 'Preview ▸' : 'Zoom In ▸'}
               </button>
               <button type="button" class="wm-region-close-btn" id="btn-wm-deselect-region" aria-label="Clear highlight" title="Clear highlight">✕</button>
             </div>
@@ -3003,7 +3017,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     } else if (activeLayer === 'region') {
       layerAriaLabel = `${activeRegion.name} Territory Map`;
       const regionZones = activeRegion.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
-      surfaceSig = `region:${activeRegion.id}:${discoveredKey}`;
+      surfaceSig = `region:${activeRegion.id}:${discoveredKey}:${maxLiveEra}`;
       if (surfaceSig !== lastSurfaceSig) {
         surfaceInnerHtml = renderRegionalMapBackdrop(activeRegion, discovered, null);
       }
@@ -3015,19 +3029,20 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
       const zoneNodesHtml = regionZones
         .map((z) => {
+          const isEraSealed = !isZoneOpenInLiveEra(z.id, maxLiveEra);
           const isCurrent = effectiveMapZoneId === z.id;
           const isSel = selectedRegionZoneId === z.id;
-          const isDiscovered = discovered.has(z.id);
-          const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
+          const isDiscovered = discovered.has(z.id) && !isEraSealed;
+          const isQuestLocked = isEraSealed || Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
           const partyNames = partyByZone.get(z.id) ?? [];
           const zoneFriends = friendsByZone.get(z.id) ?? [];
           const hasLocatedFriendHere = Boolean(locatedFriend?.online && locatedNormZoneId === z.id);
-          const isSlayerZone = slayerTaskZoneId === z.id;
-          const isWorldBossZone = wbZoneId === z.id;
-          const isMiniEventZone = miniEventZoneId === z.id;
+          const isSlayerZone = !isEraSealed && slayerTaskZoneId === z.id;
+          const isWorldBossZone = !isEraSealed && wbZoneId === z.id;
+          const isMiniEventZone = !isEraSealed && miniEventZoneId === z.id;
           const isWaypoint = currentCtx.activeWaypointZoneId === z.id;
-          const isMainStoryZone = mainStoryZoneId === z.id;
-          const questBadge = renderQuestBadge(getZoneQuestPriority(z.id));
+          const isMainStoryZone = !isEraSealed && mainStoryZoneId === z.id;
+          const questBadge = isEraSealed ? '' : renderQuestBadge(getZoneQuestPriority(z.id));
 
           const badges = [
             hasLocatedFriendHere
@@ -3056,6 +3071,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
             .join('');
 
           const pinGlyphSvg = getWorldMapPinGlyphSvg(z.kind, z.id);
+          const lvlLabel = isEraSealed ? `Era ${getZoneEra(z.id)} Expansion` : z.levelLabel;
 
           return `
             <button
@@ -3068,13 +3084,13 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
               data-pin-y="${z.regionY}"
               data-pin-anchor="-44%"
               style="--zone-accent:${z.accentColor};"
-              title="${esc(z.name)} — ${esc(z.levelLabel)} (Tap for actions, double-tap or pinch in for Zone Map)"
+              title="${esc(z.name)} — ${esc(lvlLabel)} (Tap for actions, double-tap or pinch in for Zone Map)"
             >
               ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
               <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
               <span class="worldmap-ribbon">
                 <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
-                <span class="worldmap-node-lvl wm-show-in-region">${esc(z.levelLabel)}</span>
+                <span class="worldmap-node-lvl wm-show-in-region">${esc(lvlLabel)}</span>
               </span>
             </button>`;
         })

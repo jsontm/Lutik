@@ -2727,6 +2727,37 @@ button {
   line-height: 1.35;
 }
 
+.music-jukebox-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.music-jukebox-select {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(15, 27, 36, 0.92);
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.music-jukebox-select:focus {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+
+.music-jukebox-controls .is-boss-preview-active {
+  background: rgba(185, 28, 28, 0.85);
+  border-color: #fca5a5;
+  color: #fff7ed;
+}
+
 .char-core-strip {
   display: flex;
   flex-direction: column;

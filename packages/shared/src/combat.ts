@@ -494,39 +494,46 @@ export function rollMonsterDamage(
   return Math.max(1, Math.round(mitigated * variance));
 }
 
-export function grantSkillXp(skill: SkillProgress, amount: number): boolean {
-  if (skill.level >= MAX_SKILL_LEVEL) {
-    skill.level = MAX_SKILL_LEVEL;
+export function grantSkillXp(
+  skill: SkillProgress,
+  amount: number,
+  maxLevel: number = MAX_SKILL_LEVEL
+): boolean {
+  const effectiveCap = Math.max(1, Math.min(MAX_SKILL_LEVEL, Math.floor(maxLevel || MAX_SKILL_LEVEL)));
+  if (skill.level >= effectiveCap) {
     skill.xp = 0;
     skill.xpToNext = 0;
     return false;
   }
   let leveledUp = false;
   skill.xp += amount;
-  while (skill.level < MAX_SKILL_LEVEL && skill.xp >= skill.xpToNext && skill.xpToNext > 0) {
+  while (skill.level < effectiveCap && skill.xp >= skill.xpToNext && skill.xpToNext > 0) {
     skill.xp -= skill.xpToNext;
     skill.level += 1;
     skill.xpToNext = skillXpForNext(skill.level);
     leveledUp = true;
   }
-  if (skill.level >= MAX_SKILL_LEVEL) {
-    skill.level = MAX_SKILL_LEVEL;
+  if (skill.level >= effectiveCap) {
     skill.xp = 0;
     skill.xpToNext = 0;
   }
   return leveledUp;
 }
 
-export function grantCharacterXp(player: PlayerState, amount: number): { leveledUp: boolean; levelsGained: number } {
-  if (player.level >= MAX_CHARACTER_LEVEL) {
-    player.level = MAX_CHARACTER_LEVEL;
+export function grantCharacterXp(
+  player: PlayerState,
+  amount: number,
+  maxLevel: number = MAX_CHARACTER_LEVEL
+): { leveledUp: boolean; levelsGained: number; hitCap: boolean } {
+  const effectiveCap = Math.max(1, Math.min(MAX_CHARACTER_LEVEL, Math.floor(maxLevel || MAX_CHARACTER_LEVEL)));
+  if (player.level >= effectiveCap) {
     player.xp = 0;
     player.xpToNext = 0;
-    return { leveledUp: false, levelsGained: 0 };
+    return { leveledUp: false, levelsGained: 0, hitCap: false };
   }
   let levelsGained = 0;
   player.xp += amount;
-  while (player.level < MAX_CHARACTER_LEVEL && player.xp >= player.xpToNext && player.xpToNext > 0) {
+  while (player.level < effectiveCap && player.xp >= player.xpToNext && player.xpToNext > 0) {
     player.xp -= player.xpToNext;
     player.level += 1;
     player.xpToNext = xpForNextLevel(player.level);
@@ -534,8 +541,8 @@ export function grantCharacterXp(player: PlayerState, amount: number): { leveled
     player.unspentSp = (player.unspentSp ?? 0) + SP_PER_LEVEL;
     levelsGained += 1;
   }
-  if (player.level >= MAX_CHARACTER_LEVEL) {
-    player.level = MAX_CHARACTER_LEVEL;
+  const hitCap = levelsGained > 0 && player.level >= effectiveCap;
+  if (player.level >= effectiveCap) {
     player.xp = 0;
     player.xpToNext = 0;
   }
@@ -546,7 +553,7 @@ export function grantCharacterXp(player: PlayerState, amount: number): { leveled
     player.hp = player.maxHp;
     player.mp = player.maxMp;
   }
-  return { leveledUp: levelsGained > 0, levelsGained };
+  return { leveledUp: levelsGained > 0, levelsGained, hitCap };
 }
 
 export function chebyshevDistance(ax: number, ay: number, bx: number, by: number): number {

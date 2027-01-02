@@ -2013,6 +2013,8 @@ export interface ServerPublicConfig {
   storageBackend: 'postgres' | 'file' | 'memory';
   xpMultiplier?: number;
   skillXpMultiplier?: number;
+  maxLiveEra?: number;
+  maxLiveLevel?: number;
 }
 
 export interface DialogueReplyOption {
@@ -2331,6 +2333,8 @@ export type ServerMessage =
       friends?: FriendStatusEntry[];
       pendingTradeInvites?: PendingTradeInvite[];
       activeTrade?: TradeSessionState | null;
+      maxLiveEra?: number;
+      maxLiveLevel?: number;
     }
   | {
       type: 'zone_change';

@@ -4,32 +4,37 @@ import { clampCameraPosition, computeResourceLabelAlpha } from '../layoutMode';
 import { resolveZoneTrackId } from '../music';
 import { findNextZoneHop } from '../navigation';
 
-describe('Living World Client — Edge Camera Clamping, Proximity Resource Labels & Lair Routing', () => {
-  it('clamps camera cleanly inside world bounds so heroes de-center near edges & corners with zero outside void', () => {
+describe('Living World Client — Hero-Centered Camera Overscroll, Proximity Resource Labels & Lair Routing', () => {
+  it('keeps the hero centered all the way into map corners and edges so characters never walk underneath HUD panels', () => {
     const mapPxW = 2448; // 68 tiles * 36px (Whispering Meadows)
     const mapPxH = 1656; // 46 tiles * 36px
     const viewW = 1024;
     const viewH = 640;
 
-    // Top-left corner: hero walks all the way to (1, 1) -> camera stops at (viewW/2, viewH/2)
+    // Top-left corner: hero walks all the way to (1, 1) -> camera stays centered on hero (overscrolling onto backdrop)
     const nw = clampCameraPosition({ rawX: 36, rawY: 36, mapPxW, mapPxH, viewW, viewH });
-    expect(nw.x).toBe(viewW / 2);
-    expect(nw.y).toBe(viewH / 2);
+    expect(nw.x).toBe(36);
+    expect(nw.y).toBe(36);
 
-    // Bottom-right corner: hero walks all the way to far SE edge -> camera stops at (mapPxW - viewW/2, mapPxH - viewH/2)
+    // Bottom-right corner: hero walks all the way to far SE edge -> camera stays centered on hero
     const se = clampCameraPosition({ rawX: mapPxW - 20, rawY: mapPxH - 20, mapPxW, mapPxH, viewW, viewH });
-    expect(se.x).toBe(mapPxW - viewW / 2);
-    expect(se.y).toBe(mapPxH - viewH / 2);
+    expect(se.x).toBe(mapPxW - 20);
+    expect(se.y).toBe(mapPxH - 20);
 
     // Interior mid-map: hero stays centered
     const mid = clampCameraPosition({ rawX: 1200, rawY: 820, mapPxW, mapPxH, viewW, viewH });
     expect(mid.x).toBe(1200);
     expect(mid.y).toBe(820);
 
-    // Small interior room smaller than viewport: remains neatly centered
+    // Small interior room: hero also stays centered near corners so they never hide under mobile/desktop HUD
     const small = clampCameraPosition({ rawX: 100, rawY: 80, mapPxW: 560, mapPxH: 420, viewW: 1280, viewH: 800 });
-    expect(small.x).toBe(280);
-    expect(small.y).toBe(210);
+    expect(small.x).toBe(100);
+    expect(small.y).toBe(80);
+
+    // Out-of-bounds raw coordinates still clamp safely inside [0, mapPxW] x [0, mapPxH]
+    const oob = clampCameraPosition({ rawX: -120, rawY: mapPxH + 250, mapPxW, mapPxH, viewW, viewH });
+    expect(oob.x).toBe(0);
+    expect(oob.y).toBe(mapPxH);
   });
 
   it('reveals resource labels smoothly on proximity, hover, or active interaction while hiding them afar and during fishing', () => {
