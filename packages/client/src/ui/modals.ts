@@ -5643,6 +5643,34 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           ${musicPresetHtml}
         </div>
       </div>
+      ${
+        ctx.musicCatalog && ctx.musicCatalog.length > 0 && ctx.onPreviewMusicTrack
+          ? `<div id="modal-music-jukebox-row" class="settings-range-row music-jukebox-row">
+              <div class="settings-range-head">
+                <div class="settings-toggle-info">
+                  <strong>Soundtrack Jukebox</strong>
+                  <span class="settings-toggle-desc">Audition any realm&apos;s chamber-orchestral theme, or follow your current zone automatically.</span>
+                </div>
+              </div>
+              <div class="music-jukebox-controls">
+                <select id="modal-music-jukebox-select" class="music-jukebox-select" aria-label="Preview Soundtrack Theme">
+                  <option value="" ${!ctx.previewTrackId ? 'selected' : ''}>Auto — Follow Current Zone</option>
+                  ${ctx.musicCatalog
+                    .map(
+                      (t) =>
+                        `<option value="${esc(t.id)}" ${ctx.previewTrackId === t.id ? 'selected' : ''}>♪ ${esc(t.title)}</option>`
+                    )
+                    .join('')}
+                </select>
+                ${
+                  ctx.previewTrackId
+                    ? '<button type="button" id="modal-music-jukebox-reset" class="btn-secondary btn-xs">Zone Auto</button>'
+                    : ''
+                }
+              </div>
+            </div>`
+          : ''
+      }
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Sound Effects (SFX)</strong>
@@ -6046,6 +6074,15 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       ctx.onChangeMusicVolume(vol);
       syncMusicVolUi(vol, true);
     });
+  });
+
+  container.querySelector<HTMLSelectElement>('#modal-music-jukebox-select')?.addEventListener('change', (ev) => {
+    const val = (ev.currentTarget as HTMLSelectElement).value;
+    ctx.onPreviewMusicTrack?.(val ? val : null);
+  });
+
+  container.querySelector<HTMLButtonElement>('#modal-music-jukebox-reset')?.addEventListener('click', () => {
+    ctx.onPreviewMusicTrack?.(null);
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-minimap')?.addEventListener('change', (ev) => {

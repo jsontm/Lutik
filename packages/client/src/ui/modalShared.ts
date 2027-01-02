@@ -497,6 +497,8 @@ export interface ModalContext {
   musicVolume: number;
   currentTrackTitle: string;
   currentTrackVibe: string;
+  musicCatalog?: Array<{ id: string; title: string; vibe: string }>;
+  previewTrackId?: string | null;
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
@@ -552,6 +554,7 @@ export interface ModalContext {
   onChangeSfxVolume: (volume: number) => void;
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
+  onPreviewMusicTrack?: (trackId: string | null) => void;
   onCycleZoom: () => void;
   onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;
