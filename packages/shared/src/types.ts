@@ -60,7 +60,11 @@ export type SetBonusId =
   | 'timberland_stalker'
   | 'warfront_siegebreaker'
   | 'barrowbound_revenant'
-  | 'warlord_ironfang';
+  | 'warlord_ironfang'
+  | 'starthread_novice'
+  | 'leysilk_scholar'
+  | 'astral_weaver'
+  | 'archmage_spire';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'

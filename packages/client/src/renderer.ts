@@ -4177,10 +4177,21 @@ export class WorldRenderer {
       const pulse = 0.78 + 0.22 * Math.sin(now / 260);
       const fadeAlpha = remainingMs < 1500 ? Math.max(0.2, remainingMs / 1500) : 1;
       const isDivineSanctuary = aura.kind === 'paladin_divine_aegis';
+      const isManaWell = aura.kind === 'wizard_mana_well';
+      const isWellWide = isManaWell && aura.mutatorId === 'wz_mut_well_wide';
+      const isWellNova = isManaWell && aura.mutatorId === 'wz_mut_well_nova';
       const isCircleSanctify = aura.kind === 'knight_circle_of_protection' && aura.mutatorId === 'kn_mut_circle_wide';
       const isBastion = isDivineSanctuary && aura.mutatorId === 'pld_mut_aegis_bastion';
       const isWrath = isDivineSanctuary && aura.mutatorId === 'pld_mut_aegis_wrath';
-      const rimColor = isWrath ? '#fb923c' : isDivineSanctuary ? '#fef08a' : aura.color;
+      const rimColor = isWrath
+        ? '#fb923c'
+        : isDivineSanctuary
+          ? '#fef08a'
+          : isWellNova
+            ? '#38bdf8'
+            : isManaWell
+              ? '#a78bfa'
+              : aura.color;
 
       ctx.save();
       ctx.globalAlpha = fadeAlpha * (isFriendly ? 1 : 0.45);
@@ -4193,7 +4204,65 @@ export class WorldRenderer {
       ]);
       ctx.drawImage(auraGlow, cx - rPx, cy - rPx, rPx * 2, rPx * 2);
 
-      if (isDivineSanctuary) {
+      if (isManaWell) {
+        // WIZARD MANA WELL: Luminous 6-Pointed Starlight Astrolabe & Rotating Ley-Line Hexagram!
+        ctx.strokeStyle = `${rimColor}48`;
+        ctx.lineWidth = isInside ? 8.5 : 5.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = isInside ? 3.2 : 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Rotating inscribed 6-pointed arcane hexagram (two counter-pointing starlight triangles)
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((now / 2400) % (Math.PI * 2));
+        for (const rotOff of [0, Math.PI / 3]) {
+          ctx.beginPath();
+          for (let i = 0; i < 3; i++) {
+            const a = rotOff + (i * Math.PI * 2) / 3;
+            const vx = Math.cos(a) * rPx * 0.92;
+            const vy = Math.sin(a) * rPx * 0.92;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isWellNova ? 'rgba(56, 189, 248, 0.08)' : 'rgba(167, 139, 250, 0.09)';
+          ctx.fill();
+          ctx.strokeStyle = rotOff === 0 ? rimColor : '#e0f2fe';
+          ctx.globalAlpha = fadeAlpha * (isInside ? 0.85 : 0.58) * pulse;
+          ctx.lineWidth = isWellWide ? 2.2 : 1.7;
+          ctx.stroke();
+        }
+        // 6 glowing amethyst/cyan crystal anchor nodes along the astrolabe ring
+        ctx.globalAlpha = fadeAlpha * (isFriendly ? 0.96 : 0.5);
+        for (let n = 0; n < 6; n++) {
+          const a = (n * Math.PI) / 3;
+          const nx = Math.cos(a) * rPx;
+          const ny = Math.sin(a) * rPx;
+          ctx.fillStyle = n % 2 === 0 ? '#67e8f9' : '#c4b5fd';
+          ctx.fillRect(Math.round(nx - 3.5), Math.round(ny - 3.5), 7, 7);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(nx - 1.5), Math.round(ny - 1.5), 3, 3);
+        }
+        ctx.restore();
+
+        // Gently rising starlight mana motes drifting up out of the well!
+        ctx.globalAlpha = fadeAlpha * (isInside ? 0.92 : 0.65);
+        for (let m = 0; m < 6; m++) {
+          const phase = ((now / 1400) + m / 6) % 1;
+          const ma = m * 1.05 + now / 1900;
+          const mr = rPx * (0.25 + (m % 3) * 0.24);
+          const mx = Math.round(cx + Math.cos(ma) * mr);
+          const my = Math.round(cy + Math.sin(ma) * mr - phase * ts * 0.85);
+          ctx.fillStyle = m % 2 === 0 ? '#ffffff' : '#67e8f9';
+          ctx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+        }
+      } else if (isDivineSanctuary) {
         // Lv.30 PALADIN DIVINE SANCTUARY: SHARP 8-SIDED CATHEDRAL OCTAGON FORTRESS (architectural & angular — NOT a circle!)
         const traceOctagon = (ox: number, oy: number, rad: number) => {
           ctx.beginPath();
@@ -4291,7 +4360,7 @@ export class WorldRenderer {
         }
         ctx.restore();
       } else {
-        // Outer glowing rim (Knight Circle of Protection & Wizard Mana Well keep their smooth sacred circle!)
+        // Outer glowing rim (Knight Circle of Protection keeps its smooth sacred circle!)
         ctx.strokeStyle = `${rimColor}48`;
         ctx.lineWidth = isInside ? 7.5 : 5.0;
         ctx.beginPath();
@@ -13787,23 +13856,100 @@ export class WorldRenderer {
         const fy0 = (fx.fromY + 0.5) * ts;
         const tx0 = (fx.toX + 0.5) * ts;
         const ty0 = (fx.toY + 0.5) * ts;
+        const isSurge = fx.mutatorId === 'wz_mut_blink_surge';
+        const pxUnit = Math.max(2, Math.round(ts / 24));
+        const riftCol = isSurge ? '#c084fc' : '#38bdf8';
+        const riftHi = isSurge ? '#f5d0fe' : '#e0f2fe';
         ctx.save();
-        ctx.globalAlpha = (1 - t) * 0.85;
-        ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 2.5 * (1 - t) + 1;
+        ctx.globalAlpha = (1 - t * 0.88) * 0.96;
+
+        // 1. Stepped starlight warp lightning ribbon connecting departure -> arrival
+        const dx = tx0 - fx0;
+        const dy = ty0 - fy0;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len;
+        const ny = dx / len;
+        ctx.strokeStyle = riftCol;
+        ctx.lineWidth = Math.max(2, 4.2 * (1 - t * 0.6));
         ctx.beginPath();
         ctx.moveTo(fx0, fy0);
+        const segs = 6;
+        for (let s = 1; s < segs; s++) {
+          const u = s / segs;
+          const zig = (s % 2 === 0 ? -1 : 1) * (5 * (1 - t * 0.5));
+          ctx.lineTo(fx0 + dx * u + nx * zig, fy0 + dy * u + ny * zig);
+        }
         ctx.lineTo(tx0, ty0);
         ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(fx0, fy0, ts * (0.2 + t * 0.5), 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6 * (1 - t * 0.4);
         ctx.stroke();
+
+        // Twinkling stardust motes left floating along the warp ribbon
+        for (let m = 1; m < 6; m++) {
+          const u = m / 6;
+          const mx = Math.round(fx0 + dx * u + nx * ((m % 2 === 0 ? 1 : -1) * (4 + t * 8)));
+          const my = Math.round(fy0 + dy * u + ny * ((m % 2 === 0 ? 1 : -1) * (4 + t * 8)) - t * 8);
+          ctx.fillStyle = m % 2 === 0 ? '#ffffff' : riftHi;
+          ctx.fillRect(mx - pxUnit, my - pxUnit, pxUnit * 2, pxUnit * 2);
+        }
+
+        // 2. Collapsing 6-point departure star-rift at origin
+        const depR = ts * Math.max(0.08, 0.58 * (1 - t * 0.85));
+        ctx.save();
+        ctx.translate(fx0, fy0);
+        ctx.rotate(-t * 2.2);
         ctx.beginPath();
-        ctx.arc(tx0, ty0, ts * (0.55 - t * 0.25), 0, Math.PI * 2);
+        for (let i = 0; i < 12; i++) {
+          const a = (i * Math.PI) / 6;
+          const rr = i % 2 === 0 ? depR : depR * 0.42;
+          const vx = Math.cos(a) * rr;
+          const vy = Math.sin(a) * rr * 0.8;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = isSurge ? 'rgba(192, 132, 252, 0.28)' : 'rgba(56, 189, 248, 0.26)';
+        ctx.fill();
+        ctx.strokeStyle = riftCol;
+        ctx.lineWidth = 2.0;
         ctx.stroke();
         ctx.restore();
+
+        // 3. Expanding crystalline diamond arrival portal + 4-point astral flash at destination
+        const arrR = ts * (0.24 + t * 0.56);
+        ctx.save();
+        ctx.translate(tx0, ty0);
+        ctx.rotate(t * 0.9);
+        ctx.beginPath();
+        ctx.moveTo(0, -arrR * 0.85);
+        ctx.lineTo(arrR, 0);
+        ctx.lineTo(0, arrR * 0.85);
+        ctx.lineTo(-arrR, 0);
+        ctx.closePath();
+        ctx.fillStyle = isSurge ? 'rgba(192, 132, 252, 0.22)' : 'rgba(125, 211, 252, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = riftHi;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        // Crisp 4-point cosmic flash star inside arrival portal
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          const rr = i % 2 === 0 ? arrR * 0.72 : arrR * 0.18;
+          const vx = Math.cos(a) * rr;
+          const vy = Math.sin(a) * rr * 0.82;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
         if (fx.text) {
-          this.drawFloatingText(ctx, fx.text, tx0, ty0 - 16 - t * 22, fx.color, 1 - t, 14);
+          this.drawFloatingText(ctx, fx.text, tx0, ty0 - 16 - t * 22, riftHi, 1 - t, 14);
         }
       } else if (fx.kind === 'block' || fx.kind === 'dodge') {
         const cx = (fx.toX + 0.5) * ts;
@@ -14682,6 +14828,615 @@ export class WorldRenderer {
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 1.6;
           ctx.strokeRect(snap(cx - halfSq * 0.72), snap(cy - halfSq * 0.46), snap(halfSq * 1.44), snap(halfSq * 0.92));
+        } else if (spId === 'wizard_starfall') {
+          // WIZARD STARFALL: twin (or triple!) blazing celestial comets plunging diagonally -> 8-point astral starburst!
+          const isShower = mutId === 'wz_mut_starfall_shower';
+          const isNova = mutId === 'wz_mut_starfall_nova';
+          const curR = maxR * (0.28 + 0.72 * Math.min(1, t * 1.9));
+          const starCol = isNova ? '#c084fc' : '#f59e0b';
+          const starHi = isNova ? '#f5d0fe' : '#fef08a';
+          const cometCount = isShower ? 3 : 2;
+          // Diagonally plunging celestial comets during first half of cast
+          if (t < 0.65) {
+            const pFall = Math.min(1, t / 0.5);
+            for (let c = 0; c < cometCount; c++) {
+              const ox = (c - (cometCount - 1) * 0.5) * ts * 0.82;
+              const oy = (c % 2 === 0 ? -0.18 : 0.22) * ts;
+              const tx = cx + ox;
+              const ty = cy + oy;
+              const sx = tx + ts * (2.6 - pFall * 2.6);
+              const sy = ty - ts * (4.4 - pFall * 4.4);
+              const tailX = sx + ts * 1.15;
+              const tailY = sy - ts * 1.95;
+              ctx.globalAlpha = (1 - pFall * 0.35) * 0.95;
+              ctx.strokeStyle = starCol;
+              ctx.lineWidth = 6 * (1 - pFall * 0.3);
+              ctx.beginPath();
+              ctx.moveTo(tailX, tailY);
+              ctx.lineTo(sx, sy);
+              ctx.stroke();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo((tailX + sx) * 0.5, (tailY + sy) * 0.5);
+              ctx.lineTo(sx, sy);
+              ctx.stroke();
+              // Glowing 4-point comet star head
+              ctx.fillStyle = starHi;
+              ctx.fillRect(snap(sx - pxUnit * 3), snap(sy - pxUnit), pxUnit * 6, pxUnit * 2);
+              ctx.fillRect(snap(sx - pxUnit), snap(sy - pxUnit * 3), pxUnit * 2, pxUnit * 6);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(snap(sx - pxUnit), snap(sy - pxUnit), pxUnit * 2, pxUnit * 2);
+            }
+          }
+          // Sharp 8-point celestial impact starburst sigil on the ground!
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.7);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.96;
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? curR : curR * 0.38;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.76;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isNova ? 'rgba(192, 132, 252, 0.28)' : 'rgba(245, 158, 11, 0.28)';
+          ctx.fill();
+          ctx.strokeStyle = starCol;
+          ctx.lineWidth = 3.0;
+          ctx.stroke();
+          // Crisp inner 4-point white-gold star core
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? curR * 0.65 : curR * 0.18;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.76;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.restore();
+          // Scattering celestial star shards
+          ctx.globalAlpha = (1 - t) * 0.96;
+          for (let s = 0; s < 8; s++) {
+            const a = (s * Math.PI) / 4 + t * 0.6;
+            const d = curR * (0.42 + t * 0.65);
+            const sx = snap(cx + Math.cos(a) * d);
+            const sy = snap(cy + Math.sin(a) * d * 0.76 - Math.sin(t * Math.PI) * ts * 0.5);
+            ctx.fillStyle = s % 2 === 0 ? '#ffffff' : starHi;
+            ctx.fillRect(sx - pxUnit, sy, pxUnit * 3, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit, pxUnit, pxUnit * 3);
+          }
+        } else if (spId === 'wizard_frost_nova' || (spId === 'wizard_blink' && fx.text === 'FROST DECOY!')) {
+          // WIZARD FROST NOVA / FROST DECOY: 6-armed crystalline snowflake frost-star + erupting glacier spikes!
+          const isAegis = mutId === 'wz_mut_frost_aegis';
+          const isPierce = mutId === 'wz_mut_frost_pierce';
+          const curR = maxR * (0.26 + 0.74 * Math.min(1, t * 2.2));
+          const iceOuter = isAegis ? '#67e8f9' : isPierce ? '#38bdf8' : '#7dd3fc';
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          // 6-pointed crystalline snowflake frost-star polygon
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.28);
+          ctx.beginPath();
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            const rr = i % 2 === 0 ? curR : curR * 0.44;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.78;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.24)';
+          ctx.fill();
+          ctx.strokeStyle = iceOuter;
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+          // Crisp 6-spoke frost crystal skeleton + side crystal chevrons!
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.0;
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3;
+            const ex = Math.cos(a) * curR * 0.94;
+            const ey = Math.sin(a) * curR * 0.94 * 0.78;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+          ctx.restore();
+          // 6 jagged erupting ice crystal spikes bursting upward around the frost perimeter!
+          const spikeH = Math.max(pxUnit * 3, snap(ts * 0.78 * Math.sin(Math.min(1, t * 1.4) * Math.PI)));
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3 + 0.25;
+            const rx = cx + Math.cos(a) * curR * 0.78;
+            const ry = cy + Math.sin(a) * curR * 0.78 * 0.78;
+            ctx.fillStyle = '#0c4a6e';
+            ctx.beginPath();
+            ctx.moveTo(rx - 5, ry + 2);
+            ctx.lineTo(rx, ry - spikeH);
+            ctx.lineTo(rx + 5, ry + 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = k % 2 === 0 ? '#e0f2fe' : iceOuter;
+            ctx.beginPath();
+            ctx.moveTo(rx - 2.6, ry + 1);
+            ctx.lineTo(rx, ry - spikeH * 0.84);
+            ctx.lineTo(rx + 2.6, ry + 1);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (spId === 'wizard_arcane_bolt') {
+          // WIZARD ARCANE BOLT (Inferno detonation): sharp 8-point blazing amber-crimson ember starburst!
+          const curR = maxR * (0.25 + 0.75 * Math.min(1, t * 2.4));
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.9);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.96;
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? curR : curR * 0.42;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.8;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.34)';
+          ctx.fill();
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? curR * 0.58 : curR * 0.2;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.8;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        } else if (spId === 'wizard_mana_barrier') {
+          // WIZARD MANA BARRIER: rotating 6-sided Arcane Rune Hexagon Ward + corner crystal nodes (+ Runic Pulse starburst!)
+          const isBurst = mutId === 'wz_mut_barrier_burst' && fx.text === 'RUNIC PULSE!';
+          const isMirror = mutId === 'wz_mut_barrier_mirror';
+          const hexCol = isBurst ? '#a78bfa' : isMirror ? '#67e8f9' : '#60a5fa';
+          const curR = maxR * (isBurst ? 0.28 + 0.72 * Math.min(1, t * 2.1) : 0.42 + 0.46 * Math.min(1, t * 1.8));
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * (isBurst ? 0.9 : 0.45));
+          ctx.globalAlpha = (1 - t * 0.86) * 0.96;
+          // Crisp 6-sided arcane hexagon prism
+          const drawHex = (rad: number, stroke: string, lw: number, fill?: string) => {
+            ctx.beginPath();
+            for (let s = 0; s < 6; s++) {
+              const a = (s * Math.PI) / 3 - Math.PI / 6;
+              const vx = Math.cos(a) * rad;
+              const vy = Math.sin(a) * rad * 0.82;
+              if (s === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+            if (fill) {
+              ctx.fillStyle = fill;
+              ctx.fill();
+            }
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = lw;
+            ctx.stroke();
+          };
+          drawHex(curR, hexCol, isBurst ? 3.6 : 3.0, isBurst ? 'rgba(139, 92, 246, 0.24)' : 'rgba(99, 102, 241, 0.18)');
+          drawHex(curR * 0.76, '#ffffff', 1.6);
+          // 6 glowing runic crystal vertices on the hexagon corners
+          for (let s = 0; s < 6; s++) {
+            const a = (s * Math.PI) / 3 - Math.PI / 6;
+            const vx = snap(Math.cos(a) * curR);
+            const vy = snap(Math.sin(a) * curR * 0.82);
+            ctx.fillStyle = s % 2 === 0 ? '#ffffff' : hexCol;
+            ctx.fillRect(vx - pxUnit * 1.5, vy - pxUnit * 1.5, pxUnit * 3, pxUnit * 3);
+          }
+          ctx.restore();
+        } else if (spId === 'wizard_arcane_brilliance') {
+          // WIZARD ARCANE BRILLIANCE: ascending indigo-gold astral constellation pillar + 8-point radiant star crown overhead!
+          const isSurge = mutId === 'wz_mut_brilliance_surge';
+          const isClarity = mutId === 'wz_mut_brilliance_clarity';
+          const colA = isClarity ? '#38bdf8' : isSurge ? '#c084fc' : '#818cf8';
+          const colB = isSurge ? '#fde047' : '#e0f2fe';
+          const beamW = snap(ts * 0.92 * (1 - t * 0.45));
+          ctx.globalAlpha = (1 - t) * 0.46;
+          ctx.fillStyle = colA;
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 3.1), beamW, snap(ts * 3.35));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - beamW * 0.2), snap(cy - ts * 3.1), snap(beamW * 0.4), snap(ts * 3.35));
+          // Blossoming 8-point celestial star-crown rising directly above the Mage!
+          const crownY = cy - ts * (0.85 + t * 0.95);
+          const crownR = ts * (0.42 + t * 0.42);
+          ctx.save();
+          ctx.translate(cx, crownY);
+          ctx.rotate(t * 1.4);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? crownR : crownR * 0.34;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = `${colA}55`;
+          ctx.fill();
+          ctx.strokeStyle = colB;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.restore();
+          // 6 spiraling starlight mana motes rising up the pillar
+          ctx.globalAlpha = (1 - t) * 0.95;
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * Math.PI * 2 + t * 5.2;
+            const mx = snap(cx + Math.cos(ang) * ts * 0.56);
+            const my = snap(cy + ts * 0.25 - (k * 0.26 + t * 1.6) * ts);
+            ctx.fillStyle = k % 2 === 0 ? '#ffffff' : colB;
+            ctx.fillRect(mx - pxUnit, my - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'wizard_mana_well') {
+          // WIZARD MANA WELL: luminous 6-point Starlight Hexagram ley-circle burst + 6 rising amethyst/cyan rune spires!
+          const isWide = mutId === 'wz_mut_well_wide';
+          const isNova = mutId === 'wz_mut_well_nova';
+          const curR = maxR * (0.24 + 0.76 * Math.min(1, t * 1.7));
+          const primaryCol = isNova ? '#38bdf8' : '#a78bfa';
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.55);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.96;
+          // Nested counter-pointing Starlight Hexagram (2 equilateral triangles)
+          for (const rotOff of [0, Math.PI / 3]) {
+            ctx.beginPath();
+            for (let i = 0; i < 3; i++) {
+              const a = rotOff + (i * Math.PI * 2) / 3;
+              const vx = Math.cos(a) * curR;
+              const vy = Math.sin(a) * curR * 0.76;
+              if (i === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = isNova ? 'rgba(56, 189, 248, 0.16)' : 'rgba(167, 139, 250, 0.18)';
+            ctx.fill();
+            ctx.strokeStyle = rotOff === 0 ? primaryCol : '#e0f2fe';
+            ctx.lineWidth = isWide ? 3.2 : 2.6;
+            ctx.stroke();
+          }
+          ctx.restore();
+          // 6 rising crystal mana spires around the hexagram vertices
+          const spireH = Math.max(pxUnit * 3, snap(ts * 0.82 * Math.sin(Math.min(1, t * 1.25) * Math.PI)));
+          ctx.globalAlpha = (1 - t * 0.85) * 0.96;
+          for (let s = 0; s < 6; s++) {
+            const a = (s * Math.PI) / 3 + t * 0.55;
+            const rx = snap(cx + Math.cos(a) * curR);
+            const ry = snap(cy + Math.sin(a) * curR * 0.76);
+            ctx.fillStyle = s % 2 === 0 ? primaryCol : '#67e8f9';
+            ctx.fillRect(rx - pxUnit * 1.5, ry - spireH, pxUnit * 3, spireH);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx - pxUnit, ry - spireH, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'pyro_inferno_meteor') {
+          // PYROMANCER INFERNO METEOR: colossal obsidian-magma boulder plummeting diagonally -> volcanic floor cracks + 12-point solar blast!
+          const isCataclysm = mutId === 'pyro_mut_meteor_cataclysm';
+          const isRefund = mutId === 'pyro_mut_meteor_refund';
+          const curR = maxR * (0.28 + 0.72 * Math.min(1, t * 2.0));
+          // Plummeting molten meteor boulder in first half of cast
+          if (t < 0.52) {
+            const pFall = Math.min(1, t / 0.42);
+            const mx = cx + ts * (2.4 - pFall * 2.4);
+            const my = cy - ts * (4.8 - pFall * 4.8);
+            const tailX = mx + ts * 1.45;
+            const tailY = my - ts * 2.6;
+            ctx.globalAlpha = 0.96;
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = isCataclysm ? 18 : 13;
+            ctx.beginPath();
+            ctx.moveTo(tailX, tailY);
+            ctx.lineTo(mx, my);
+            ctx.stroke();
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = isCataclysm ? 10 : 7;
+            ctx.beginPath();
+            ctx.moveTo((tailX + mx) * 0.45, (tailY + my) * 0.45);
+            ctx.lineTo(mx, my);
+            ctx.stroke();
+            // Jagged obsidian-lava meteor rock head
+            const mRad = ts * (isCataclysm ? 0.58 : 0.46);
+            ctx.fillStyle = '#1c0a08';
+            ctx.beginPath();
+            ctx.arc(mx, my, mRad + 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#7c2d12';
+            ctx.beginPath();
+            ctx.arc(mx, my, mRad, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(snap(mx - mRad * 0.45), snap(my - mRad * 0.2), snap(mRad * 0.9), snap(mRad * 0.35));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(snap(mx - mRad * 0.25), snap(my - mRad * 0.1), snap(mRad * 0.5), snap(mRad * 0.2));
+          }
+          // Volcanic radial lava cracks & 12-point solar caldera starburst!
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.35);
+          ctx.beginPath();
+          for (let i = 0; i < 24; i++) {
+            const a = (i * Math.PI) / 12;
+            const rr = i % 2 === 0 ? curR : curR * 0.48;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.75;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isRefund ? 'rgba(251, 146, 60, 0.36)' : 'rgba(220, 38, 38, 0.34)';
+          ctx.fill();
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.restore();
+          // 6 jagged dark-obsidian & lava ground cracks radiating from impact center
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2 + 0.15;
+            const d1 = curR * 0.46;
+            const d2 = curR * 0.96;
+            const x1 = cx + Math.cos(a) * d1 - Math.sin(a) * 6;
+            const y1 = cy + Math.sin(a) * d1 * 0.75 + Math.cos(a) * 5;
+            const x2 = cx + Math.cos(a) * d2;
+            const y2 = cy + Math.sin(a) * d2 * 0.75;
+            ctx.strokeStyle = '#1c0a08';
+            ctx.lineWidth = 5.4 * (1 - t * 0.4);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.strokeStyle = isRefund ? '#fef08a' : '#fb923c';
+            ctx.lineWidth = 2.2 * (1 - t * 0.4);
+            ctx.stroke();
+          }
+          // Flying molten lava boulders arcing upward
+          for (let b = 0; b < 8; b++) {
+            const ba = (b * Math.PI) / 4 + 0.3;
+            const bd = curR * (0.28 + t * 0.78);
+            const lift = Math.sin(t * Math.PI) * ts * (0.85 + (b % 2) * 0.35);
+            const bx = snap(cx + Math.cos(ba) * bd);
+            const by = snap(cy + Math.sin(ba) * bd * 0.75 - lift);
+            ctx.fillStyle = b % 2 === 0 ? '#fde047' : '#ef4444';
+            ctx.fillRect(bx - pxUnit * 1.5, by - pxUnit * 1.5, pxUnit * 3, pxUnit * 3);
+          }
+        } else if (spId === 'pyro_flame_aura') {
+          // PYROMANCER FLAME MANTLE: sweeping twin solar phoenix fire wings + spiraling ember tongues!
+          const isWard = mutId === 'pyro_mut_mantle_ward';
+          const isFlare = mutId === 'pyro_mut_mantle_flare';
+          const wingSpan = ts * (1.25 + Math.min(1, t * 2.1) * (isFlare ? 1.25 : 0.85));
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          // Sweeping twin blazing phoenix wings flanking the Pyromancer
+          for (const side of [-1, 1]) {
+            ctx.strokeStyle = isWard ? '#fde047' : '#f97316';
+            ctx.lineWidth = 4.2 * (1 - t * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.quadraticCurveTo(cx + side * wingSpan * 0.6, cy - ts * 1.35, cx + side * wingSpan, cy - ts * 0.45 - t * ts * 0.55);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - ts * 0.08);
+            ctx.quadraticCurveTo(cx + side * wingSpan * 0.5, cy - ts * 1.05, cx + side * wingSpan * 0.84, cy - ts * 0.4 - t * ts * 0.45);
+            ctx.stroke();
+          }
+          // 6 spiraling ember flame pillars curling skyward
+          for (let f = 0; f < 6; f++) {
+            const fa = (f / 6) * Math.PI * 2 + t * 5.0;
+            const fr = ts * (0.45 + (isFlare ? t * 1.3 : t * 0.45));
+            const fx0 = snap(cx + Math.cos(fa) * fr);
+            const fy0 = snap(cy + Math.sin(fa) * fr * 0.68 - t * ts * 0.75);
+            const fh = snap(ts * (0.45 + (f % 2) * 0.25) * (1 - t * 0.5));
+            ctx.fillStyle = f % 2 === 0 ? '#ef4444' : '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(fx0 - 5, fy0 + 2);
+            ctx.lineTo(fx0, fy0 - fh);
+            ctx.lineTo(fx0 + 5, fy0 + 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(fx0 - pxUnit, fy0 - fh * 0.5, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'pyro_cinder_nova') {
+          // PYROMANCER CINDER NOVA / SOLAR COMBUSTION: blistering 12-point solar-flare sunburst + superheated core!
+          const isSunburst = mutId === 'pyro_mut_nova_sunburst';
+          const isWildfire = mutId === 'pyro_mut_nova_wildfire';
+          const curR = maxR * (0.26 + 0.74 * Math.min(1, t * 2.3));
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * (isWildfire ? 1.1 : 0.65));
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          // 12-pointed jagged solar-flare corona
+          ctx.beginPath();
+          for (let i = 0; i < 24; i++) {
+            const a = (i * Math.PI) / 12;
+            const rr = i % 2 === 0 ? curR : curR * 0.46;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.76;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isSunburst ? 'rgba(250, 204, 21, 0.34)' : 'rgba(249, 115, 22, 0.34)';
+          ctx.fill();
+          ctx.strokeStyle = isSunburst ? '#fde047' : '#f97316';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          // Blazing 6-pointed white-gold inner flare star
+          ctx.beginPath();
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            const rr = i % 2 === 0 ? curR * 0.66 : curR * 0.24;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.76;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.46)';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+          ctx.restore();
+          // Outward-blasting incandescent ember sparks
+          ctx.globalAlpha = (1 - t) * 0.96;
+          for (let e = 0; e < 10; e++) {
+            const ea = (e / 10) * Math.PI * 2 + t * 0.8;
+            const ed = curR * (0.45 + t * 0.72);
+            const ex = snap(cx + Math.cos(ea) * ed);
+            const ey = snap(cy + Math.sin(ea) * ed * 0.76 - Math.sin(t * Math.PI) * ts * 0.4);
+            ctx.fillStyle = e % 2 === 0 ? '#ffffff' : '#fb923c';
+            ctx.fillRect(ex - pxUnit, ey - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'cryo_glacial_blizzard') {
+          // CRYOMANCER GLACIAL BLIZZARD: 7 falling jagged icicle spears plunging across the AoE + 6-point arctic crystal vortex!
+          const isWhiteout = mutId === 'cryo_mut_blizzard_whiteout';
+          const isChill = mutId === 'cryo_mut_blizzard_chill';
+          const curR = maxR * (0.32 + 0.68 * Math.min(1, t * 1.9));
+          // Counter-rotating frozen 6-point arctic sigil on the floor
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-t * 0.75);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.96;
+          ctx.beginPath();
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            const rr = i % 2 === 0 ? curR : curR * 0.56;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.76;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isWhiteout ? 'rgba(224, 242, 254, 0.34)' : 'rgba(56, 189, 248, 0.28)';
+          ctx.fill();
+          ctx.strokeStyle = isWhiteout ? '#e0f2fe' : '#38bdf8';
+          ctx.lineWidth = 3.0;
+          ctx.stroke();
+          ctx.restore();
+          // 7 jagged icicle spears plunging diagonally from sky across the blizzard zone!
+          const spearCount = isWhiteout ? 9 : 7;
+          ctx.globalAlpha = (1 - t * 0.84) * 0.98;
+          for (let s = 0; s < spearCount; s++) {
+            const sa = (s / spearCount) * Math.PI * 2 + 0.4;
+            const sd = (s === 0 ? 0 : curR * (0.36 + (s % 3) * 0.22));
+            const tx = cx + Math.cos(sa) * sd;
+            const ty = cy + Math.sin(sa) * sd * 0.76;
+            const drop = Math.max(0, 1 - t * 2.1 + (s % 3) * 0.14);
+            const sx = tx + drop * ts * 0.95;
+            const sy = ty - drop * ts * 2.4;
+            ctx.fillStyle = '#0c4a6e';
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + 6);
+            ctx.lineTo(sx + 8, sy - 20);
+            ctx.lineTo(sx + 1, sy - 16);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = s % 2 === 0 ? '#ffffff' : isChill ? '#67e8f9' : '#bae6fd';
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + 4);
+            ctx.lineTo(sx + 6, sy - 17);
+            ctx.lineTo(sx + 1.5, sy - 14);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (spId === 'cryo_frost_armor') {
+          // CRYOMANCER GLACIER ARMOR: tall diamond-cut ice crystal prism shards rising around the Mage + orbiting snowflakes!
+          const isCrystal = mutId === 'cryo_mut_armor_crystal';
+          const isShatter = mutId === 'cryo_mut_armor_shatter';
+          const shardR = ts * (isShatter ? 0.75 + t * 1.45 : 0.72 + t * 0.32);
+          const shardH = Math.max(pxUnit * 4, snap(ts * (isCrystal ? 1.15 : 0.92) * Math.sin(Math.min(1, t * 1.35) * Math.PI)));
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          // 6 tall translucent faceted diamond ice prisms framing the Cryomancer
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3 + t * 0.9;
+            const rx = cx + Math.cos(a) * shardR;
+            const ry = cy + Math.sin(a) * shardR * 0.68;
+            ctx.fillStyle = '#075985';
+            ctx.beginPath();
+            ctx.moveTo(rx, ry - shardH);
+            ctx.lineTo(rx + 6, ry - shardH * 0.35);
+            ctx.lineTo(rx, ry + 4);
+            ctx.lineTo(rx - 6, ry - shardH * 0.35);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = k % 2 === 0 ? '#bae6fd' : '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(rx, ry - shardH * 0.9);
+            ctx.lineTo(rx + 4, ry - shardH * 0.35);
+            ctx.lineTo(rx, ry + 2);
+            ctx.lineTo(rx - 4, ry - shardH * 0.35);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(snap(rx - pxUnit), snap(ry - shardH * 0.68), pxUnit * 2, pxUnit * 3);
+          }
+        } else if (spId === 'cryo_shatter_lance') {
+          // CRYOMANCER ICE SHATTER COMBO: explosive diamond ice-prism shatter bursting outward in sharp frost triangles!
+          const curR = maxR * (0.24 + 0.76 * Math.min(1, t * 2.4));
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          // Central jagged diamond flash
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.5);
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? curR * 0.88 : curR * 0.28;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.8;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.restore();
+          // 8 flying triangular crystal shrapnel shards exploding outward!
+          for (let s = 0; s < 8; s++) {
+            const a = (s * Math.PI) / 4 + 0.2;
+            const d = curR * (0.35 + t * 0.78);
+            const sx = cx + Math.cos(a) * d;
+            const sy = cy + Math.sin(a) * d * 0.8;
+            ctx.fillStyle = s % 2 === 0 ? '#ffffff' : '#38bdf8';
+            ctx.beginPath();
+            ctx.moveTo(sx + Math.cos(a) * 9, sy + Math.sin(a) * 7);
+            ctx.lineTo(sx - Math.sin(a) * 4, sy + Math.cos(a) * 4);
+            ctx.lineTo(sx + Math.sin(a) * 4, sy - Math.cos(a) * 4);
+            ctx.closePath();
+            ctx.fill();
+          }
         } else {
           ctx.strokeStyle = fx.color;
           ctx.globalAlpha = 1 - t;
@@ -16561,40 +17316,152 @@ export class WorldRenderer {
         ctx.fillRect(-11 * scale, -12 * scale, 3 * scale, 3 * scale);
         ctx.fillRect(-11 * scale, 9 * scale, 3 * scale, 3 * scale);
       }
+    } else if (proj.spellId === 'cryo_shatter_lance' || proj.spellId === 'basic_cryo_lance') {
+      // Cryomancer Permafrost Icicle Spear: razor-sharp faceted glacier lance with crystalline side barbs & frost wake!
+      ctx.rotate(ang);
+      const isSplit = proj.mutatorId === 'cryo_mut_lance_split';
+      const isPerma = proj.mutatorId === 'cryo_mut_lance_permafrost';
+      const iceOuter = isPerma ? '#38bdf8' : isSplit ? '#67e8f9' : '#7dd3fc';
+      const iceRim = isPerma ? '#a5f3fc' : '#e0f2fe';
+      // Trailing frost-shard wake behind the lance
+      for (let k = 0; k < 3; k++) {
+        const tx = -(12 + k * 4.5) * scale;
+        const ty = (k % 2 === 0 ? -1 : 1) * (1.8 + k * 0.7) * scale;
+        ctx.fillStyle = k === 0 ? '#ffffff' : iceOuter;
+        ctx.fillRect(tx - 1.5 * scale, ty - 1.2 * scale, 3 * scale, 2.4 * scale);
+      }
+      // Crisp dark arctic outline silhouette
+      ctx.fillStyle = '#0c1c2e';
+      ctx.beginPath();
+      ctx.moveTo(15.5 * scale, 0);
+      ctx.lineTo(3 * scale, -5.2 * scale);
+      ctx.lineTo(-1 * scale, -2.6 * scale);
+      ctx.lineTo(-11.5 * scale, -4.4 * scale);
+      ctx.lineTo(-7.5 * scale, 0);
+      ctx.lineTo(-11.5 * scale, 4.4 * scale);
+      ctx.lineTo(-1 * scale, 2.6 * scale);
+      ctx.lineTo(3 * scale, 5.2 * scale);
+      ctx.closePath();
+      ctx.fill();
+      // Translucent faceted glacier spear body
+      ctx.fillStyle = iceOuter;
+      ctx.beginPath();
+      ctx.moveTo(13.5 * scale, 0);
+      ctx.lineTo(2.8 * scale, -3.7 * scale);
+      ctx.lineTo(-1.2 * scale, -1.7 * scale);
+      ctx.lineTo(-9.2 * scale, -3.0 * scale);
+      ctx.lineTo(-6.0 * scale, 0);
+      ctx.lineTo(-9.2 * scale, 3.0 * scale);
+      ctx.lineTo(-1.2 * scale, 1.7 * scale);
+      ctx.lineTo(2.8 * scale, 3.7 * scale);
+      ctx.closePath();
+      ctx.fill();
+      // Gleaming upper crystal facet + white diamond core spine
+      ctx.fillStyle = iceRim;
+      ctx.beginPath();
+      ctx.moveTo(13.0 * scale, 0);
+      ctx.lineTo(2.5 * scale, -2.5 * scale);
+      ctx.lineTo(-5.5 * scale, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-4.5 * scale, -1.0 * scale, 14.5 * scale, 2.0 * scale);
     } else if (proj.style === 'bolt') {
       ctx.rotate(ang);
-      // Glowing starlight lance / Archlich frost lance
-      ctx.fillStyle = '#121d2b';
+      const isInferno =
+        proj.mutatorId === 'wz_mut_bolt_inferno' ||
+        proj.spellId === 'basic_pyro_flare' ||
+        proj.spellId === 'basic_wizard_firebolt';
+      const isTwin = proj.mutatorId === 'wz_mut_bolt_twin';
+      const wingCol = isInferno ? '#f97316' : isTwin ? '#a78bfa' : proj.color;
+      const coreCol = isInferno ? '#fef08a' : isTwin ? '#e0f2fe' : '#bae6fd';
+      const sparkCol = isInferno ? '#fb923c' : isTwin ? '#c084fc' : '#7dd3fc';
+      // Flickering trailing starlight / ember sparks
+      const phase = Math.sin(now / 55);
+      ctx.fillStyle = sparkCol;
+      ctx.fillRect((-13 - phase * 2) * scale, -2.8 * scale, 2.8 * scale, 2.2 * scale);
+      ctx.fillRect((-15 + phase * 2) * scale, 1.2 * scale, 2.4 * scale, 2.0 * scale);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect((-11.5) * scale, -0.9 * scale, 3.2 * scale, 1.8 * scale);
+      // Dark astral outline with swept rune-fins
+      ctx.fillStyle = isInferno ? '#240f08' : '#10182b';
+      ctx.beginPath();
+      ctx.moveTo(14 * scale, 0);
+      ctx.lineTo(2 * scale, -5.6 * scale);
+      ctx.lineTo(-3 * scale, -3.2 * scale);
+      ctx.lineTo(-10.5 * scale, -5.4 * scale);
+      ctx.lineTo(-6.2 * scale, 0);
+      ctx.lineTo(-10.5 * scale, 5.4 * scale);
+      ctx.lineTo(-3 * scale, 3.2 * scale);
+      ctx.lineTo(2 * scale, 5.6 * scale);
+      ctx.closePath();
+      ctx.fill();
+      // Vibrant swept arcane/solar wings
+      ctx.fillStyle = wingCol;
       ctx.beginPath();
       ctx.moveTo(12 * scale, 0);
-      ctx.lineTo(-9 * scale, -5 * scale);
+      ctx.lineTo(1.8 * scale, -4.1 * scale);
+      ctx.lineTo(-2.5 * scale, -2.0 * scale);
+      ctx.lineTo(-8.5 * scale, -3.8 * scale);
+      ctx.lineTo(-4.8 * scale, 0);
+      ctx.lineTo(-8.5 * scale, 3.8 * scale);
+      ctx.lineTo(-2.5 * scale, 2.0 * scale);
+      ctx.lineTo(1.8 * scale, 4.1 * scale);
+      ctx.closePath();
+      ctx.fill();
+      // Luminous inner star diamond & blazing white lance spine
+      ctx.fillStyle = coreCol;
+      ctx.beginPath();
+      ctx.moveTo(10.5 * scale, 0);
+      ctx.lineTo(1.5 * scale, -2.2 * scale);
       ctx.lineTo(-5 * scale, 0);
-      ctx.lineTo(-9 * scale, 5 * scale);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = proj.color;
-      ctx.beginPath();
-      ctx.moveTo(10 * scale, 0);
-      ctx.lineTo(-7 * scale, -3.6 * scale);
-      ctx.lineTo(-4 * scale, 0);
-      ctx.lineTo(-7 * scale, 3.6 * scale);
+      ctx.lineTo(1.5 * scale, 2.2 * scale);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-3 * scale, -1.2 * scale, 10 * scale, 2.4 * scale);
+      ctx.fillRect(-3.5 * scale, -1.1 * scale, 11.5 * scale, 2.2 * scale);
     } else if (proj.style === 'frost_orb') {
-      ctx.rotate(now / 120);
-      ctx.fillStyle = '#14263b';
+      // Spinning 6-Point Crystalline Frost-Star Orb with icy prism halo & sparkling core!
+      const isPierce = proj.mutatorId === 'wz_mut_frost_pierce';
+      ctx.rotate(now / 105);
+      // Crisp dark arctic outline star
+      ctx.fillStyle = '#0e2238';
       ctx.beginPath();
-      ctx.arc(0, 0, 8.2 * scale, 0, Math.PI * 2);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        const rr = (i % 2 === 0 ? 10.6 : 5.4) * scale;
+        const vx = Math.cos(a) * rr;
+        const vy = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = proj.color;
+      // Faceted glacier cyan 6-point frost crystal
+      ctx.fillStyle = isPierce ? '#38bdf8' : proj.color;
       ctx.beginPath();
-      ctx.arc(0, 0, 6.6 * scale, 0, Math.PI * 2);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        const rr = (i % 2 === 0 ? 8.8 : 4.2) * scale;
+        const vx = Math.cos(a) * rr;
+        const vy = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
       ctx.fill();
+      // Razor white crystalline inner 6-ray snowflake & diamond hub
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6 * scale;
+      for (let s = 0; s < 3; s++) {
+        const sa = (s * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(sa) * -6.5 * scale, Math.sin(sa) * -6.5 * scale);
+        ctx.lineTo(Math.cos(sa) * 6.5 * scale, Math.sin(sa) * 6.5 * scale);
+        ctx.stroke();
+      }
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-5 * scale, -1.2 * scale, 10 * scale, 2.4 * scale);
-      ctx.fillRect(-1.2 * scale, -5 * scale, 2.4 * scale, 10 * scale);
+      ctx.fillRect(-2.0 * scale, -2.0 * scale, 4.0 * scale, 4.0 * scale);
     } else if (proj.style === 'dagger') {
       // Goblin Raider's whirling steel Throwing Dagger with leather hilt, gold guard & spin glint!
       ctx.rotate(ang + now / 48);

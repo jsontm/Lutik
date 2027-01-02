@@ -94,7 +94,17 @@ export const SVG_ICONS = {
   slingshot:
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7"/><path d="M12 13L6.5 5.5"/><path d="M12 13l5.5-7.5"/><path d="M7.5 6.5c2 2.4 7 2.4 9 0" stroke-width="1.8"/><circle cx="12" cy="8.2" r="2.2" fill="currentColor" stroke="none"/></svg>',
   fist:
-    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="4" y="6" width="3.4" height="6.2" rx="1.5"/><rect x="7.8" y="4.8" width="3.6" height="7.4" rx="1.6"/><rect x="11.8" y="5.1" width="3.6" height="7.1" rx="1.6"/><rect x="15.8" y="6.2" width="3.4" height="6.0" rx="1.5"/><path d="M4.2 11.4h14.8v4.1c0 2.7-2.2 4.7-5 4.7H9.6c-2.6 0-4.6-1.7-5.1-4.1l-.3-4.7z"/><path d="M5.4 13.6h8.2a1.7 1.7 0 0 1 0 3.4H8.6" fill="none" stroke="#451a03" stroke-width="1.8" stroke-linecap="round"/><path d="M7.6 6.2v5.4M11.6 5.4v6.2M15.6 6.2v5.4" stroke="#451a03" stroke-width="1.25" stroke-linecap="round"/></svg>'
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="4" y="6" width="3.4" height="6.2" rx="1.5"/><rect x="7.8" y="4.8" width="3.6" height="7.4" rx="1.6"/><rect x="11.8" y="5.1" width="3.6" height="7.1" rx="1.6"/><rect x="15.8" y="6.2" width="3.4" height="6.0" rx="1.5"/><path d="M4.2 11.4h14.8v4.1c0 2.7-2.2 4.7-5 4.7H9.6c-2.6 0-4.6-1.7-5.1-4.1l-.3-4.7z"/><path d="M5.4 13.6h8.2a1.7 1.7 0 0 1 0 3.4H8.6" fill="none" stroke="#451a03" stroke-width="1.8" stroke-linecap="round"/><path d="M7.6 6.2v5.4M11.6 5.4v6.2M15.6 6.2v5.4" stroke="#451a03" stroke-width="1.25" stroke-linecap="round"/></svg>',
+  starfall_stars:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 3l-6 6M15 2l-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.5 7.5l1.6 3.7 3.9 1.6-3.9 1.6-1.6 3.7-1.6-3.7-3.9-1.6 3.9-1.6 1.6-3.7z"/><path d="M17.5 13l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" opacity="0.88"/></svg>',
+  mana_well:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><polygon points="12 2.5 20 16.5 4 16.5"/><polygon points="12 21.5 4 7.5 20 7.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>',
+  cinder_sunburst:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 1.8l2 5.4 5.4-2-2 5.4 5.4 2-5.4 2 2 5.4-5.4-2-2 5.4-2-5.4-5.4 2 2-5.4-5.4-2 5.4-2-2-5.4 5.4 2 2-5.4z"/><circle cx="12" cy="12" r="3.4" fill="#fffbeb"/></svg>',
+  blizzard_storm:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 2.5L4.5 11h4.5L7 2.5zM14 4L11 14.5h5L14 4zM19.5 7.5L17 16h4.2L19.5 7.5z"/><path d="M3 18.5c3-1.4 6-1.4 9 0s6 1.4 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  ice_lance:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M21 3l-6.5 11-2.5-2.5L21 3z"/><path d="M21 3l-11 6.5 2.5 2.5L21 3z" opacity="0.72"/><path d="M3 21l8.8-8.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6.5 13.5l4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
 };
 
 const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
@@ -293,19 +303,19 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
   },
   wizard_starfall: {
     short: 'Starfall',
-    bg: '#7c2d12',
-    bg2: '#f59e0b',
+    bg: '#3b0764',
+    bg2: '#c084fc',
     rim: '#fde68a',
     fg: '#fffbeb',
-    iconSvg: SVG_ICONS.meteor
+    iconSvg: SVG_ICONS.starfall_stars
   },
   wizard_mana_well: {
     short: 'Well',
     bg: '#4c1d95',
     bg2: '#8b5cf6',
-    rim: '#ddd6fe',
+    rim: '#a5f3fc',
     fg: '#f5f3ff',
-    iconSvg: SVG_ICONS.arcane_brilliance
+    iconSvg: SVG_ICONS.mana_well
   },
   pyro_inferno_meteor: {
     short: 'Meteor',
@@ -325,11 +335,11 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
   },
   pyro_cinder_nova: {
     short: 'Nova',
-    bg: '#7c2d12',
+    bg: '#7f1d1d',
     bg2: '#f97316',
-    rim: '#fed7aa',
+    rim: '#fef08a',
     fg: '#fff7ed',
-    iconSvg: SVG_ICONS.fireball
+    iconSvg: SVG_ICONS.cinder_sunburst
   },
   cryo_glacial_blizzard: {
     short: 'Blizzard',
@@ -337,7 +347,7 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     bg2: '#0284c7',
     rim: '#bae6fd',
     fg: '#f0f9ff',
-    iconSvg: SVG_ICONS.frost
+    iconSvg: SVG_ICONS.blizzard_storm
   },
   cryo_frost_armor: {
     short: 'Glacier',
@@ -353,7 +363,7 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     bg2: '#38bdf8',
     rim: '#e0f2fe',
     fg: '#f0f9ff',
-    iconSvg: SVG_ICONS.bolt
+    iconSvg: SVG_ICONS.ice_lance
   },
   ranger_piercing_shot: {
     short: 'Pierce',

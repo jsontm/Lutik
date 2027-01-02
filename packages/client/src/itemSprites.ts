@@ -1375,6 +1375,43 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawWave1Circlet24('#6d28d9', '#e879f9', '#fef08a');
     case 'starlight_silk_cloak':
       return drawWave1Cloak24('#4c1d95', '#8b5cf6', '#fde68a');
+    // INT-Gated Mage Robes, Pointed Wizard Hats, Gloves & Slippers
+    case 'starthread_novice_hat':
+      return drawWizardHat24('#1e3a8a', '#3b82f6', '#eab308', '#93c5fd');
+    case 'starthread_novice_robe':
+      return drawMageRobe24('#1e3a8a', '#3b82f6', '#eab308', '#93c5fd');
+    case 'starthread_novice_slippers':
+      return drawWave1Boots24('#1e3a8a', '#3b82f6', '#fde047');
+    case 'oak_rune_vestment':
+      return drawMageRobe24('#3f2e1e', '#6d4c31', '#22c55e', '#fde047');
+    case 'leysilk_scholar_hat':
+      return drawWizardHat24('#115e59', '#14b8a6', '#e2e8f0', '#5eead4');
+    case 'leysilk_scholar_robe':
+      return drawMageRobe24('#115e59', '#0d9488', '#cbd5e1', '#5eead4');
+    case 'leysilk_scholar_gloves':
+      return drawWave1Gloves24('#115e59', '#14b8a6', '#99f6e4');
+    case 'leysilk_scholar_slippers':
+      return drawWave1Boots24('#115e59', '#0d9488', '#e2e8f0');
+    case 'astral_weaver_hat':
+      return drawWizardHat24('#4c1d95', '#7c3aed', '#f59e0b', '#fef08a');
+    case 'astral_weaver_robe':
+      return drawMageRobe24('#3b0764', '#6d28d9', '#f59e0b', '#e9d5ff');
+    case 'astral_weaver_wraps':
+      return drawWave1Gloves24('#4c1d95', '#7c3aed', '#fde047');
+    case 'astral_weaver_boots':
+      return drawWave1Boots24('#4c1d95', '#7c3aed', '#fbbf24');
+    case 'starlight_arcana_hat':
+      return drawWizardHat24('#0c4a6e', '#0284c7', '#e0f2fe', '#67e8f9');
+    case 'starlight_arcana_robe':
+      return drawMageRobe24('#0c4a6e', '#0284c7', '#bae6fd', '#ffffff');
+    case 'archmage_spire_hat':
+      return drawWizardHat24('#4c1036', '#9d174d', '#fbbf24', '#67e8f9');
+    case 'archmage_spire_robe':
+      return drawMageRobe24('#3b0a2a', '#831843', '#f59e0b', '#67e8f9');
+    case 'archmage_spire_gloves':
+      return drawWave1Gloves24('#4c1036', '#9d174d', '#fde047');
+    case 'archmage_spire_boots':
+      return drawWave1Boots24('#4c1036', '#9d174d', '#67e8f9');
     // Mining Uncut Gems & Crafting Cut Gems
     case 'uncut_sapphire':
       return drawGem24(false, '#1d4ed8', '#3b82f6', '#93c5fd');
@@ -3323,6 +3360,51 @@ function drawWave1Cloak24(dark: string, mid: string, trim: string): HTMLCanvasEl
     px(ctx, 7, 13, mid, 9, 5);
     px(ctx, 5, 19, trim, 14, 2);
     px(ctx, 11, 5, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWizardHat24(dark: string, mid: string, band: string, gem: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Curved pointed wizard spire
+    px(ctx, 13, 3, dark, 4, 2);
+    px(ctx, 11, 5, dark, 5, 3);
+    px(ctx, 12, 5, mid, 3, 2);
+    px(ctx, 9, 8, dark, 7, 4);
+    px(ctx, 10, 8, mid, 4, 4);
+    px(ctx, 7, 12, dark, 10, 4);
+    px(ctx, 8, 12, mid, 6, 4);
+    // Hatband + glowing clasp gem
+    px(ctx, 6, 15, band, 12, 2);
+    px(ctx, 10, 14, gem, 4, 3);
+    px(ctx, 11, 14, '#ffffff', 2, 1);
+    // Wide curved wizard brim
+    px(ctx, 3, 17, dark, 18, 3);
+    px(ctx, 4, 17, mid, 14, 2);
+    px(ctx, 5, 17, band, 5, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawMageRobe24(dark: string, mid: string, trim: string, gem: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Wide flaring sleeves + upper vestments
+    px(ctx, 4, 6, dark, 16, 6);
+    px(ctx, 5, 7, mid, 14, 4);
+    px(ctx, 4, 10, trim, 3, 2);
+    px(ctx, 17, 10, trim, 3, 2);
+    // Flowing full-length robe skirt
+    px(ctx, 7, 5, dark, 10, 15);
+    px(ctx, 6, 13, dark, 12, 7);
+    px(ctx, 8, 6, mid, 8, 13);
+    px(ctx, 7, 14, mid, 10, 5);
+    // Vertical embroidered stole + belt gem + trim hem
+    px(ctx, 10, 5, trim, 4, 14);
+    px(ctx, 11, 6, '#fffbeb', 2, 12);
+    px(ctx, 7, 12, trim, 10, 2);
+    px(ctx, 10, 11, gem, 4, 3);
+    px(ctx, 11, 11, '#ffffff', 2, 1);
+    px(ctx, 6, 19, trim, 12, 2);
   });
   return applyPixelOutline(c, '#141926');
 }

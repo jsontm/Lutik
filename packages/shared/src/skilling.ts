@@ -3259,6 +3259,108 @@ const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
       { templateId: 'starlight_bar', quantity: 2 }
     ],
     summary: 'Lv.88 Universal Starlight Alpaca cloak (+64 ATK/MAG, +58 DEF, +440 HP, +210 MP, +8% Crit).'
+  },
+  // === INT-Gated Mage Robe & Wizard Hat Tailoring (Era 1: Lv.2–9) ===
+  {
+    id: 'craft_starthread_novice_hat',
+    category: 'robes',
+    outputTemplateId: 'starthread_novice_hat',
+    reqLevel: 2,
+    xp: 44,
+    ingredients: [
+      { templateId: 'spun_flax', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.3 Wizard pointed hat (Req 8 INT — Starthread Novice set: +8 MAG, +32 MP, +2% Crit).'
+  },
+  {
+    id: 'craft_starthread_novice_robe',
+    category: 'robes',
+    outputTemplateId: 'starthread_novice_robe',
+    reqLevel: 2,
+    xp: 56,
+    ingredients: [
+      { templateId: 'spun_flax', quantity: 3 },
+      { templateId: 'soft_wool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.3 Wizard floating linen robe (Req 8 INT — Starthread Novice set: +10 MAG, +44 MP, +7 DEF).'
+  },
+  {
+    id: 'craft_starthread_novice_slippers',
+    category: 'robes',
+    outputTemplateId: 'starthread_novice_slippers',
+    reqLevel: 2,
+    xp: 42,
+    ingredients: [
+      { templateId: 'spun_flax', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 1 }
+    ],
+    summary: 'Lv.3 Wizard caster slippers (Req 8 INT — Starthread Novice set: +6 MAG, +24 MP, +3 Speed).'
+  },
+  {
+    id: 'craft_oak_rune_vestment',
+    category: 'robes',
+    outputTemplateId: 'oak_rune_vestment',
+    reqLevel: 6,
+    xp: 78,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'spun_flax', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Lv.5 Runewoven Acolyte floating robe (Req 12 INT — completes Runewoven Acolyte set: +13 MAG, +56 MP).'
+  },
+  {
+    id: 'craft_leysilk_scholar_hat',
+    category: 'robes',
+    outputTemplateId: 'leysilk_scholar_hat',
+    reqLevel: 8,
+    xp: 98,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 },
+      { templateId: 'cut_sapphire', quantity: 1 }
+    ],
+    summary: 'Lv.8 Wizard pointed scholar hat (Req 18 INT — Leysilk Scholar set: +15 MAG, +58 MP, +4% Crit).'
+  },
+  {
+    id: 'craft_leysilk_scholar_robe',
+    category: 'robes',
+    outputTemplateId: 'leysilk_scholar_robe',
+    reqLevel: 9,
+    xp: 118,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'cut_sapphire', quantity: 1 }
+    ],
+    summary: 'Lv.8 Wizard floating silk robe (Req 18 INT — Leysilk Scholar set: +19 MAG, +78 MP, +13 DEF).'
+  },
+  {
+    id: 'craft_leysilk_scholar_gloves',
+    category: 'robes',
+    outputTemplateId: 'leysilk_scholar_gloves',
+    reqLevel: 8,
+    xp: 90,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.8 Wizard casting gloves (Req 18 INT — Leysilk Scholar set: +12 MAG, +44 MP, +4% Crit).'
+  },
+  {
+    id: 'craft_leysilk_scholar_slippers',
+    category: 'robes',
+    outputTemplateId: 'leysilk_scholar_slippers',
+    reqLevel: 8,
+    xp: 88,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'spun_flax', quantity: 2 }
+    ],
+    summary: 'Lv.8 Wizard silk slippers (Req 18 INT — Leysilk Scholar set: +11 MAG, +42 MP, +5 Speed).'
   }
 ];
 
@@ -3915,6 +4017,132 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'cut_sapphire', quantity: 1 }
     ],
     summary: 'Attune a Starloom Anchor Imbue Rune (socket into gear at Lv.16 for +8 ATK, +8 MAG, +8 DEF & +55 HP).'
+  },
+  // === INT-Gated 1st-Job & 2nd-Job Mage Regalia Runecrafting (Lv.14–30) ===
+  {
+    id: 'rc_astral_weaver_hat',
+    outputTemplateId: 'astral_weaver_hat',
+    reqLevel: 14,
+    xp: 162,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job spire hat (Req 28 INT — Astral Weaver set: +24 MAG, +88 MP, +5% Crit).'
+  },
+  {
+    id: 'rc_astral_weaver_robe',
+    outputTemplateId: 'astral_weaver_robe',
+    reqLevel: 15,
+    xp: 192,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'soft_wool', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job floating robe (Req 28 INT — Astral Weaver set: +30 MAG, +118 MP, +20 DEF).'
+  },
+  {
+    id: 'rc_astral_weaver_wraps',
+    outputTemplateId: 'astral_weaver_wraps',
+    reqLevel: 14,
+    xp: 150,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'spark_rune', quantity: 2 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job spellwraps (Req 28 INT — Astral Weaver set: +20 MAG, +66 MP, +5% Crit).'
+  },
+  {
+    id: 'rc_astral_weaver_boots',
+    outputTemplateId: 'astral_weaver_boots',
+    reqLevel: 14,
+    xp: 148,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'soft_wool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job caster treads (Req 28 INT — Astral Weaver set: +18 MAG, +64 MP, +6 Speed).'
+  },
+  {
+    id: 'rc_starlight_arcana_hat',
+    outputTemplateId: 'starlight_arcana_hat',
+    reqLevel: 18,
+    xp: 225,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'starlight_stone', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.16 Wizard celestial hat (Req 36 INT — Starlight Arcana set: +32 MAG, +112 MP, +6% Crit).'
+  },
+  {
+    id: 'rc_starlight_arcana_robe',
+    outputTemplateId: 'starlight_arcana_robe',
+    reqLevel: 18,
+    xp: 268,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'starlight_stone', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'blightwood_heartcore', quantity: 1 }
+    ],
+    summary: 'Lv.16 Wizard celestial floating robe (Req 36 INT — Starlight Arcana set: +38 MAG, +148 MP, +26 DEF).'
+  },
+  {
+    id: 'rc_archmage_spire_hat',
+    outputTemplateId: 'archmage_spire_hat',
+    reqLevel: 28,
+    xp: 315,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'pure_rune_essence', quantity: 4 },
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'frost_rune', quantity: 3 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage spire hat (Req 66 INT — Archmage Spire set: +46 MAG, +168 MP, +9% Crit).'
+  },
+  {
+    id: 'rc_archmage_spire_robe',
+    outputTemplateId: 'archmage_spire_robe',
+    reqLevel: 30,
+    xp: 385,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 5 },
+      { templateId: 'pure_rune_essence', quantity: 5 },
+      { templateId: 'cut_ruby', quantity: 2 },
+      { templateId: 'archlich_phylactery_core', quantity: 1 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage floating robe (Req 66 INT — Archmage Spire set: +56 MAG, +225 MP, +38 DEF).'
+  },
+  {
+    id: 'rc_archmage_spire_gloves',
+    outputTemplateId: 'archmage_spire_gloves',
+    reqLevel: 28,
+    xp: 285,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'pure_rune_essence', quantity: 3 },
+      { templateId: 'astral_rune', quantity: 3 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage casting cuffs (Req 66 INT — Archmage Spire set: +38 MAG, +118 MP, +8% Crit).'
+  },
+  {
+    id: 'rc_archmage_spire_boots',
+    outputTemplateId: 'archmage_spire_boots',
+    reqLevel: 28,
+    xp: 280,
+    ingredients: [
+      { templateId: 'soft_wool', quantity: 3 },
+      { templateId: 'pure_rune_essence', quantity: 3 },
+      { templateId: 'frost_rune', quantity: 3 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage levitation slippers (Req 66 INT — Archmage Spire set: +34 MAG, +112 MP, +8 Speed).'
   }
 ];
 
