@@ -21,9 +21,10 @@
 1. **Era 1 alone is ideal for `v0.1` TestFlight, too short for Public App Store `v1.0`:**
    - Era 1 (`Heartland Valleys`, 35 playable spaces, 43 quests, 38 monsters, 15 sets, 9-zone Fractured Belfry PQ) is already ~92% launch-ready, making it perfect for immediate closed testing.
    - However, Lv.1→20 (`193,563` XP) takes ~6–10 hours of focused play and stops before **2nd Job Subclasses (`Lv.30`)** — one of Lutik's strongest RPG retention hooks.
-2. **Leaving current skeleton Eras 2–7 open creates a quality cliff:**
-   - Eras 2–7 currently exist as 2-map prototypes (0 interiors/lairs, 4–7 mobs, 1–2 sets, no Era 2 World Boss, 0 PQs/Diaries in Era 6).
-   - Using `LUTIK_MAX_LIVE_ERA` (`1` for `v0.1`, `2` for `v0.5`/`v1.0`, `3..10` seasonally) keeps player density high and guarantees every accessible map matches Era-1 craft.
+2. **Eliminating the skeleton quality cliff across Eras 2–7:**
+   - **Era 2 (`Frontier & Crypts`, Lv.21–40) is now built to ~90% Era-1 parity:** 12 playable spaces (Frontier Bastion safe hub + 3 enterable interiors + 3 wild/crypt zones + 3 hidden micro-lairs), 25 monsters + Lv.36 World Boss Warlord Krag, flagship 6-zone `Ironfang Warfront PQ` (3/10/25 Eyewear milestones), 23 active quests + 10 living NPCs, 9 gear sets + Warlord Masterworks, 2 Zone Diaries, 26-entry Hub Board, 5 Slayer tasks, and 3 Mini World Events.
+   - **Eras 3–7** still exist as 2-map prototypes (0 interiors/lairs, 4–7 mobs, 1–2 sets, 0 PQs/Diaries in Era 6) and are our next content parity targets (`#166` Era 3 Ashen Borderlands next!).
+   - `LUTIK_MAX_LIVE_ERA` (`1..10`) remains available whenever we want to gate realms to polished Eras.
 3. **One-Codebase Rule (`Lutik-64px` Resolution):**
    - `jsontm/Lutik-64px` diverged on Dec 26 before Waves 1–6, Pass A/B, 15 skills, and Apple compliance.
    - Right after `v0.1` feedback, decide once: either port **only** the 64px client visual rendering layer onto `Lutik/packages/client` before `v1.0` App Store captures and archive `Lutik-64px`, or commit to 32px-2× for `v1.0` and fold targeted upgrades directly into `main`.

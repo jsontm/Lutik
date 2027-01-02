@@ -5070,11 +5070,12 @@ function buildBonechillBarrows(): ZoneBlueprint {
   tiles[17][9] = 'wall';
   tiles[17][26] = 'wall';
 
-  // Open north (Goblin Outpost), west (Sunken Catacombs) & south (Ironfang Fortress) passages
+  // Open north-west (Sunken Catacombs), north (Goblin Outpost) & south (Ironfang Fortress) passages
+  paintRect(tiles, 10, 1, 11, 5, 'stone');
+  tiles[0][10] = 'stone';
+  tiles[0][11] = 'stone';
   tiles[0][17] = 'stone';
   tiles[0][18] = 'stone';
-  tiles[11][0] = 'stone';
-  tiles[12][0] = 'stone';
   tiles[23][17] = 'stone';
   tiles[23][18] = 'stone';
 
@@ -5172,14 +5173,14 @@ function buildBonechillBarrows(): ZoneBlueprint {
         },
         {
           id: 'portal_barrows_catacombs',
-          x: 1,
-          y: 11,
+          x: 10,
+          y: 1,
           label: 'Sunken Catacombs (Lv. 31–40)',
           targetZoneId: 'sunken_catacombs',
           targetX: 16,
           targetY: 17,
-          rect: { minX: 0, maxX: 0.9, minY: 10.9, maxY: 13.1 },
-          edge: 'west',
+          rect: { minX: 9.9, maxX: 12.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
           style: 'path'
         },
         {
@@ -5476,8 +5477,8 @@ function buildSunkenCatacombs(): ZoneBlueprint {
           y: 18,
           label: 'Bonechill Barrows (Lv. 31–38)',
           targetZoneId: 'bonechill_barrows',
-          targetX: 2,
-          targetY: 11,
+          targetX: 10,
+          targetY: 2,
           rect: { minX: 15.9, maxX: 18.1, minY: 19.1, maxY: 20 },
           edge: 'south',
           style: 'path'
