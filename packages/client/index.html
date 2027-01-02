@@ -59,6 +59,17 @@
 
           <!-- VIEW 1: Account Sign In / Create Account (No Guest Accounts) -->
           <section id="view-login" class="lobby-view">
+            <div class="login-diorama-wrap">
+              <canvas
+                id="login-diorama-canvas"
+                class="login-diorama-canvas"
+                width="520"
+                height="118"
+                aria-label="Valenhold Dawn Lookout"
+              ></canvas>
+              <span class="login-diorama-caption">Valenhold Lookout • Tap a hero to salute</span>
+            </div>
+
             <div class="auth-tab-row" role="tablist" aria-label="Authentication Mode">
               <button type="button" id="tab-signin" class="auth-tab active" role="tab" aria-selected="true">
                 Sign In
@@ -146,7 +157,7 @@
             <p id="auth-notice" class="auth-notice" hidden></p>
           </section>
 
-          <!-- VIEW 2: 5-Slot Character Select -->
+          <!-- VIEW 2: Interactive MapleStory-Style Character Select Stage -->
           <section id="view-characters" class="lobby-view" hidden>
             <div class="account-bar">
               <div class="account-bar-info">
@@ -168,7 +179,59 @@
               </div>
             </div>
 
-            <div id="character-slots-grid" class="character-slots-grid" aria-label="5 Character Slots"></div>
+            <div class="char-stage-layout">
+              <div class="char-stage-column">
+                <div class="char-stage-viewport">
+                  <canvas
+                    id="character-stage-canvas"
+                    class="char-stage-canvas"
+                    width="620"
+                    height="336"
+                    aria-label="Interactive Character Roster Stage"
+                  ></canvas>
+                  <button
+                    type="button"
+                    id="btn-stage-prev"
+                    class="char-stage-nav char-stage-nav-prev"
+                    aria-label="Previous Character"
+                    title="Previous Character (←)"
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-stage-next"
+                    class="char-stage-nav char-stage-nav-next"
+                    aria-label="Next Character"
+                    title="Next Character (→)"
+                  >
+                    ▶
+                  </button>
+                  <div class="char-stage-hud-top">
+                    <span class="char-stage-tip">Click a hero • Double-click or Enter to play</span>
+                    <div id="char-stage-pager" class="char-stage-pager" hidden>
+                      <button type="button" id="btn-stage-page-prev" class="char-stage-page-btn" aria-label="Previous Page">‹</button>
+                      <span id="char-stage-page-label" class="char-stage-page-label">Page 1 / 1</span>
+                      <button type="button" id="btn-stage-page-next" class="char-stage-page-btn" aria-label="Next Page">›</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  id="character-slots-grid"
+                  class="character-slots-strip"
+                  role="listbox"
+                  aria-label="Character Slots"
+                ></div>
+              </div>
+
+              <aside
+                id="char-inspector-card"
+                class="char-inspector-card"
+                aria-live="polite"
+                aria-label="Selected Character Details"
+              ></aside>
+            </div>
 
             <p id="roster-error" class="auth-error" hidden></p>
             <p id="roster-notice" class="auth-notice" hidden></p>
@@ -182,18 +245,33 @@
             </div>
 
             <form id="create-char-form" class="auth-form">
-              <div class="field-group">
-                <label class="field-label" for="hero-name">Character Name</label>
-                <input
-                  id="hero-name"
-                  type="text"
-                  minlength="2"
-                  maxlength="18"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="Unique hero name (2–18 chars)..."
-                  required
-                />
+              <div class="create-hero-showcase">
+                <div class="create-hero-stage-box">
+                  <canvas
+                    id="create-hero-preview-canvas"
+                    class="create-hero-preview-canvas"
+                    width="180"
+                    height="152"
+                    aria-label="Hero Class Live Preview"
+                  ></canvas>
+                  <span class="create-hero-stage-hint">Tap hero to animate</span>
+                </div>
+                <div class="create-hero-fields">
+                  <div class="field-group">
+                    <label class="field-label" for="hero-name">Character Name</label>
+                    <input
+                      id="hero-name"
+                      type="text"
+                      minlength="2"
+                      maxlength="18"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="Unique hero name (2–18 chars)..."
+                      required
+                    />
+                  </div>
+                  <div id="create-hero-class-summary" class="create-hero-class-summary"></div>
+                </div>
               </div>
 
               <div class="class-picker-label">Choose Your Class</div>

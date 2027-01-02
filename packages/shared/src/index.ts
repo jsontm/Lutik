@@ -40,4 +40,5 @@ export * from './moderation.js';
 export * from './eraGate.js';
 export * from './telemetry.js';
 export * from './tutorialGuide.js';
+export * from './characterSummary.js';
 export * from './world.js';

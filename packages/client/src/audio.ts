@@ -2201,6 +2201,98 @@ class RetroAudio {
     this.beepAt(659.3, 0.13, 'triangle', 0.055, 880, 0.07, spatial);
     this.beepAt(1046.5, 0.2, 'sine', 0.05, 1318.5, 0.14, spatial);
   }
+
+  /**
+   * Warm MapleStory-inspired wooden/parchment open chime for floating RPG panels, the menu dock, and the world map.
+   */
+  playMenuOpen(kind: 'window' | 'dock' | 'map' = 'window'): void {
+    if (!this.canPlay('menu_open', 85)) return;
+    if (kind === 'map') {
+      // Soft parchment map unfurl + warm inviting fifth
+      this.noiseBurstAt(0.085, 'bandpass', 1550, 1.0, 0.028, 0, undefined, 720);
+      this.beepAt(this.jitter(329.63, 0.02), 0.065, 'triangle', 0.036, 440, 0);
+      this.beepAt(this.jitter(493.88, 0.02), 0.095, 'sine', 0.034, 659.25, 0.038);
+      return;
+    }
+    if (kind === 'dock') {
+      // Brisk cozy satchel-dock pop
+      this.noiseBurstAt(0.038, 'bandpass', 1900, 1.3, 0.02, 0, undefined, 1100);
+      this.beepAt(this.jitter(440, 0.02), 0.048, 'triangle', 0.038, 587.33, 0);
+      this.beepAt(this.jitter(659.25, 0.02), 0.072, 'sine', 0.032, 880, 0.032);
+      return;
+    }
+    // Crisp wooden-scroll RPG window unfurl
+    this.noiseBurstAt(0.046, 'bandpass', 1750, 1.25, 0.022, 0, undefined, 980);
+    this.beepAt(this.jitter(392, 0.02), 0.052, 'triangle', 0.04, 523.25, 0);
+    this.beepAt(this.jitter(587.33, 0.02), 0.078, 'sine', 0.034, 783.99, 0.034);
+  }
+
+  /**
+   * Warm descending wooden latch shut when closing a floating RPG window or collapsing the menu dock.
+   */
+  playMenuClose(kind: 'window' | 'dock' = 'window'): void {
+    if (!this.canPlay('menu_close', 85)) return;
+    const base = kind === 'dock' ? 523.25 : 493.88;
+    this.noiseBurstAt(0.034, 'lowpass', 920, 0.9, 0.018, 0, undefined, 420);
+    this.beepAt(this.jitter(base, 0.02), 0.045, 'triangle', 0.036, base * 0.75, 0);
+    this.beepAt(this.jitter(base * 0.67, 0.02), 0.062, 'sine', 0.03, base * 0.5, 0.028);
+  }
+
+  /**
+   * Crisp wooden-marimba tab tick when switching sub-tabs inside RPG windows or the login screen.
+   */
+  playUiTab(): void {
+    if (!this.canPlay('ui_tab', 45)) return;
+    const root = this.jitter(659.25, 0.025);
+    this.beepAt(root, 0.032, 'triangle', 0.034, root * 1.28, 0);
+    this.beepAt(root * 2.0, 0.028, 'sine', 0.014, undefined, 0.008);
+  }
+
+  /**
+   * Subtle tactile UI button click ('soft' general tap, 'confirm' action, 'cancel' back/dismiss).
+   */
+  playUiClick(variant: 'soft' | 'confirm' | 'cancel' = 'soft'): void {
+    if (variant === 'confirm') {
+      if (!this.canPlay('ui_click_confirm', 55)) return;
+      this.beepAt(this.jitter(523.25, 0.02), 0.046, 'triangle', 0.04, 659.25, 0);
+      this.beepAt(this.jitter(783.99, 0.02), 0.075, 'sine', 0.036, 1046.5, 0.036);
+      return;
+    }
+    if (variant === 'cancel') {
+      if (!this.canPlay('ui_click_cancel', 45)) return;
+      this.beepAt(this.jitter(392, 0.02), 0.04, 'triangle', 0.034, 293.66, 0);
+      return;
+    }
+    if (!this.canPlay('ui_click_soft', 38)) return;
+    const root = this.jitter(540, 0.03);
+    this.beepAt(root, 0.024, 'triangle', 0.028, root * 1.18, 0);
+    this.beepAt(root * 2.0, 0.018, 'sine', 0.011, undefined, 0.004);
+  }
+
+  /**
+   * Musical MapleStory-style spotlight chime when selecting or toggling characters on the roster hill.
+   */
+  playCharSelect(slotIndex = 0): void {
+    if (!this.canPlay('char_select', 60)) return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880];
+    const root = scale[Math.abs(Math.floor(slotIndex)) % scale.length];
+    this.beepAt(root, 0.075, 'triangle', 0.044, root * 1.03, 0);
+    this.beepAt(root * 1.5, 0.11, 'sine', 0.034, undefined, 0.032);
+    this.beepAt(root * 2.0, 0.12, 'sine', 0.02, undefined, 0.048);
+  }
+
+  /**
+   * Uplifting sparkling harp/celesta "Enter Realm" chord as your chosen hero steps into Valenhold.
+   */
+  playEnterWorld(): void {
+    if (!this.canPlay('enter_world', 300)) return;
+    const chord = [293.66, 369.99, 440, 587.33, 739.99, 1174.66];
+    chord.forEach((freq, idx) => {
+      const delay = idx * 0.042;
+      const dur = idx >= chord.length - 2 ? 0.34 : 0.16;
+      this.beepAt(freq, dur, idx < 3 ? 'triangle' : 'sine', idx === chord.length - 1 ? 0.036 : 0.05, undefined, delay);
+    });
+  }
 }
 
 export const audio = new RetroAudio();

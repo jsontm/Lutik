@@ -1,5 +1,6 @@
 import {
   addToResourcePouch,
+  buildCharacterSlotSummary,
   computePlayerStats,
   createItemInstance,
   createNewPlayer,
@@ -837,30 +838,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
 }
 
 function toSummary(entry: PlaytestRosterEntry): CharacterSlotSummary {
-  const s = entry.state;
-  const zoneMeta = getZoneBlueprintById(s.zoneId);
-  return {
-    id: s.id,
-    slotIndex: entry.slotIndex,
-    name: s.name,
-    classId: s.classId,
-    jobTier: s.subClass ? 2 : (s.jobTier ?? 0),
-    subClass: s.subClass ?? null,
-    level: s.level,
-    zoneId: s.zoneId,
-    zoneName: zoneMeta?.map.name ?? 'Valenhold Haven',
-    gold: s.gold,
-    weaponUpgrade: s.equipment.weapon?.upgradeLevel ?? 0,
-    equipped: {
-      weapon: s.equipment.weapon?.templateId,
-      offhand: s.equipment.offhand?.templateId,
-      armor: s.equipment.armor?.templateId,
-      helm: s.equipment.helm?.templateId,
-      boots: s.equipment.boots?.templateId,
-      ring: s.equipment.ring?.templateId
-    },
-    updatedAt: entry.updatedAt
-  };
+  return buildCharacterSlotSummary(entry.state, entry.slotIndex, entry.updatedAt);
 }
 
 class LocalPlaytestStore implements CharacterStore {
