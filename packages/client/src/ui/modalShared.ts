@@ -449,6 +449,7 @@ export interface ModalContext {
   hiscoresCategory: HiscoreCategory;
   worldBoss: WorldBossStatus | null;
   miniEvent: MiniWorldEventStatus | null;
+  maxLiveEra?: number;
   chatPrefillText: string;
   nearbyPlayers: PublicPlayer[];
   serverNow: number;

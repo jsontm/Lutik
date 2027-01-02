@@ -5,7 +5,9 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  DEFAULT_MAX_LIVE_ERA,
   DEFAULT_WEIGHTY_COMBAT_FEEL,
+  normalizeMaxLiveEra,
   EMOTE_LIST,
   findBestResourceGatherSpot,
   findPath,
@@ -2841,6 +2843,7 @@ let authTabMode: 'signin' | 'register' = 'signin';
 let activeSession: ActiveAccountSession | null = null;
 let pendingCreateSlotIndex = 0;
 let serverPublicConfig: ServerPublicConfig | null = null;
+let liveRealmMaxEra = DEFAULT_MAX_LIVE_ERA;
 
 let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
@@ -3720,7 +3723,9 @@ async function refreshServerConfigAndGoogleUi(): Promise<void> {
   try {
     const cfg = await fetchServerConfig(baseUrl);
     serverPublicConfig = cfg;
-    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online)`;
+    liveRealmMaxEra = normalizeMaxLiveEra(cfg.maxLiveEra);
+    const eraTag = liveRealmMaxEra < DEFAULT_MAX_LIVE_ERA ? ` • Era ${liveRealmMaxEra} (Lv.${liveRealmMaxEra * 20} Cap)` : '';
+    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online${eraTag})`;
 
     let anySocialEnabled = false;
     const appleClientId = cfg.appleSignInEnabled && cfg.appleClientId ? cfg.appleClientId.trim() : '';
@@ -4588,6 +4593,9 @@ network.subscribe((msg: ServerMessage) => {
       selfPlayer = msg.player;
       currentMap = msg.map;
       currentZoneEpoch = typeof msg.zoneEpoch === 'number' ? msg.zoneEpoch : 0;
+      if (typeof msg.maxLiveEra === 'number') {
+        liveRealmMaxEra = normalizeMaxLiveEra(msg.maxLiveEra);
+      }
       currentParties = msg.parties;
       currentGuild = msg.guild ?? null;
       currentGuildDirectory = msg.guildDirectory ?? [];
@@ -8423,6 +8431,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     hiscoresCategory,
     worldBoss: currentSnapshot?.worldBoss ?? null,
     miniEvent: currentSnapshot?.miniEvent ?? null,
+    maxLiveEra: liveRealmMaxEra,
     chatPrefillText,
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
