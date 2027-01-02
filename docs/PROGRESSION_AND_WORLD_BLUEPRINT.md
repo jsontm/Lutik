@@ -41,7 +41,7 @@ Each Era spans **20 levels** across Character Level and all 15 Skills, with **mi
 ## 2B. Unified Lv.200 Combat, 15 Skills (3,000 Total Level) & Multi-Set Difficulty-Scaled Gear
 
 - **Unified Level Cap (`Lv.1 → Lv.200`):** Character Level (`MAX_CHARACTER_LEVEL = 200`) and all **15 Skills** (`combat`, `defense`, `fishing`, `woodcutting`, `cooking`, `mining`, `smithing`, `fletching`, `crafting`, `wayfaring`, `farming`, `ranching`, `slayer`, `herblore`, `runecrafting`/Enchanting — `MAX_SKILL_LEVEL = 200`, **Total Level cap = 3,000**) scale together along the 10-Era spine.
-- **Realm-Configurable Live Era Cap (`LUTIK_MAX_LIVE_ERA`):** Production realms can seal progression cleanly at any Era `1..10` (`maxLiveLevel = maxLiveEra * 20`), filtering World Bosses, Mini World Events, PQs, Rifts, overworld portals, and fast travel beyond the live Era.
+- **Realm-Configurable Frontier Gate (`LUTIK_MAX_LIVE_ERA`, default `10`):** Optional expansion-region gate (`1..10`) for sealing unfinished future territories (portals, fast travel, World Bosses, Mini World Events, PQs, and Rifts beyond the open Era). Character levels and all 15 skills are **never capped by Era** and always level freely to `Lv.200`.
 - **Class Progression Across All 10 Eras:**
   - **Lv.10 (Era 1):** 1st Job Advancement (Knight, Wizard, Bowman)
   - **Lv.30 (Era 2):** 2nd Job Subclass Specialization (Paladin/Berserker, Pyromancer/Cryomancer, Sniper/Shadowbow)

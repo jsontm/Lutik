@@ -17,6 +17,7 @@ import {
   grantSkillXp,
   isZoneOpenInLiveEra,
   normalizeMaxLiveEra,
+  xpForNextLevel,
   type AuthResponse,
   type ServerMessage,
   type ServerPublicConfig,
@@ -48,8 +49,8 @@ function waitForWelcome(ws: WebSocket): Promise<Extract<ServerMessage, { type: '
   });
 }
 
-describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156)', () => {
-  describe('Shared Era Gate & Capped XP Helpers', () => {
+describe('v0.1 Frontier Border Gate & Funnel Telemetry (#155, #156)', () => {
+  describe('Shared Era Gate & Uncapped XP Helpers', () => {
     it('normalizes maxLiveEra safely and resolves Era numbers for overworld, interior, lair, and tutorial zones', () => {
       expect(normalizeMaxLiveEra(undefined)).toBe(DEFAULT_MAX_LIVE_ERA);
       expect(normalizeMaxLiveEra('')).toBe(DEFAULT_MAX_LIVE_ERA);
@@ -57,8 +58,8 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
       expect(normalizeMaxLiveEra(2)).toBe(2);
       expect(normalizeMaxLiveEra(0)).toBe(1);
       expect(normalizeMaxLiveEra(99)).toBe(10);
-      expect(getMaxLevelForEra(1)).toBe(20);
-      expect(getMaxLevelForEra(2)).toBe(40);
+      expect(getMaxLevelForEra(1)).toBe(200);
+      expect(getMaxLevelForEra(2)).toBe(200);
       expect(getEraForLevel(1)).toBe(1);
       expect(getEraForLevel(20)).toBe(1);
       expect(getEraForLevel(21)).toBe(2);
@@ -78,38 +79,23 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
       expect(isZoneOpenInLiveEra('ruins', 2)).toBe(false);
     });
 
-    it('caps grantCharacterXp and grantSkillXp cleanly at maxLevel without downgrading higher-level saves', () => {
-      const hero = createNewPlayer('CapTester', 'knight', { skipTutorial: true });
-      const res = grantCharacterXp(hero, 5_000_000, 20);
+    it('never artificially caps grantCharacterXp or grantSkillXp at Lv.20 (progresses freely past Era 1 up to Lv.200)', () => {
+      const hero = createNewPlayer('UncappedTester', 'knight', { skipTutorial: true });
+      const res = grantCharacterXp(hero, 5_000_000);
       expect(res.leveledUp).toBe(true);
-      expect(res.hitCap).toBe(true);
-      expect(hero.level).toBe(20);
-      expect(hero.xp).toBe(0);
-      expect(hero.xpToNext).toBe(0);
+      expect(hero.level).toBeGreaterThan(20);
+      expect(hero.level).toBeLessThanOrEqual(200);
 
-      // Additional XP while capped is a clean no-op
-      const again = grantCharacterXp(hero, 50_000, 20);
-      expect(again.leveledUp).toBe(false);
-      expect(again.hitCap).toBe(false);
-      expect(hero.level).toBe(20);
-
-      // Skills cap cleanly too
-      const leveledSkill = grantSkillXp(hero.skills.mining, 500_000, 20);
+      // Skills also progress freely past Lv.20 without any Era cap
+      const leveledSkill = grantSkillXp(hero.skills.mining, 500_000);
       expect(leveledSkill).toBe(true);
-      expect(hero.skills.mining.level).toBe(20);
-      expect(hero.skills.mining.xp).toBe(0);
-      expect(hero.skills.mining.xpToNext).toBe(0);
-
-      // Legacy save above cap is never downgraded
-      hero.level = 35;
-      const legacy = grantCharacterXp(hero, 10_000, 20);
-      expect(legacy.leveledUp).toBe(false);
-      expect(hero.level).toBe(35);
+      expect(hero.skills.mining.level).toBeGreaterThan(20);
+      expect(hero.skills.mining.level).toBeLessThanOrEqual(200);
     });
   });
 
-  describe('GameWorld Frontier Border Gate Enforcement (maxLiveEra = 1)', () => {
-    it('seals Era 2+ portals, fast travel, PQs, Rifts, World Bosses, Mini Events, and relocates sealed-zone logins', async () => {
+  describe('GameWorld Frontier Border Gate Enforcement (maxLiveEra = 1, Uncapped Levels)', () => {
+    it('seals Era 2+ portals, fast travel, PQs, Rifts, World Bosses, Mini Events, and relocates sealed-zone logins without capping player levels', async () => {
       const store = new MemoryAccountStore();
       const recorded: TelemetryEventRecord[] = [];
       const world = new GameWorld(store, () => 0.5, {
@@ -121,9 +107,9 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
       await world.init();
 
       expect(world.maxLiveEra).toBe(1);
-      expect(world.maxLiveLevel).toBe(20);
+      expect(world.maxLiveLevel).toBe(200);
       expect(world.getStats().maxLiveEra).toBe(1);
-      expect(world.getStats().maxLiveLevel).toBe(20);
+      expect(world.getStats().maxLiveLevel).toBe(200);
 
       // World Boss rotation must only pick Era 1 (Elder Blightwood in Whispering Meadows)
       for (let i = 0; i < 6; i++) {
@@ -151,7 +137,7 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
       const welcome = msgs.find((m) => m.type === 'welcome');
       expect(welcome && welcome.type === 'welcome' && welcome.player.zoneId).toBe('valenhold');
       expect(welcome && welcome.type === 'welcome' && welcome.maxLiveEra).toBe(1);
-      expect(welcome && welcome.type === 'welcome' && welcome.maxLiveLevel).toBe(20);
+      expect(welcome && welcome.type === 'welcome' && welcome.maxLiveLevel).toBe(200);
 
       // Waystone fast travel to Era 2 (goblin_outpost) is blocked and emits era_gate_hit telemetry
       msgs.length = 0;
@@ -179,6 +165,27 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
       world.handleMessage(hero.id, { type: 'use_portal', portalId: ruinsPortal!.id });
       expect(msgs.some((m) => m.type === 'toast' && /Frontier Gate Sealed/i.test(m.text))).toBe(true);
       expect(recorded.some((r) => r.event === 'era_gate_hit' && r.meta?.via === 'portal')).toBe(true);
+
+      // Even with maxLiveEra = 1, a Lv.20 player earning XP in-world advances past Lv.20 with no Era level cap
+      const meadowsPortal = valenholdPortals.find((p) => p.targetZoneId === 'meadows');
+      expect(meadowsPortal).toBeDefined();
+      const veteran = createNewPlayer('UncappedHero', 'knight', { skipTutorial: true });
+      veteran.accountId = 'acc_gate_2';
+      veteran.level = 20;
+      veteran.xpToNext = xpForNextLevel(20);
+      veteran.xp = veteran.xpToNext - 1;
+      veteran.zoneId = 'valenhold';
+      veteran.x = meadowsPortal!.x;
+      veteran.y = meadowsPortal!.y;
+      veteran.discoveredZones = ['valenhold'];
+      const vetMsgs: ServerMessage[] = [];
+      await world.addLoadedPlayer(veteran, (m) => vetMsgs.push(m));
+      vetMsgs.length = 0;
+      world.handleMessage(veteran.id, { type: 'use_portal', portalId: meadowsPortal!.id });
+      expect(veteran.zoneId).toBe('meadows');
+      expect(veteran.level).toBe(21);
+      expect(vetMsgs.some((m) => m.type === 'toast' && /Level Up! Now Level 21!/i.test(m.text))).toBe(true);
+      expect(vetMsgs.some((m) => m.type === 'toast' && /Mastery Cap/i.test(m.text))).toBe(false);
     });
   });
 
@@ -249,10 +256,10 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
         const baseUrl = `http://127.0.0.1:${port}`;
 
         try {
-          // 1. /api/config & /api/health expose maxLiveEra = 1 and maxLiveLevel = 20
+          // 1. /api/config & /api/health expose maxLiveEra = 1 and uncapped maxLiveLevel = 200
           const cfg = (await (await fetch(`${baseUrl}/api/config`)).json()) as ServerPublicConfig;
           expect(cfg.maxLiveEra).toBe(1);
-          expect(cfg.maxLiveLevel).toBe(20);
+          expect(cfg.maxLiveLevel).toBe(200);
 
           const health = (await (await fetch(`${baseUrl}/api/health`)).json()) as {
             ok: boolean;
@@ -261,7 +268,7 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
           };
           expect(health.ok).toBe(true);
           expect(health.maxLiveEra).toBe(1);
-          expect(health.maxLiveLevel).toBe(20);
+          expect(health.maxLiveLevel).toBe(200);
 
           // 2. Register moderator & regular player
           const modAuth = (await (
@@ -306,7 +313,7 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
           ws.send(JSON.stringify({ type: 'auth_token', token: playerAuth.token, characterId: charRes.character.id }));
           const welcome = await waitForWelcome(ws);
           expect(welcome.maxLiveEra).toBe(1);
-          expect(welcome.maxLiveLevel).toBe(20);
+          expect(welcome.maxLiveLevel).toBe(200);
           ws.close();
           await new Promise((r) => setTimeout(r, 80));
 
@@ -320,7 +327,7 @@ describe('v0.1 Live Era Cap, Frontier Border Gate & Funnel Telemetry (#155, #156
             maxLiveLevel: number;
           };
           expect(summary.maxLiveEra).toBe(1);
-          expect(summary.maxLiveLevel).toBe(20);
+          expect(summary.maxLiveLevel).toBe(200);
           expect(summary.onboardingFunnel.accountsCreated).toBe(2);
           expect(summary.onboardingFunnel.charactersCreated).toBe(1);
           expect(summary.engagement.sessionsStarted).toBe(1);

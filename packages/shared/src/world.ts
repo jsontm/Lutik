@@ -15,6 +15,7 @@ import {
 } from './moderation.js';
 import {
   getActivitySealedNotice,
+  getEraForLevel,
   getEraSealedNotice,
   getMaxLevelForEra,
   isZoneOpenInLiveEra,
@@ -1043,7 +1044,7 @@ export interface GameWorldOptions {
   xpMultiplier?: number;
   /** Global combat & life skill XP multiplier (defaults to 1; playtest/test servers can raise e.g. 4). */
   skillXpMultiplier?: number;
-  /** Highest live Era (1..10) unlocked on this realm (default 10; set 1 for v0.1 Lv.20 TestFlight or 2 for v1.0 Lv.40 MVP). */
+  /** Highest live Era (1..10) whose frontier zones & instances are open (default 10 = all open; never caps character or skill levels). */
   maxLiveEra?: number;
   /** Optional persistence hook invoked whenever a player submits a moderation report. */
   onPlayerReport?: (report: PlayerReportRecord) => void | Promise<void>;
@@ -1170,26 +1171,19 @@ export class GameWorld {
     nowMs = Date.now()
   ): { leveledUp: boolean; levelsGained: number; hitCap: boolean } {
     const prevLevel = sp.state.level;
-    const result = grantCharacterXp(sp.state, amount, this.maxLiveLevel);
+    const result = grantCharacterXp(sp.state, amount);
     if (result.leveledUp) {
       for (const milestone of TELEMETRY_LEVEL_MILESTONES) {
         if (prevLevel < milestone && sp.state.level >= milestone) {
           this.emitTelemetry('level_milestone', sp.state, { milestone }, nowMs);
         }
       }
-      if (result.hitCap && this.maxLiveLevel < MAX_CHARACTER_LEVEL) {
-        sp.send({
-          type: 'toast',
-          text: `Era ${this.maxLiveEra} Mastery Cap (Lv.${this.maxLiveLevel}) reached! Era ${this.maxLiveEra + 1} Expansion coming soon!`,
-          tone: 'success'
-        });
-      }
     }
     return result;
   }
 
   private awardSkillXp(skill: SkillProgress, amount: number): boolean {
-    return grantSkillXp(skill, amount, this.maxLiveLevel);
+    return grantSkillXp(skill, amount);
   }
 
   public getRecentPlayerReports(): PlayerReportRecord[] {
@@ -17894,7 +17888,7 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Unknown Party Quest.', tone: 'warning' });
       return;
     }
-    if (def.minLevel > this.maxLiveLevel) {
+    if (getEraForLevel(def.minLevel) > this.maxLiveEra) {
       sp.send({
         type: 'toast',
         text: getActivitySealedNotice(def.name, def.minLevel, this.maxLiveEra),
@@ -18532,7 +18526,7 @@ export class GameWorld {
     }
     const tier = Math.max(1, Math.min(MAX_RIFT_TIER, Math.floor(rawTier || 1)));
     const riftCfg = getRiftTierConfig(tier);
-    if (riftCfg.recommendedLevel > this.maxLiveLevel) {
+    if (getEraForLevel(riftCfg.recommendedLevel) > this.maxLiveEra) {
       sp.send({
         type: 'toast',
         text: getActivitySealedNotice(riftCfg.name, riftCfg.recommendedLevel, this.maxLiveEra),
@@ -26701,7 +26695,7 @@ export class GameWorld {
   // =========================================================================
 
   private handleTrialEnter(sp: ServerPlayer, nowMs: number): void {
-    if (TRIAL_MIN_LEVEL > this.maxLiveLevel) {
+    if (getEraForLevel(TRIAL_MIN_LEVEL) > this.maxLiveEra) {
       sp.send({
         type: 'toast',
         text: getActivitySealedNotice('Endless Trial Arena', TRIAL_MIN_LEVEL, this.maxLiveEra),
