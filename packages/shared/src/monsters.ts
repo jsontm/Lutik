@@ -386,7 +386,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.1 },
       { templateId: 'iron_coif', chance: 0.035 },
       { templateId: 'strider_boots', chance: 0.035 },
-      { templateId: 'starthread_novice_hat', chance: 0.042, luckBoost: 0.1 }
+      { templateId: 'starthread_novice_hat', chance: 0.042, luckBoost: 0.1 },
+      { templateId: 'meadowscout_hood', chance: 0.042, luckBoost: 0.1 },
+      { templateId: 'meadowscout_treads', chance: 0.04, luckBoost: 0.1 }
     ],
     zoneTags: ['meadows']
   },
@@ -459,7 +461,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'iron_coif', chance: 0.035 },
       { templateId: 'strider_boots', chance: 0.035 },
       { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.12 },
-      { templateId: 'boar_tusk_amulet', chance: 0.045, luckBoost: 0.12 }
+      { templateId: 'boar_tusk_amulet', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'meadowscout_jerkin', chance: 0.048, luckBoost: 0.12 },
+      { templateId: 'meadowscout_hood', chance: 0.042, luckBoost: 0.12 }
     ],
     zoneTags: ['meadows', 'sunbrook_crossing', 'highland_watch']
   },
@@ -547,6 +551,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'wolf_pelt_cloak', chance: 0.048, luckBoost: 0.14 },
       { templateId: 'wolf_stride_boots', chance: 0.048, luckBoost: 0.14 },
       { templateId: 'hunting_quiver', chance: 0.04, luckBoost: 0.12 },
+      { templateId: 'thornwood_ranger_boots', chance: 0.046, minRarity: 'uncommon', luckBoost: 0.16 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['briarwood_thicket', 'briarwood_chapel_grounds', 'blightwood_outskirts', 'highland_watch']
@@ -620,6 +625,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.14 },
       { templateId: 'briarstalker_jerkin', chance: 0.045, luckBoost: 0.15 },
       { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
+      { templateId: 'thornwood_ranger_brigandine', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.16 },
+      { templateId: 'thornwood_ranger_bracers', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.16 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
     zoneTags: ['briarwood_thicket', 'briarwood_chapel_grounds', 'blightwood_outskirts', 'blightwood_glade']
@@ -661,6 +668,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'cutthroat_gloves', chance: 0.04, luckBoost: 0.16 },
       { templateId: 'hunting_quiver', chance: 0.042, luckBoost: 0.14 },
       { templateId: 'apprentice_tome', chance: 0.042, luckBoost: 0.14 },
+      { templateId: 'windrider_marksman_bracers', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.18 },
+      { templateId: 'windrider_marksman_boots', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.18 },
       { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
@@ -729,7 +738,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'vanguard_greaves', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'aegis_kite', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'warden_plate', chance: 0.04, luckBoost: 0.18 },
-      { templateId: 'crypt_gauntlets', chance: 0.035, luckBoost: 0.18 }
+      { templateId: 'crypt_gauntlets', chance: 0.035, luckBoost: 0.18 },
+      { templateId: 'cinderstalker_treads', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'cinderstalker_hood', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
   },
@@ -765,6 +776,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'moonlit_claymore', chance: 0.035, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'warden_plate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'crown_of_embers', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'cinderstalker_vest', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'cinderstalker_treads', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'ashen_titan_core', chance: 0.08 }
     ],
     zoneTags: ['ashen_citadel', 'pq_sanctum']
@@ -805,7 +818,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'apprentice_staff', chance: 0.03, luckBoost: 0.15 },
       { templateId: 'emerald_band', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'safe_charm', chance: 0.04 },
-      { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 }
+      { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 },
+      { templateId: 'windrider_marksman_hood', chance: 0.052, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'windrider_marksman_brigandine', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'windrider_marksman_boots', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['sunken_catacombs']
   },
@@ -849,6 +865,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'emberglass_diadem', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'emberglass_robe', chance: 0.034, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'emberglass_signet', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'cinderstalker_hood', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'cinderstalker_vest', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_signet', chance: 0.032, luckBoost: 0.2 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
@@ -1558,7 +1576,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'emerald_band', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 },
       { templateId: 'signet_of_lutik', chance: 0.16, minRarity: 'rare', luckBoost: 0.55 },
       { templateId: 'starlight_arcana_robe', chance: 0.2, minRarity: 'rare', luckBoost: 0.55 },
-      { templateId: 'starlight_arcana_hat', chance: 0.2, minRarity: 'rare', luckBoost: 0.55 }
+      { templateId: 'starlight_arcana_hat', chance: 0.2, minRarity: 'rare', luckBoost: 0.55 },
+      { templateId: 'thornwood_ranger_brigandine', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 },
+      { templateId: 'thornwood_ranger_hood', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 }
     ],
     zoneTags: ['meadows', 'world_boss']
   },
@@ -1612,7 +1632,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'warden_plate', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
       { templateId: 'citadel_signet', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 },
       { templateId: 'vanguard_gauntlets', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 },
-      { templateId: 'vanguard_cloak', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 }
+      { templateId: 'vanguard_cloak', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 },
+      { templateId: 'cinderstalker_vest', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'cinderstalker_hood', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 }
     ],
     zoneTags: ['ruins', 'world_boss']
   },
@@ -1977,7 +1999,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'strider_boots', chance: 0.04, luckBoost: 0.08 },
       { templateId: 'boarhide_vest', chance: 0.04, luckBoost: 0.08 },
       { templateId: 'starthread_novice_robe', chance: 0.05, luckBoost: 0.1 },
-      { templateId: 'starthread_novice_slippers', chance: 0.045, luckBoost: 0.1 }
+      { templateId: 'starthread_novice_slippers', chance: 0.045, luckBoost: 0.1 },
+      { templateId: 'meadowscout_treads', chance: 0.05, luckBoost: 0.1 }
     ],
     zoneTags: ['lair_mill_cellar', 'meadows']
   },
@@ -2052,7 +2075,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.12 },
       { templateId: 'iron_coif', chance: 0.04, luckBoost: 0.1 },
       { templateId: 'strider_boots', chance: 0.04, luckBoost: 0.1 },
-      { templateId: 'oak_rune_vestment', chance: 0.05, luckBoost: 0.12 }
+      { templateId: 'oak_rune_vestment', chance: 0.05, luckBoost: 0.12 },
+      { templateId: 'meadowscout_jerkin', chance: 0.05, luckBoost: 0.12 }
     ],
     zoneTags: ['lair_whisper_hollow', 'whisperwood', 'meadows_quarry', 'highland_watch']
   },
@@ -2242,7 +2266,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'mana_potion', chance: 0.2 },
       { templateId: 'starlight_stone', chance: 0.26 },
       { templateId: 'slime_gel_ring', chance: 0.05, luckBoost: 0.14 },
-      { templateId: 'strider_boots', chance: 0.05, luckBoost: 0.14 }
+      { templateId: 'strider_boots', chance: 0.05, luckBoost: 0.14 },
+      { templateId: 'thornwood_ranger_bracers', chance: 0.05, minRarity: 'uncommon', luckBoost: 0.16 },
+      { templateId: 'thornwood_ranger_hood', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.16 }
     ],
     zoneTags: ['lair_spider_hollow', 'briarwood_chapel_grounds']
   },
@@ -2581,7 +2607,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     stancePauseMs: 160,
     attackRecoverMs: 520,
     drops: [
-      { templateId: 'mana_potion', chance: 0.2 }
+      { templateId: 'mana_potion', chance: 0.2 },
+      { templateId: 'thornwood_ranger_hood', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.16 },
+      { templateId: 'thornwood_ranger_boots', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.16 }
     ],
     zoneTags: ['pq_belfry']
   },
@@ -2775,7 +2803,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'archlich_scepter', chance: 0.16, minRarity: 'rare', luckBoost: 0.45 },
       { templateId: 'warden_plate', chance: 0.18, minRarity: 'rare', luckBoost: 0.45 },
       { templateId: 'astral_weaver_robe', chance: 0.18, minRarity: 'rare', luckBoost: 0.45 },
-      { templateId: 'astral_weaver_hat', chance: 0.18, minRarity: 'rare', luckBoost: 0.45 }
+      { templateId: 'astral_weaver_hat', chance: 0.18, minRarity: 'rare', luckBoost: 0.45 },
+      { templateId: 'thornwood_ranger_brigandine', chance: 0.18, minRarity: 'rare', luckBoost: 0.45 },
+      { templateId: 'thornwood_ranger_hood', chance: 0.18, minRarity: 'rare', luckBoost: 0.45 }
     ],
     zoneTags: ['pq_belfry']
   },
@@ -2817,7 +2847,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'citadel_spellstaff', chance: 0.12, luckBoost: 0.25 },
       { templateId: 'citadel_recurve', chance: 0.12, luckBoost: 0.25 },
       { templateId: 'citadel_breastplate', chance: 0.12, luckBoost: 0.25 },
-      { templateId: 'citadel_signet', chance: 0.14, luckBoost: 0.25 }
+      { templateId: 'citadel_signet', chance: 0.14, luckBoost: 0.25 },
+      { templateId: 'cinderstalker_vest', chance: 0.14, minRarity: 'rare', luckBoost: 0.3 },
+      { templateId: 'cinderstalker_treads', chance: 0.14, minRarity: 'rare', luckBoost: 0.3 }
     ],
     zoneTags: ['ashen_citadel', 'ruins']
   },
@@ -3434,7 +3466,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'mithril_ore', chance: 0.32 },
       { templateId: 'starlight_stone', chance: 0.25 },
       { templateId: 'siegebreaker_helm', chance: 0.045, luckBoost: 0.18 },
-      { templateId: 'warlord_ironfang_signet', chance: 0.032, luckBoost: 0.18 }
+      { templateId: 'warlord_ironfang_signet', chance: 0.032, luckBoost: 0.18 },
+      { templateId: 'windrider_marksman_bracers', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['ironfang_fortress']
   },
@@ -3471,7 +3504,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'mithril_bar', chance: 0.24 },
       { templateId: 'starlight_stone', chance: 0.26 },
       { templateId: 'siegebreaker_cuirass', chance: 0.046, luckBoost: 0.18 },
-      { templateId: 'warlord_ironfang_crown', chance: 0.034, luckBoost: 0.18 }
+      { templateId: 'warlord_ironfang_crown', chance: 0.034, luckBoost: 0.18 },
+      { templateId: 'valiant_bastion_plate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'valiant_bastion_helm', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['ironfang_fortress']
   },
@@ -3508,7 +3543,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'mithril_ore', chance: 0.38 },
       { templateId: 'starlight_stone', chance: 0.28 },
       { templateId: 'barrowbound_mask', chance: 0.052, luckBoost: 0.18 },
-      { templateId: 'barrowbound_greaves', chance: 0.05, luckBoost: 0.18 }
+      { templateId: 'barrowbound_greaves', chance: 0.05, luckBoost: 0.18 },
+      { templateId: 'valiant_bastion_greaves', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'valiant_bastion_gauntlets', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['bonechill_barrows']
   },
@@ -3619,7 +3656,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 0.65 },
       { templateId: 'siegebreaker_helm', chance: 0.24, minRarity: 'rare', luckBoost: 0.35 },
-      { templateId: 'siegebreaker_gauntlets', chance: 0.24, minRarity: 'rare', luckBoost: 0.35 }
+      { templateId: 'siegebreaker_gauntlets', chance: 0.24, minRarity: 'rare', luckBoost: 0.35 },
+      { templateId: 'valiant_bastion_gauntlets', chance: 0.22, minRarity: 'rare', luckBoost: 0.35 },
+      { templateId: 'valiant_bastion_greaves', chance: 0.22, minRarity: 'rare', luckBoost: 0.35 }
     ],
     zoneTags: ['pq_warfront', 'pq']
   },
@@ -3668,7 +3707,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'safe_charm', chance: 0.35 },
       { templateId: 'siegebreaker_helm', chance: 0.28, minRarity: 'rare', luckBoost: 0.4 },
       { templateId: 'siegebreaker_cuirass', chance: 0.26, minRarity: 'epic', luckBoost: 0.45 },
-      { templateId: 'siegebreaker_gauntlets', chance: 0.28, minRarity: 'rare', luckBoost: 0.4 }
+      { templateId: 'siegebreaker_gauntlets', chance: 0.28, minRarity: 'rare', luckBoost: 0.4 },
+      { templateId: 'valiant_bastion_plate', chance: 0.22, minRarity: 'epic', luckBoost: 0.45 },
+      { templateId: 'valiant_bastion_helm', chance: 0.22, minRarity: 'rare', luckBoost: 0.42 },
+      { templateId: 'windrider_marksman_brigandine', chance: 0.22, minRarity: 'epic', luckBoost: 0.45 },
+      { templateId: 'windrider_marksman_hood', chance: 0.22, minRarity: 'rare', luckBoost: 0.42 }
     ],
     zoneTags: ['pq_warfront', 'pq']
   },
@@ -3721,7 +3764,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'warlord_ironfang_crown', chance: 0.24, minRarity: 'epic', luckBoost: 0.5 },
       { templateId: 'warlord_ironfang_warplate', chance: 0.22, minRarity: 'epic', luckBoost: 0.5 },
       { templateId: 'warlord_ironfang_mantle', chance: 0.22, minRarity: 'epic', luckBoost: 0.5 },
-      { templateId: 'warlord_ironfang_signet', chance: 0.24, minRarity: 'epic', luckBoost: 0.5 }
+      { templateId: 'warlord_ironfang_signet', chance: 0.24, minRarity: 'epic', luckBoost: 0.5 },
+      { templateId: 'valiant_bastion_plate', chance: 0.2, minRarity: 'epic', luckBoost: 0.5 },
+      { templateId: 'valiant_bastion_gauntlets', chance: 0.18, minRarity: 'epic', luckBoost: 0.45 },
+      { templateId: 'windrider_marksman_brigandine', chance: 0.2, minRarity: 'epic', luckBoost: 0.5 },
+      { templateId: 'windrider_marksman_bracers', chance: 0.18, minRarity: 'epic', luckBoost: 0.45 }
     ],
     zoneTags: ['ironfang_fortress', 'world_boss']
   }

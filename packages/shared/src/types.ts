@@ -64,7 +64,12 @@ export type SetBonusId =
   | 'starthread_novice'
   | 'leysilk_scholar'
   | 'astral_weaver'
-  | 'archmage_spire';
+  | 'archmage_spire'
+  | 'meadowscout'
+  | 'thornwood_ranger'
+  | 'windrider_marksman'
+  | 'cinderstalker'
+  | 'valiant_bastion';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'

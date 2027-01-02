@@ -4274,6 +4274,171 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
     robeHemTrim: '#fbbf24',
     robeMoteA: '#fb923c',
     robeMoteB: '#67e8f9'
+  },
+  meadowscout_jerkin: {
+    silhouette: 'leather',
+    bodyM: '#4d6b3b',
+    bodyH: '#719655',
+    bodyD: '#2a3d20',
+    yokeM: '#8c6239',
+    yokeH: '#b88754',
+    emblemA: '#78502c',
+    emblemB: '#d6b07a',
+    emblemShape: 'bandolier',
+    beltM: '#5c3a1e',
+    buckle: '#e5b94c',
+    skirtM: '#3d572e',
+    skirtH: '#5b7d45',
+    skirtD: '#223318',
+    armM: '#6e4e2e',
+    armH: '#997046',
+    armD: '#3d2916',
+    armBack: '#4c351e',
+    defaultCuff: '#c29863',
+    handM: '#f2cca8',
+    handH: '#ffe5cc',
+    handD: '#b88560',
+    pauldronM: '#7a5632',
+    pauldronH: '#a67b4d',
+    pauldronD: '#4a311a',
+    pauldronW: '#d6b07a',
+    pauldronBack: '#593e23',
+    legM: '#3d2c1e',
+    legH: '#5e4530',
+    legD: '#21170f',
+    legBack: '#2e2116'
+  },
+  thornwood_ranger_brigandine: {
+    silhouette: 'leather',
+    bodyM: '#165b42',
+    bodyH: '#278764',
+    bodyD: '#0a3324',
+    yokeM: '#64748b',
+    yokeH: '#cbd5e1',
+    emblemA: '#475569',
+    emblemB: '#fbbf24',
+    emblemShape: 'bandolier',
+    beltM: '#3f2e1e',
+    buckle: '#fbbf24',
+    skirtM: '#114734',
+    skirtH: '#1f6e52',
+    skirtD: '#08291d',
+    armM: '#1d6b4f',
+    armH: '#349974',
+    armD: '#0d3b2b',
+    armBack: '#134d38',
+    defaultCuff: '#94a3b8',
+    handM: '#f2cca8',
+    handH: '#ffe5cc',
+    handD: '#b88560',
+    pauldronM: '#475569',
+    pauldronH: '#94a3b8',
+    pauldronD: '#1e293b',
+    pauldronW: '#e2e8f0',
+    pauldronBack: '#334155',
+    legM: '#263830',
+    legH: '#3d574b',
+    legD: '#131f1a',
+    legBack: '#1c2b25'
+  },
+  windrider_marksman_brigandine: {
+    silhouette: 'leather',
+    bodyM: '#155e75',
+    bodyH: '#22a3bf',
+    bodyD: '#083344',
+    yokeM: '#475569',
+    yokeH: '#bae6fd',
+    emblemA: '#0ea5e9',
+    emblemB: '#e0f2fe',
+    emblemShape: 'bandolier',
+    beltM: '#1e293b',
+    buckle: '#67e8f9',
+    skirtM: '#0e485c',
+    skirtH: '#1d7e99',
+    skirtD: '#062633',
+    armM: '#1a6c85',
+    armH: '#38bdf8',
+    armD: '#0a3a4a',
+    armBack: '#104e61',
+    defaultCuff: '#67e8f9',
+    handM: '#f2cca8',
+    handH: '#ffe5cc',
+    handD: '#b88560',
+    pauldronM: '#334155',
+    pauldronH: '#7dd3fc',
+    pauldronD: '#0f172a',
+    pauldronW: '#e0f2fe',
+    pauldronBack: '#1e293b',
+    legM: '#1e3a4c',
+    legH: '#335c75',
+    legD: '#0f1f29',
+    legBack: '#162b38'
+  },
+  cinderstalker_vest: {
+    silhouette: 'leather',
+    bodyM: '#382524',
+    bodyH: '#5c3c39',
+    bodyD: '#1c1110',
+    yokeM: '#9a3412',
+    yokeH: '#fb923c',
+    emblemA: '#c2410c',
+    emblemB: '#fde047',
+    emblemShape: 'bandolier',
+    beltM: '#291a19',
+    buckle: '#fb923c',
+    skirtM: '#2b1b1a',
+    skirtH: '#4a2e2c',
+    skirtD: '#140c0c',
+    armM: '#452b29',
+    armH: '#734540',
+    armD: '#211312',
+    armBack: '#301d1c',
+    defaultCuff: '#fb923c',
+    handM: '#f2cca8',
+    handH: '#ffe5cc',
+    handD: '#b88560',
+    pauldronM: '#7c2d12',
+    pauldronH: '#fb923c',
+    pauldronD: '#431407',
+    pauldronW: '#fde047',
+    pauldronBack: '#5c210e',
+    legM: '#291d1d',
+    legH: '#473232',
+    legD: '#140e0e',
+    legBack: '#1f1515'
+  },
+  valiant_bastion_plate: {
+    silhouette: 'plate',
+    bodyM: '#2b4c8c',
+    bodyH: '#60a5fa',
+    bodyD: '#172554',
+    yokeM: '#d97706',
+    yokeH: '#fef08a',
+    emblemA: '#f59e0b',
+    emblemB: '#fef9c3',
+    emblemShape: 'chevron',
+    beltM: '#1e293b',
+    buckle: '#fde047',
+    skirtM: '#233f75',
+    skirtH: '#4f83d1',
+    skirtD: '#131f45',
+    armM: '#3b64ad',
+    armH: '#93c5fd',
+    armD: '#1e3a8a',
+    armBack: '#26437a',
+    defaultCuff: '#fde047',
+    handM: '#60a5fa',
+    handH: '#dbeafe',
+    handD: '#1e3a8a',
+    pauldronM: '#3b64ad',
+    pauldronH: '#93c5fd',
+    pauldronD: '#d97706',
+    pauldronW: '#fef08a',
+    pauldronBack: '#26437a',
+    legM: '#1e3a6e',
+    legH: '#3b64ad',
+    legD: '#101d3b',
+    legBack: '#172c54'
   }
 };
 
@@ -4332,6 +4497,12 @@ function getGloveCuffColor(gloves: string | undefined): string | null {
       return '#a78bfa';
     case 'archmage_spire_gloves':
       return '#f472b6';
+    case 'thornwood_ranger_bracers':
+      return '#10b981';
+    case 'windrider_marksman_bracers':
+      return '#67e8f9';
+    case 'valiant_bastion_gauntlets':
+      return '#fde047';
     default:
       return '#e5b94c';
   }
@@ -4922,6 +5093,36 @@ function drawLegsAndBoots(
       bootH = '#f472b6';
       bootD = '#3b0822';
       bootCuff = '#67e8f9';
+      break;
+    case 'meadowscout_treads':
+      bootM = '#6e4e2e';
+      bootH = '#a67b4d';
+      bootD = '#382515';
+      bootCuff = '#719655';
+      break;
+    case 'thornwood_ranger_boots':
+      bootM = '#165b42';
+      bootH = '#349974';
+      bootD = '#0a2e21';
+      bootCuff = '#cbd5e1';
+      break;
+    case 'windrider_marksman_boots':
+      bootM = '#155e75';
+      bootH = '#38bdf8';
+      bootD = '#083344';
+      bootCuff = '#67e8f9';
+      break;
+    case 'cinderstalker_treads':
+      bootM = '#382524';
+      bootH = '#7c2d12';
+      bootD = '#1c1110';
+      bootCuff = '#fb923c';
+      break;
+    case 'valiant_bastion_greaves':
+      bootM = '#2b4c8c';
+      bootH = '#93c5fd';
+      bootD = '#172554';
+      bootCuff = '#fde047';
       break;
     default:
       if (boots && (boots.includes('magma') || boots.includes('caldera'))) {
@@ -6777,6 +6978,61 @@ function drawHeadAndHelm(
   // 0a. Bespoke INT-Gated Pointed Wizard Hats (Starthread, Leysilk, Astral Weaver, Starlight Arcana, Archmage Spire)
   if (helm && WIZARD_HAT_PALETTES[helm] && !customStyle) {
     drawPointedWizardHat(ctx, hx, hy, pose, isFront, isFrontDiag, isBack, isBackDiag, WIZARD_HAT_PALETTES[helm]);
+    return;
+  }
+
+  // 0b. Bespoke DEX-Gated Ranger Hoods (Meadowscout, Thornwood, Windrider Marksman, Cinderstalker)
+  const rangerHoodPalettes: Record<string, [string, string, string, string, string]> = {
+    meadowscout_hood: ['#4d6b3b', '#719655', '#2a3d20', '#c29863', '#4ade80'],
+    thornwood_ranger_hood: ['#165b42', '#278764', '#0a3324', '#cbd5e1', '#34d399'],
+    windrider_marksman_hood: ['#155e75', '#22a3bf', '#083344', '#67e8f9', '#38bdf8'],
+    cinderstalker_hood: ['#382524', '#5c3c39', '#1c1110', '#fb923c', '#fde047']
+  };
+  if (helm && rangerHoodPalettes[helm] && !customStyle) {
+    const [hoodM, hoodH, hoodD, trimCol, eyeHi] = rangerHoodPalettes[helm];
+    drawClassScoutHood(ctx, hx, hy, pose, isFront, isFrontDiag, isBack, isBackDiag, hoodM, hoodH, hoodD, trimCol, eyeHi);
+    if (helm === 'windrider_marksman_hood') {
+      // Swept cyan gale feather plume on the Ranger Marksman cowl
+      px(ctx, hx + (isFront || isBack ? 9 : 2), hy - 2, '#0284c7', 3, 2);
+      px(ctx, hx + (isFront || isBack ? 10 : 1), hy - 3, '#67e8f9', 2, 2);
+    } else if (helm === 'cinderstalker_hood' && !isBack && !isBackDiag) {
+      // Glowing amber scouting goggles along brow
+      px(ctx, hx + (isFront ? 3 : 4), hy + 3, '#9a3412', 6, 2);
+      px(ctx, hx + (isFront ? 4 : 5), hy + 3, '#fde047', 1, 1);
+      px(ctx, hx + (isFront ? 7 : 8), hy + 3, '#fde047', 1, 1);
+    }
+    return;
+  }
+
+  // 0c. Bespoke STR-Gated 2nd-Job Knight Greathelm (Valiant Bastion)
+  if (helm === 'valiant_bastion_helm' && !customStyle) {
+    const isPureSideBastion = !isFront && !isFrontDiag && !isBack && !isBackDiag;
+    // Gilded crest plume atop royal cobalt-mithril greathelm
+    px(ctx, hx + 4, hy - 3, '#b45309', 4, 2);
+    px(ctx, hx + 5, hy - 4, '#fde047', 3, 2);
+    px(ctx, hx + 1, hy, '#172554', 10, 10);
+    px(ctx, hx + 2, hy - 1, '#2b4c8c', 8, 10);
+    px(ctx, hx + 2, hy, '#60a5fa', 5, 3);
+    px(ctx, hx + 3, hy, '#dbeafe', 3, 1);
+    // Gold brow crown band
+    px(ctx, hx + 1, hy + 2, '#d97706', 10, 2);
+    px(ctx, hx + 2, hy + 2, '#fef08a', 6, 1);
+    if (isBack || isBackDiag) {
+      px(ctx, hx + 2, hy + 5, '#1e3a8a', 8, 4);
+      px(ctx, hx + 5, hy + 4, '#fde047', 2, 5);
+    } else if (isPureSideBastion) {
+      px(ctx, hx + 6, hy + 5, '#0f172a', 5, 2);
+      px(ctx, hx + 8, hy + 5, '#fef08a', 2, 1);
+      px(ctx, hx + 4, hy + 7, '#2b4c8c', 6, 3);
+      px(ctx, hx + 7, hy + 8, '#93c5fd', 3, 1);
+    } else {
+      const vx = isFront ? hx + 2 : hx + 3;
+      const vw = isFront ? 8 : 7;
+      px(ctx, vx, hy + 5, '#0f172a', vw, 2);
+      px(ctx, vx + 1, hy + 5, '#fef08a', 2, 1);
+      px(ctx, vx + vw - 3, hy + 5, '#fef08a', 2, 1);
+      px(ctx, hx + 5, hy + 4, '#fde047', 2, 5);
+    }
     return;
   }
 
@@ -10810,7 +11066,7 @@ export function getFullCharacterSprite(
     isPropSkilling ||
     (isFishing && !isHoldingFishingPoleInSlot) ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v32|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v33|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) {
     // True LRU promotion so hot directional walk frames stay resident on mobile RAM budgets
@@ -11120,7 +11376,12 @@ const DEDICATED_HELM_VISUALS = new Set<string>([
   'leysilk_scholar_hat',
   'astral_weaver_hat',
   'starlight_arcana_hat',
-  'archmage_spire_hat'
+  'archmage_spire_hat',
+  'meadowscout_hood',
+  'thornwood_ranger_hood',
+  'windrider_marksman_hood',
+  'cinderstalker_hood',
+  'valiant_bastion_helm'
 ]);
 
 const DEDICATED_BOOT_VISUALS = new Set<string>([
@@ -11145,7 +11406,12 @@ const DEDICATED_BOOT_VISUALS = new Set<string>([
   'starthread_novice_slippers',
   'leysilk_scholar_slippers',
   'astral_weaver_boots',
-  'archmage_spire_boots'
+  'archmage_spire_boots',
+  'meadowscout_treads',
+  'thornwood_ranger_boots',
+  'windrider_marksman_boots',
+  'cinderstalker_treads',
+  'valiant_bastion_greaves'
 ]);
 
 const DEDICATED_GLOVE_VISUALS = new Set<string>([
@@ -11174,7 +11440,10 @@ const DEDICATED_GLOVE_VISUALS = new Set<string>([
   'siegebreaker_gauntlets',
   'leysilk_scholar_gloves',
   'astral_weaver_wraps',
-  'archmage_spire_gloves'
+  'archmage_spire_gloves',
+  'thornwood_ranger_bracers',
+  'windrider_marksman_bracers',
+  'valiant_bastion_gauntlets'
 ]);
 
 const CORE_ARMOR_VISUALS = new Set<string>([

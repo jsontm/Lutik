@@ -101,8 +101,8 @@ describe('INT-Gated Mage Gear, Progression Drops, Class-Distinct Visuals & Mage 
     const after = computePlayerStats(mage);
 
     expect(after.activeSets.some((s) => s.id === 'astral_weaver' && s.equippedCount === 3)).toBe(true);
-    expect(after.magicPower).toBeGreaterThan(before.magicPower + 90);
-    expect(after.maxMp).toBeGreaterThan(before.maxMp + 300);
+    expect(after.magicPower).toBeGreaterThan(before.magicPower + 65);
+    expect(after.maxMp).toBeGreaterThan(before.maxMp + 250);
 
     // Non-wizard class is blocked from Wizard-exclusive robes even with high INT
     const knight = createNewPlayer('SirBronze', 'knight', { skipTutorial: true });

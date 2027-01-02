@@ -1308,13 +1308,13 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_frostguard_helm',
     category: 'forge',
     outputTemplateId: 'frostguard_helm',
-    reqLevel: 114,
-    xp: 485,
+    reqLevel: 84,
+    xp: 395,
     ingredients: [
-      { templateId: 'magma_bar', quantity: 3 },
-      { templateId: 'starlight_bar', quantity: 2 }
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 2 }
     ],
-    summary: 'Forge the Frostguard Greathelm (Frostguard Regalia set piece).'
+    summary: 'Forge the Frostguard Greathelm (Lv.84 Frostguard Regalia set piece).'
   },
   {
     id: 'smith_caldera_cinder_gauntlets',
@@ -1348,7 +1348,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'bronze_bar', quantity: 1 }
     ],
-    summary: 'Woodcraft a Bowman Hunting Quiver (+8 ATK, +4% Crit, +5 SPD).'
+    summary: 'Woodcraft a Bowman Hunting Quiver (Req 12 DEX — +6 ATK, +4% Crit, +4 SPD).'
   },
   {
     id: 'woodcraft_apprentice_tome',
@@ -1360,31 +1360,34 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 2 }
     ],
-    summary: 'Bind a Wizard Apprentice Grimoire (+10 MAG, +40 MP, +4% Crit).'
+    summary: 'Bind a Wizard Apprentice Grimoire (Req 12 INT — +6 MAG, +35 MP, +3% Crit).'
   },
   {
     id: 'woodcraft_sunsteel_quiver',
     category: 'forge',
     outputTemplateId: 'sunsteel_quiver',
-    reqLevel: 38,
-    xp: 205,
+    reqLevel: 72,
+    xp: 440,
     ingredients: [
-      { templateId: 'willow_log', quantity: 4 },
-      { templateId: 'mithril_bar', quantity: 2 }
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'starlight_fleece', quantity: 2 }
     ],
-    summary: 'Fletch a Sunsteel Quiver (+20 ATK, +9% Crit, +8 SPD).'
+    summary: 'Fletch a Lv.74 Sunsteel Quiver (Req 115 DEX — +82 ATK, +11% Crit, +8 SPD).'
   },
   {
     id: 'woodcraft_sunsteel_grimoire',
     category: 'forge',
     outputTemplateId: 'sunsteel_grimoire',
-    reqLevel: 38,
-    xp: 205,
+    reqLevel: 72,
+    xp: 440,
     ingredients: [
-      { templateId: 'willow_log', quantity: 4 },
-      { templateId: 'pure_rune_essence', quantity: 3 }
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 4 },
+      { templateId: 'starlight_rune', quantity: 3 }
     ],
-    summary: 'Bind a Sunsteel Grimoire (+23 MAG, +95 MP, +8% Crit).'
+    summary: 'Bind a Lv.74 Sunsteel Grimoire (Req 115 INT — +86 MAG, +331 MP, +10% Crit).'
   },
   {
     id: 'woodcraft_glacial_aegis',
@@ -1621,89 +1624,96 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'craft_emberglass_diadem',
     category: 'forge',
     outputTemplateId: 'emberglass_diadem',
-    reqLevel: 68,
-    xp: 295,
+    reqLevel: 50,
+    xp: 315,
     ingredients: [
-      { templateId: 'starlight_bar', quantity: 2 },
-      { templateId: 'pure_rune_essence', quantity: 3 }
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 },
+      { templateId: 'emberroot', quantity: 3 },
+      { templateId: 'solar_rune', quantity: 3 }
     ],
-    summary: 'Fuse an Emberglass Crown (Challenge AoE Pyromancy Set).'
+    summary: 'Tailor & fuse a Lv.52 Emberglass Crown (Req 90 INT — Era 3 AoE Pyromancy Set).'
   },
   {
     id: 'craft_emberglass_robe',
     category: 'forge',
     outputTemplateId: 'emberglass_robe',
-    reqLevel: 68,
-    xp: 325,
+    reqLevel: 52,
+    xp: 365,
     ingredients: [
-      { templateId: 'starlight_bar', quantity: 3 },
-      { templateId: 'pure_rune_essence', quantity: 4 }
+      { templateId: 'ember_fleece', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'cut_diamond', quantity: 1 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'solar_rune', quantity: 4 }
     ],
-    summary: 'Fuse an Emberglass Spellweave Robe (Challenge AoE Pyromancy Set).'
+    summary: 'Weave a Lv.52 Emberglass Spellweave Robe (Req 90 INT — Era 3 AoE Pyromancy Set).'
   },
   {
     id: 'craft_emberglass_signet',
     category: 'forge',
     outputTemplateId: 'emberglass_signet',
-    reqLevel: 68,
-    xp: 280,
+    reqLevel: 50,
+    xp: 295,
     ingredients: [
-      { templateId: 'starlight_bar', quantity: 2 },
-      { templateId: 'pure_rune_essence', quantity: 2 }
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 },
+      { templateId: 'solar_rune', quantity: 3 }
     ],
-    summary: 'Fuse an Emberglass Focus Ring (Challenge AoE Pyromancy Set).'
+    summary: 'Set a Lv.52 Emberglass Focus Ring (Req 90 INT — Era 3 AoE Pyromancy Set).'
   },
   {
     id: 'smith_sanctuary_helm',
     category: 'forge',
     outputTemplateId: 'sanctuary_helm',
-    reqLevel: 115,
-    xp: 485,
+    reqLevel: 32,
+    xp: 310,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 3 },
-      { templateId: 'starlight_bar', quantity: 2 },
-      { templateId: 'magma_bar', quantity: 1 }
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'rune_essence', quantity: 4 }
     ],
-    summary: 'Masterwork Sanctuary Crown (Multi-Alloy Tank/Healer Set).'
+    summary: 'Forge a Lv.32 Mithril Sanctuary Crown (Era 2 Tank/Healer Set).'
   },
   {
     id: 'smith_sanctuary_aegis_plate',
     category: 'forge',
     outputTemplateId: 'sanctuary_aegis_plate',
-    reqLevel: 118,
-    xp: 535,
+    reqLevel: 34,
+    xp: 365,
     ingredients: [
-      { templateId: 'mithril_bar', quantity: 4 },
-      { templateId: 'starlight_bar', quantity: 3 },
-      { templateId: 'magma_bar', quantity: 2 }
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'cut_ruby', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 5 }
     ],
-    summary: 'Masterwork Sanctuary Aegis Plate (Multi-Alloy Tank/Healer Set).'
+    summary: 'Forge a Lv.32 Mithril Sanctuary Aegis Plate (Era 2 Tank/Healer Set).'
   },
   {
     id: 'smith_sanctuary_gauntlets',
     category: 'forge',
     outputTemplateId: 'sanctuary_gauntlets',
-    reqLevel: 115,
-    xp: 470,
+    reqLevel: 32,
+    xp: 295,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 3 },
-      { templateId: 'starlight_bar', quantity: 2 },
-      { templateId: 'magma_bar', quantity: 1 }
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'rune_essence', quantity: 3 }
     ],
-    summary: 'Masterwork Sanctuary Gauntlets (Multi-Alloy Tank/Healer Set).'
+    summary: 'Forge Lv.32 Mithril Sanctuary Gauntlets (Era 2 Tank/Healer Set).'
   },
   {
     id: 'smith_sanctuary_mantle',
     category: 'forge',
     outputTemplateId: 'sanctuary_mantle',
-    reqLevel: 115,
-    xp: 480,
+    reqLevel: 32,
+    xp: 305,
     ingredients: [
+      { templateId: 'ember_fleece', quantity: 3 },
       { templateId: 'mithril_bar', quantity: 2 },
-      { templateId: 'starlight_bar', quantity: 3 },
-      { templateId: 'magma_bar', quantity: 1 }
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'rune_essence', quantity: 4 }
     ],
-    summary: 'Masterwork Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
+    summary: 'Tailor a Lv.32 Mithril Sanctuary Mantle (Era 2 Tank/Healer Set).'
   },
   // === Starfall & Early Era 1 Craftable Weapons & Starter Bronze Pioneer Armor ===
   {
@@ -2026,14 +2036,14 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'craft_briarstalker_jerkin',
     category: 'forge',
     outputTemplateId: 'briarstalker_jerkin',
-    reqLevel: 16,
-    xp: 142,
+    reqLevel: 10,
+    xp: 122,
     ingredients: [
       { templateId: 'spider_silk_spool', quantity: 3 },
-      { templateId: 'timberwolf_pelt', quantity: 2 },
-      { templateId: 'iron_bar', quantity: 2 }
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 2 }
     ],
-    summary: 'Reinforce a Lv.10 Briarstalker Silk Jerkin (Briarstalker Garb set piece).'
+    summary: 'Tailor a Lv.10 Briarstalker Silk Jerkin (Req 22 DEX — Briarstalker Garb set piece).'
   },
   {
     id: 'smith_heartwood_greatsword',
@@ -2061,7 +2071,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'iron_bar', quantity: 2 },
       { templateId: 'blightwood_heartcore', quantity: 1 }
     ],
-    summary: 'Masterwork Lv.16 Bowman Heartwood Warbow (Heartland Sovereign Set — requires Tier 3 Master Foundry!).'
+    summary: 'Masterwork Lv.16 Bowman Heartwood Warbow (Heartland Sovereign Set — Fletching Bench!).'
   },
   {
     id: 'smith_heartwood_runestaff',
@@ -2075,7 +2085,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'golem_core_shard', quantity: 2 },
       { templateId: 'blightwood_heartcore', quantity: 1 }
     ],
-    summary: 'Masterwork Lv.16 Wizard Heartwood Runestaff (Heartland Sovereign Set — requires Tier 3 Master Foundry!).'
+    summary: 'Masterwork Lv.16 Wizard Heartwood Runestaff (Heartland Sovereign Set — Arcane Altar!).'
   },
   {
     id: 'smith_heartwood_mantle',
@@ -2089,7 +2099,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'golem_core_shard', quantity: 2 },
       { templateId: 'blightwood_heartcore', quantity: 1 }
     ],
-    summary: 'Masterwork Lv.18 Heartwood Sovereign Mantle (Completes 2pc Heartland Sovereign Set — Tier 3 Foundry!).'
+    summary: 'Masterwork Lv.18 Heartwood Sovereign Mantle (Completes 2pc Heartland Sovereign Set — Crafting Bench!).'
   },
   {
     id: 'smith_phylactery_greatsword',
@@ -2099,11 +2109,11 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 560,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 5 },
-      { templateId: 'elderwood_log', quantity: 3 },
+      { templateId: 'willow_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 4 },
       { templateId: 'archlich_phylactery_core', quantity: 1 }
     ],
-    summary: 'Era 2 Masterwork Lv.36 Knight Phylactery Cryptblade (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 2 Masterwork Lv.36 Knight Phylactery Cryptblade (Req 70 STR — Tier 3 Master Foundry!).'
   },
   {
     id: 'smith_phylactery_warbow',
@@ -2112,12 +2122,12 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 34,
     xp: 560,
     ingredients: [
-      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'willow_log', quantity: 5 },
       { templateId: 'mithril_bar', quantity: 3 },
       { templateId: 'spider_silk_spool', quantity: 4 },
       { templateId: 'archlich_phylactery_core', quantity: 1 }
     ],
-    summary: 'Era 2 Masterwork Lv.36 Bowman Phylactery Soulbow (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 2 Masterwork Lv.36 Bowman Phylactery Soulbow (Req 70 DEX — Fletching Bench!).'
   },
   {
     id: 'smith_phylactery_runestaff',
@@ -2126,12 +2136,12 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 34,
     xp: 560,
     ingredients: [
-      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'willow_log', quantity: 4 },
       { templateId: 'mithril_bar', quantity: 3 },
       { templateId: 'rune_essence', quantity: 6 },
       { templateId: 'archlich_phylactery_core', quantity: 1 }
     ],
-    summary: 'Era 2 Masterwork Lv.36 Wizard Phylactery Spirestaff (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 2 Masterwork Lv.36 Wizard Phylactery Spirestaff (Req 70 INT — Arcane Altar!).'
   },
   {
     id: 'smith_frontier_artisan_hood',
@@ -2141,10 +2151,10 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 310,
     ingredients: [
       { templateId: 'iron_bar', quantity: 3 },
-      { templateId: 'willow_log', quantity: 3 },
+      { templateId: 'birch_log', quantity: 3 },
       { templateId: 'timberwolf_pelt', quantity: 2 }
     ],
-    summary: 'Era 2 Lv.24 Frontier Artisan Hood (Skilling Set 1/3).'
+    summary: 'Era 2 Lv.24 Frontier Artisan Hood (Skilling Set 1/3 — Crafting Bench!).'
   },
   {
     id: 'smith_frontier_artisan_coat',
@@ -2154,10 +2164,10 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 340,
     ingredients: [
       { templateId: 'iron_bar', quantity: 4 },
-      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'birch_log', quantity: 4 },
       { templateId: 'spider_silk_spool', quantity: 3 }
     ],
-    summary: 'Era 2 Lv.24 Frontier Timberland Coat (Skilling Set 2/3).'
+    summary: 'Era 2 Lv.24 Frontier Timberland Coat (Skilling Set 2/3 — Crafting Bench!).'
   },
   {
     id: 'smith_frontier_prospector_ring',
@@ -2167,10 +2177,10 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 360,
     ingredients: [
       { templateId: 'iron_bar', quantity: 3 },
-      { templateId: 'mithril_ore', quantity: 2 },
+      { templateId: 'cut_emerald', quantity: 2 },
       { templateId: 'rune_essence', quantity: 3 }
     ],
-    summary: "Era 2 Lv.24 Frontier Prospector's Ring (Completes 3pc Frontier Artisan Set!)."
+    summary: "Era 2 Lv.24 Frontier Prospector's Ring (Completes 3pc Frontier Artisan Set — Crafting Bench!)."
   },
   {
     id: 'smith_ironfang_warcleaver',
@@ -2181,10 +2191,10 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     ingredients: [
       { templateId: 'mithril_bar', quantity: 5 },
       { templateId: 'iron_bar', quantity: 4 },
-      { templateId: 'elderwood_log', quantity: 3 },
+      { templateId: 'willow_log', quantity: 3 },
       { templateId: 'warlord_ironfang_core', quantity: 1 }
     ],
-    summary: 'Era 2 Warlord Masterwork Lv.36 Knight Ironfang Sovereign Cleaver (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 2 Warlord Masterwork Lv.36 Knight Ironfang Sovereign Cleaver (Req 70 STR — Tier 3 Master Foundry!).'
   },
   {
     id: 'smith_ironfang_siegebow',
@@ -2193,12 +2203,12 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 35,
     xp: 610,
     ingredients: [
-      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'willow_log', quantity: 5 },
       { templateId: 'mithril_bar', quantity: 3 },
       { templateId: 'timberwolf_pelt', quantity: 3 },
       { templateId: 'warlord_ironfang_core', quantity: 1 }
     ],
-    summary: 'Era 2 Warlord Masterwork Lv.36 Bowman Ironfang Siege Longbow (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 2 Warlord Masterwork Lv.36 Bowman Ironfang Siege Longbow (Req 70 DEX — Fletching Bench!).'
   },
   {
     id: 'smith_ironfang_hexstaff',
@@ -2207,12 +2217,12 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 35,
     xp: 610,
     ingredients: [
-      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'willow_log', quantity: 4 },
       { templateId: 'mithril_bar', quantity: 3 },
       { templateId: 'emberroot', quantity: 5 },
       { templateId: 'warlord_ironfang_core', quantity: 1 }
     ],
-    summary: 'Era 2 Warlord Masterwork Lv.36 Wizard Ironfang Sovereign Rod (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 2 Warlord Masterwork Lv.36 Wizard Ironfang Sovereign Rod (Req 70 INT — Arcane Altar!).'
   },
   {
     id: 'smith_warlord_ironfang_crown',
@@ -2249,11 +2259,11 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 980,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 7 },
-      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 2 },
       { templateId: 'emberroot', quantity: 4 },
       { templateId: 'ashen_titan_core', quantity: 1 }
     ],
-    summary: 'Era 3 Masterwork Lv.56 Knight Ashen Sovereign Claymore (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 3 Masterwork Lv.56 Knight Ashen Sovereign Claymore (Req 95 STR — Tier 3 Master Foundry!).'
   },
   {
     id: 'smith_ashen_sovereign_bow',
@@ -2262,12 +2272,13 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 52,
     xp: 980,
     ingredients: [
-      { templateId: 'elderwood_log', quantity: 6 },
+      { templateId: 'willow_log', quantity: 6 },
       { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'cut_diamond', quantity: 2 },
       { templateId: 'emberroot', quantity: 4 },
       { templateId: 'ashen_titan_core', quantity: 1 }
     ],
-    summary: 'Era 3 Masterwork Lv.56 Bowman Ashen Sovereign Warbow (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 3 Masterwork Lv.56 Bowman Ashen Sovereign Warbow (Req 95 DEX — Fletching Bench!).'
   },
   {
     id: 'smith_ashen_sovereign_staff',
@@ -2276,12 +2287,13 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 52,
     xp: 980,
     ingredients: [
-      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'willow_log', quantity: 4 },
       { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'cut_diamond', quantity: 2 },
       { templateId: 'rune_essence', quantity: 8 },
       { templateId: 'ashen_titan_core', quantity: 1 }
     ],
-    summary: 'Era 3 Masterwork Lv.56 Wizard Ashen Sovereign Scepter (Requires Tier 3 Master Foundry!).'
+    summary: 'Era 3 Masterwork Lv.56 Wizard Ashen Sovereign Scepter (Req 95 INT — Arcane Altar!).'
   },
   // === Era 3 Ashen Borderlands Smithing Recipes (Lv.44–54) ===
   {
@@ -2471,6 +2483,7 @@ const FLETCHING_MIGRATED_IDS = new Set<string>([
   'smith_heartwood_warbow',
   'smith_mithril_recurve_bow',
   'smith_phylactery_warbow',
+  'smith_ironfang_siegebow',
   'smith_citadel_recurve',
   'smith_ashen_sovereign_bow',
   'smith_aurora_greatbow',
@@ -2495,6 +2508,8 @@ const CRAFTING_MIGRATED_IDS = new Set<string>([
   'craft_briarstalker_jerkin',
   'smith_heartwood_mantle',
   'smith_sanctuary_mantle',
+  'smith_frontier_artisan_hood',
+  'smith_frontier_artisan_coat',
   // Woven Cloth Robes & Aprons
   'craft_oak_runecowl',
   'craft_oak_rune_wraps',
@@ -2504,7 +2519,8 @@ const CRAFTING_MIGRATED_IDS = new Set<string>([
   'craft_oak_focus_charm',
   'craft_chef_spice_amulet',
   'craft_emberglass_diadem',
-  'craft_emberglass_signet'
+  'craft_emberglass_signet',
+  'smith_frontier_prospector_ring'
 ]);
 
 const RUNECRAFTING_MIGRATED_IDS = new Set<string>([
@@ -2518,6 +2534,7 @@ const RUNECRAFTING_MIGRATED_IDS = new Set<string>([
   'smith_heartwood_runestaff',
   'smith_starlight_runestaff',
   'smith_phylactery_runestaff',
+  'smith_ironfang_hexstaff',
   'smith_citadel_spellstaff',
   'smith_ashen_sovereign_staff',
   'smith_glacier_longstaff',
@@ -2594,7 +2611,7 @@ const EXTRA_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'bronze_bar', quantity: 2 },
       { templateId: 'coarse_boar_hide', quantity: 1 }
     ],
-    summary: 'Lv.6 Bowman forged bronze draw-bracers (+ATK, +DEF, +Crit, +Speed).'
+    summary: 'Lv.6 Bowman forged bronze draw-bracers (Req 14 DEX — +ATK, +DEF, +Crit, +Speed).'
   },
   {
     id: 'smith_iron_runecirclet',
@@ -2606,7 +2623,7 @@ const EXTRA_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'iron_bar', quantity: 2 },
       { templateId: 'rune_essence', quantity: 2 }
     ],
-    summary: 'Lv.14 Wizard forged iron channeling circlet (+Magic, +DEF, +Max MP).'
+    summary: 'Lv.14 Wizard forged iron channeling circlet (Req 30 INT — +Magic, +DEF, +Max MP).'
   },
   {
     id: 'smith_mithril_ranger_sabatons',
@@ -2618,7 +2635,7 @@ const EXTRA_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'mithril_bar', quantity: 2 },
       { templateId: 'timberwolf_pelt', quantity: 1 }
     ],
-    summary: 'Lv.32 Bowman forged mithril-shod boots (+ATK, +DEF, +Crit, +Speed).'
+    summary: 'Lv.32 Bowman forged mithril-shod boots (Req 65 DEX — +ATK, +DEF, +Crit, +Speed).'
   },
   {
     id: 'smith_starlight_spellcrown',
@@ -2630,7 +2647,109 @@ const EXTRA_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'starlight_bar', quantity: 2 },
       { templateId: 'pure_rune_essence', quantity: 2 }
     ],
-    summary: 'Lv.68 Wizard anvil-forged starlight diadem (+Magic, +DEF, +Max MP, +Crit).'
+    summary: 'Lv.68 Wizard anvil-forged starlight diadem (Req 110 INT — +Magic, +DEF, +Max MP, +Crit).'
+  },
+  // === STR-Gated Era 2 Knight Warplate Sets (Ironfang Vanguard Lv.25 & Valiant Bastion Lv.30) ===
+  {
+    id: 'smith_ironfang_vanguard_helm',
+    category: 'forge',
+    outputTemplateId: 'ironfang_vanguard_helm',
+    reqLevel: 24,
+    xp: 185,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'timberwolf_pelt', quantity: 2 }
+    ],
+    summary: 'Lv.25 Knight Ironfang Vanguard Helm (Req 52 STR — +30 DEF, +165 HP, +18 ATK).'
+  },
+  {
+    id: 'smith_ironfang_vanguard_plate',
+    category: 'forge',
+    outputTemplateId: 'ironfang_vanguard_plate',
+    reqLevel: 25,
+    xp: 220,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 5 },
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'willow_log', quantity: 2 }
+    ],
+    summary: 'Lv.25 Knight Ironfang Vanguard Plate (Req 52 STR — +46 DEF, +245 HP, +20 ATK).'
+  },
+  {
+    id: 'smith_ironfang_vanguard_greaves',
+    category: 'forge',
+    outputTemplateId: 'ironfang_vanguard_greaves',
+    reqLevel: 24,
+    xp: 180,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'timberwolf_pelt', quantity: 2 }
+    ],
+    summary: 'Lv.25 Knight Ironfang Vanguard Greaves (Req 52 STR — +26 DEF, +145 HP, +14 ATK).'
+  },
+  {
+    id: 'smith_ironfang_vanguard_bulwark',
+    category: 'forge',
+    outputTemplateId: 'ironfang_vanguard_bulwark',
+    reqLevel: 26,
+    xp: 210,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 5 },
+      { templateId: 'willow_log', quantity: 3 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Lv.25 Knight Ironfang Vanguard Bulwark (Req 52 STR — +42 DEF, +190 HP, +16 ATK).'
+  },
+  {
+    id: 'smith_valiant_bastion_helm',
+    category: 'forge',
+    outputTemplateId: 'valiant_bastion_helm',
+    reqLevel: 30,
+    xp: 290,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Lv.30 2nd-Job Knight Greathelm (Req 66 STR — Valiant Bastion set: +24 ATK, +36 DEF, +195 HP).'
+  },
+  {
+    id: 'smith_valiant_bastion_plate',
+    category: 'forge',
+    outputTemplateId: 'valiant_bastion_plate',
+    reqLevel: 30,
+    xp: 350,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'cut_ruby', quantity: 2 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Lv.30 2nd-Job Knight Warplate (Req 66 STR — Valiant Bastion set: +32 ATK, +56 DEF, +315 HP).'
+  },
+  {
+    id: 'smith_valiant_bastion_gauntlets',
+    category: 'forge',
+    outputTemplateId: 'valiant_bastion_gauntlets',
+    reqLevel: 30,
+    xp: 265,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'timberwolf_pelt', quantity: 2 }
+    ],
+    summary: 'Lv.30 2nd-Job Knight Gauntlets (Req 66 STR — Valiant Bastion set: +24 ATK, +28 DEF, +165 HP).'
+  },
+  {
+    id: 'smith_valiant_bastion_greaves',
+    category: 'forge',
+    outputTemplateId: 'valiant_bastion_greaves',
+    reqLevel: 30,
+    xp: 265,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Lv.30 2nd-Job Knight Greaves (Req 66 STR — Valiant Bastion set: +22 ATK, +32 DEF, +175 HP).'
   }
 ];
 
@@ -2873,10 +2992,11 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
     reqLevel: 48,
     xp: 390,
     ingredients: [
-      { templateId: 'elderwood_log', quantity: 3 },
-      { templateId: 'mithril_bar', quantity: 2 }
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 }
     ],
-    summary: 'Lv.48 Knight mithril-rimmed bulwark shield (+58 DEF, +310 HP, +18 ATK).'
+    summary: 'Lv.48 Knight mithril-rimmed bulwark shield (Req 85 STR — +58 DEF, +310 HP, +18 ATK).'
   },
   {
     id: 'fletch_plume_iron_arrows',
@@ -2921,6 +3041,47 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
       { templateId: 'spun_flax', quantity: 2 }
     ],
     summary: 'Fletch 60 Starlight Arrows stabilized with Ranch Plumes & Silverflax lashings.'
+  },
+  // === DEX-Gated Ranger Progression Quivers (Fletching Bench) ===
+  {
+    id: 'fletch_briarstalker_quiver',
+    category: 'quivers',
+    outputTemplateId: 'briarstalker_quiver',
+    reqLevel: 10,
+    xp: 112,
+    ingredients: [
+      { templateId: 'pine_log', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Lv.11 Bowman Briarstalker Quiver (Req 24 DEX — Briarstalker set: +15 ATK, +6% Crit, +6 Speed).'
+  },
+  {
+    id: 'fletch_timberland_stalker_quiver',
+    category: 'quivers',
+    outputTemplateId: 'timberland_stalker_quiver',
+    reqLevel: 27,
+    xp: 235,
+    ingredients: [
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'timberwolf_pelt', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Lv.27 Bowman Timberland Stalker Quiver (Req 56 DEX — +32 ATK, +9% Crit, +8 Speed).'
+  },
+  {
+    id: 'fletch_gale_quiver',
+    category: 'quivers',
+    outputTemplateId: 'gale_quiver',
+    reqLevel: 30,
+    xp: 295,
+    ingredients: [
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'plume_feather', quantity: 4 }
+    ],
+    summary: 'Lv.30 2nd-Job Bowman Gale Quiver (Req 62 DEX — +37 ATK, +11% Crit, +10 Speed, +92 HP).'
   }
 ];
 
@@ -3152,7 +3313,7 @@ const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
     reqLevel: 122,
     xp: 1120,
     ingredients: [
-      { templateId: 'obsidian_bar', quantity: 2 },
+      { templateId: 'magma_bar', quantity: 2 },
       { templateId: 'cut_obsidian_heart', quantity: 1 }
     ],
     summary: 'Lv.122 Endgame Ring (+96 ATK/MAG, +62 DEF, +560 HP, +13% Crit, +9 Speed).'
@@ -3164,7 +3325,7 @@ const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
     reqLevel: 122,
     xp: 1280,
     ingredients: [
-      { templateId: 'obsidian_bar', quantity: 2 },
+      { templateId: 'magma_bar', quantity: 2 },
       { templateId: 'cut_obsidian_heart', quantity: 1 },
       { templateId: 'caldera_rune_essence', quantity: 2 }
     ],
@@ -3360,7 +3521,437 @@ const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
       { templateId: 'spider_silk_spool', quantity: 2 },
       { templateId: 'spun_flax', quantity: 2 }
     ],
-    summary: 'Lv.8 Wizard silk slippers (Req 18 INT — Leysilk Scholar set: +11 MAG, +42 MP, +5 Speed).'
+    summary: 'Lv.8 Wizard silk slippers (Req 18 INT — Leysilk Scholar set: +8 MAG, +34 MP, +5 Speed).'
+  },
+  // === INT-Gated 1st-Job & 2nd-Job Mage Robe Tailoring (Crafting Bench: Robes, Lv.13–30) ===
+  {
+    id: 'craft_astral_weaver_hat',
+    category: 'robes',
+    outputTemplateId: 'astral_weaver_hat',
+    reqLevel: 13,
+    xp: 155,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job spire hat (Req 28 INT — Astral Weaver set: +16 MAG, +68 MP, +4% Crit).'
+  },
+  {
+    id: 'craft_astral_weaver_robe',
+    category: 'robes',
+    outputTemplateId: 'astral_weaver_robe',
+    reqLevel: 14,
+    xp: 185,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'soft_wool', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job floating robe (Req 28 INT — Astral Weaver set: +20 MAG, +94 MP, +21 DEF).'
+  },
+  {
+    id: 'craft_astral_weaver_wraps',
+    category: 'robes',
+    outputTemplateId: 'astral_weaver_wraps',
+    reqLevel: 13,
+    xp: 145,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'frost_rune', quantity: 2 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job spellwraps (Req 28 INT — Astral Weaver set: +14 MAG, +54 MP, +4% Crit).'
+  },
+  {
+    id: 'craft_astral_weaver_boots',
+    category: 'robes',
+    outputTemplateId: 'astral_weaver_boots',
+    reqLevel: 13,
+    xp: 142,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'soft_wool', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Lv.13 Wizard 1st-Job caster treads (Req 28 INT — Astral Weaver set: +12 MAG, +44 MP, +6 Speed).'
+  },
+  {
+    id: 'craft_starlight_arcana_hat',
+    category: 'robes',
+    outputTemplateId: 'starlight_arcana_hat',
+    reqLevel: 16,
+    xp: 215,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'starlight_stone', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.16 Wizard celestial hat (Req 34 INT — Starlight Arcana set: +22 MAG, +88 MP, +5% Crit).'
+  },
+  {
+    id: 'craft_starlight_arcana_robe',
+    category: 'robes',
+    outputTemplateId: 'starlight_arcana_robe',
+    reqLevel: 16,
+    xp: 255,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'starlight_stone', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'blightwood_heartcore', quantity: 1 }
+    ],
+    summary: 'Lv.16 Wizard celestial floating robe (Req 34 INT — Starlight Arcana set: +26 MAG, +118 MP, +26 DEF).'
+  },
+  {
+    id: 'craft_hexweave_hood',
+    category: 'robes',
+    outputTemplateId: 'hexweave_hood',
+    reqLevel: 26,
+    xp: 230,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'astral_rune', quantity: 2 }
+    ],
+    summary: 'Lv.26 Caster Shamanic Hexweave Hood (Req 54 INT — +30 MAG, +95 MP, +7% Crit).'
+  },
+  {
+    id: 'craft_hexweave_mantle',
+    category: 'robes',
+    outputTemplateId: 'hexweave_mantle',
+    reqLevel: 26,
+    xp: 265,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'emberroot', quantity: 3 },
+      { templateId: 'astral_rune', quantity: 3 }
+    ],
+    summary: 'Lv.26 Caster Shamanic Hexweave Mantle (Req 54 INT — +38 MAG, +135 MP, +22 DEF).'
+  },
+  {
+    id: 'craft_hexweave_grasp',
+    category: 'robes',
+    outputTemplateId: 'hexweave_grasp',
+    reqLevel: 26,
+    xp: 220,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'astral_rune', quantity: 2 }
+    ],
+    summary: 'Lv.26 Caster Shamanic Hexweave Grasp (Req 54 INT — +28 MAG, +75 MP, +8% Crit).'
+  },
+  {
+    id: 'craft_archmage_spire_hat',
+    category: 'robes',
+    outputTemplateId: 'archmage_spire_hat',
+    reqLevel: 30,
+    xp: 295,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'solar_rune', quantity: 3 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage spire hat (Req 66 INT — Archmage Spire set: +28 MAG, +118 MP, +6% Crit).'
+  },
+  {
+    id: 'craft_archmage_spire_robe',
+    category: 'robes',
+    outputTemplateId: 'archmage_spire_robe',
+    reqLevel: 30,
+    xp: 355,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 4 },
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'cut_ruby', quantity: 2 },
+      { templateId: 'solar_rune', quantity: 4 },
+      { templateId: 'archlich_phylactery_core', quantity: 1 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage floating robe (Req 66 INT — Archmage Spire set: +36 MAG, +165 MP, +32 DEF).'
+  },
+  {
+    id: 'craft_archmage_spire_gloves',
+    category: 'robes',
+    outputTemplateId: 'archmage_spire_gloves',
+    reqLevel: 30,
+    xp: 270,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'astral_rune', quantity: 3 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage casting cuffs (Req 66 INT — Archmage Spire set: +26 MAG, +92 MP, +6% Crit).'
+  },
+  {
+    id: 'craft_archmage_spire_boots',
+    category: 'robes',
+    outputTemplateId: 'archmage_spire_boots',
+    reqLevel: 30,
+    xp: 265,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'soft_wool', quantity: 3 },
+      { templateId: 'solar_rune', quantity: 2 }
+    ],
+    summary: 'Lv.30 2nd-Job Archmage levitation slippers (Req 66 INT — Archmage Spire set: +24 MAG, +85 MP, +6 Speed).'
+  },
+  // === DEX-Gated Ranger Leather & Brigandine Tailoring (Crafting Bench: Leather, Lv.2–48) ===
+  {
+    id: 'craft_meadowscout_hood',
+    category: 'leather',
+    outputTemplateId: 'meadowscout_hood',
+    reqLevel: 2,
+    xp: 44,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'spun_flax', quantity: 1 }
+    ],
+    summary: 'Lv.3 Ranger boarhide hood (Req 8 DEX — Meadowscout set: +5 ATK, +5 DEF, +22 HP, +2% Crit).'
+  },
+  {
+    id: 'craft_meadowscout_jerkin',
+    category: 'leather',
+    outputTemplateId: 'meadowscout_jerkin',
+    reqLevel: 2,
+    xp: 56,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Lv.3 Ranger stitched jerkin (Req 8 DEX — Meadowscout set: +6 ATK, +8 DEF, +34 HP, +2 Speed).'
+  },
+  {
+    id: 'craft_meadowscout_treads',
+    category: 'leather',
+    outputTemplateId: 'meadowscout_treads',
+    reqLevel: 2,
+    xp: 42,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Lv.3 Ranger tracking boots (Req 8 DEX — Meadowscout set: +4 ATK, +5 DEF, +3 Speed).'
+  },
+  {
+    id: 'craft_briarstalker_hood',
+    category: 'leather',
+    outputTemplateId: 'briarstalker_hood',
+    reqLevel: 9,
+    xp: 98,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Lv.9 Ranger Briarstalker Hood (Req 20 DEX — Briarstalker set: +8 ATK, +11 DEF, +4% Crit).'
+  },
+  {
+    id: 'craft_briarstalker_boots',
+    category: 'leather',
+    outputTemplateId: 'briarstalker_boots',
+    reqLevel: 9,
+    xp: 92,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 2 }
+    ],
+    summary: 'Lv.9 Ranger Briarstalker Boots (Req 20 DEX — Briarstalker set: +10 DEF, +7 Speed, +3% Crit).'
+  },
+  {
+    id: 'craft_thornwood_ranger_hood',
+    category: 'leather',
+    outputTemplateId: 'thornwood_ranger_hood',
+    reqLevel: 13,
+    xp: 155,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Lv.13 1st-Job Ranger hood (Req 28 DEX — Thornwood Ranger set: +15 ATK, +16 DEF, +5% Crit).'
+  },
+  {
+    id: 'craft_thornwood_ranger_brigandine',
+    category: 'leather',
+    outputTemplateId: 'thornwood_ranger_brigandine',
+    reqLevel: 14,
+    xp: 185,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'birch_log', quantity: 2 }
+    ],
+    summary: 'Lv.13 1st-Job Ranger brigandine (Req 28 DEX — Thornwood Ranger set: +19 ATK, +24 DEF, +96 HP).'
+  },
+  {
+    id: 'craft_thornwood_ranger_bracers',
+    category: 'leather',
+    outputTemplateId: 'thornwood_ranger_bracers',
+    reqLevel: 13,
+    xp: 145,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.13 1st-Job Ranger draw bracers (Req 28 DEX — Thornwood Ranger set: +14 ATK, +4% Crit, +5 Speed).'
+  },
+  {
+    id: 'craft_thornwood_ranger_boots',
+    category: 'leather',
+    outputTemplateId: 'thornwood_ranger_boots',
+    reqLevel: 13,
+    xp: 142,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 1 },
+      { templateId: 'birch_log', quantity: 2 }
+    ],
+    summary: 'Lv.13 1st-Job Ranger stalker boots (Req 28 DEX — Thornwood Ranger set: +12 ATK, +12 DEF, +5 Speed).'
+  },
+  {
+    id: 'craft_timberland_stalker_cap',
+    category: 'leather',
+    outputTemplateId: 'timberland_stalker_cap',
+    reqLevel: 26,
+    xp: 225,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'willow_log', quantity: 2 }
+    ],
+    summary: 'Lv.27 Ranger Timberland Stalker Cap (Req 56 DEX — +28 ATK, +18 DEF, +8% Crit, +6 Speed).'
+  },
+  {
+    id: 'craft_timberland_stalker_jerkin',
+    category: 'leather',
+    outputTemplateId: 'timberland_stalker_jerkin',
+    reqLevel: 27,
+    xp: 265,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 4 },
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'willow_log', quantity: 2 }
+    ],
+    summary: 'Lv.27 Ranger Timberland Stalker Jerkin (Req 56 DEX — +34 ATK, +30 DEF, +180 HP, +7% Crit).'
+  },
+  {
+    id: 'craft_timberland_stalker_treads',
+    category: 'leather',
+    outputTemplateId: 'timberland_stalker_treads',
+    reqLevel: 26,
+    xp: 220,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Lv.27 Ranger Timberland Stalker Treads (Req 56 DEX — +24 ATK, +18 DEF, +8 Speed).'
+  },
+  {
+    id: 'craft_windrider_marksman_hood',
+    category: 'leather',
+    outputTemplateId: 'windrider_marksman_hood',
+    reqLevel: 30,
+    xp: 295,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Lv.30 2nd-Job Ranger hood (Req 66 DEX — Windrider Marksman set: +28 ATK, +24 DEF, +7% Crit).'
+  },
+  {
+    id: 'craft_windrider_marksman_brigandine',
+    category: 'leather',
+    outputTemplateId: 'windrider_marksman_brigandine',
+    reqLevel: 30,
+    xp: 355,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 4 },
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'cut_ruby', quantity: 2 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Lv.30 2nd-Job Ranger brigandine (Req 66 DEX — Windrider Marksman set: +36 ATK, +38 DEF, +210 HP).'
+  },
+  {
+    id: 'craft_windrider_marksman_bracers',
+    category: 'leather',
+    outputTemplateId: 'windrider_marksman_bracers',
+    reqLevel: 30,
+    xp: 270,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'willow_log', quantity: 2 }
+    ],
+    summary: 'Lv.30 2nd-Job Ranger gale bracers (Req 66 DEX — Windrider Marksman set: +26 ATK, +8% Crit, +7 Speed).'
+  },
+  {
+    id: 'craft_windrider_marksman_boots',
+    category: 'leather',
+    outputTemplateId: 'windrider_marksman_boots',
+    reqLevel: 30,
+    xp: 265,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'ember_fleece', quantity: 2 },
+      { templateId: 'mithril_bar', quantity: 2 }
+    ],
+    summary: 'Lv.30 2nd-Job Ranger stride boots (Req 66 DEX — Windrider Marksman set: +24 ATK, +24 DEF, +10 Speed).'
+  },
+  {
+    id: 'craft_cinderstalker_hood',
+    category: 'leather',
+    outputTemplateId: 'cinderstalker_hood',
+    reqLevel: 46,
+    xp: 380,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'emberroot', quantity: 3 },
+      { templateId: 'cut_diamond', quantity: 1 }
+    ],
+    summary: 'Lv.48 Era 3 Ranger hood (Req 85 DEX — Cinderstalker set: +52 ATK, +36 DEF, +9% Crit).'
+  },
+  {
+    id: 'craft_cinderstalker_vest',
+    category: 'leather',
+    outputTemplateId: 'cinderstalker_vest',
+    reqLevel: 48,
+    xp: 445,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 4 },
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'cut_diamond', quantity: 1 }
+    ],
+    summary: 'Lv.48 Era 3 Ranger vest (Req 85 DEX — Cinderstalker set: +64 ATK, +52 DEF, +260 HP).'
+  },
+  {
+    id: 'craft_cinderstalker_treads',
+    category: 'leather',
+    outputTemplateId: 'cinderstalker_treads',
+    reqLevel: 46,
+    xp: 365,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 }
+    ],
+    summary: 'Lv.48 Era 3 Ranger treads (Req 85 DEX — Cinderstalker set: +48 ATK, +40 DEF, +11 Speed).'
   }
 ];
 
@@ -4018,131 +4609,19 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     ],
     summary: 'Attune a Starloom Anchor Imbue Rune (socket into gear at Lv.16 for +8 ATK, +8 MAG, +8 DEF & +55 HP).'
   },
-  // === INT-Gated 1st-Job & 2nd-Job Mage Regalia Runecrafting (Lv.14–30) ===
+  // === INT-Gated Wizard Grimoire Enchanting (Arcane Altar, Lv.30) ===
   {
-    id: 'rc_astral_weaver_hat',
-    outputTemplateId: 'astral_weaver_hat',
-    reqLevel: 14,
-    xp: 162,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 3 },
-      { templateId: 'rune_essence', quantity: 4 },
-      { templateId: 'cut_emerald', quantity: 1 }
-    ],
-    summary: 'Lv.13 Wizard 1st-Job spire hat (Req 28 INT — Astral Weaver set: +24 MAG, +88 MP, +5% Crit).'
-  },
-  {
-    id: 'rc_astral_weaver_robe',
-    outputTemplateId: 'astral_weaver_robe',
-    reqLevel: 15,
-    xp: 192,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 4 },
-      { templateId: 'soft_wool', quantity: 3 },
-      { templateId: 'rune_essence', quantity: 5 },
-      { templateId: 'cut_emerald', quantity: 1 }
-    ],
-    summary: 'Lv.13 Wizard 1st-Job floating robe (Req 28 INT — Astral Weaver set: +30 MAG, +118 MP, +20 DEF).'
-  },
-  {
-    id: 'rc_astral_weaver_wraps',
-    outputTemplateId: 'astral_weaver_wraps',
-    reqLevel: 14,
-    xp: 150,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 2 },
-      { templateId: 'rune_essence', quantity: 4 },
-      { templateId: 'spark_rune', quantity: 2 }
-    ],
-    summary: 'Lv.13 Wizard 1st-Job spellwraps (Req 28 INT — Astral Weaver set: +20 MAG, +66 MP, +5% Crit).'
-  },
-  {
-    id: 'rc_astral_weaver_boots',
-    outputTemplateId: 'astral_weaver_boots',
-    reqLevel: 14,
-    xp: 148,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 2 },
-      { templateId: 'soft_wool', quantity: 2 },
-      { templateId: 'rune_essence', quantity: 3 }
-    ],
-    summary: 'Lv.13 Wizard 1st-Job caster treads (Req 28 INT — Astral Weaver set: +18 MAG, +64 MP, +6 Speed).'
-  },
-  {
-    id: 'rc_starlight_arcana_hat',
-    outputTemplateId: 'starlight_arcana_hat',
-    reqLevel: 18,
-    xp: 225,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 3 },
-      { templateId: 'starlight_stone', quantity: 2 },
-      { templateId: 'rune_essence', quantity: 5 },
-      { templateId: 'cut_emerald', quantity: 1 }
-    ],
-    summary: 'Lv.16 Wizard celestial hat (Req 36 INT — Starlight Arcana set: +32 MAG, +112 MP, +6% Crit).'
-  },
-  {
-    id: 'rc_starlight_arcana_robe',
-    outputTemplateId: 'starlight_arcana_robe',
-    reqLevel: 18,
-    xp: 268,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 4 },
-      { templateId: 'starlight_stone', quantity: 2 },
-      { templateId: 'rune_essence', quantity: 6 },
-      { templateId: 'blightwood_heartcore', quantity: 1 }
-    ],
-    summary: 'Lv.16 Wizard celestial floating robe (Req 36 INT — Starlight Arcana set: +38 MAG, +148 MP, +26 DEF).'
-  },
-  {
-    id: 'rc_archmage_spire_hat',
-    outputTemplateId: 'archmage_spire_hat',
-    reqLevel: 28,
-    xp: 315,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 4 },
-      { templateId: 'pure_rune_essence', quantity: 4 },
-      { templateId: 'cut_ruby', quantity: 1 },
-      { templateId: 'frost_rune', quantity: 3 }
-    ],
-    summary: 'Lv.30 2nd-Job Archmage spire hat (Req 66 INT — Archmage Spire set: +46 MAG, +168 MP, +9% Crit).'
-  },
-  {
-    id: 'rc_archmage_spire_robe',
-    outputTemplateId: 'archmage_spire_robe',
+    id: 'rc_runic_grimoire',
+    outputTemplateId: 'runic_grimoire',
     reqLevel: 30,
-    xp: 385,
+    xp: 295,
     ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 5 },
-      { templateId: 'pure_rune_essence', quantity: 5 },
-      { templateId: 'cut_ruby', quantity: 2 },
-      { templateId: 'archlich_phylactery_core', quantity: 1 }
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'solar_rune', quantity: 4 },
+      { templateId: 'cut_ruby', quantity: 1 }
     ],
-    summary: 'Lv.30 2nd-Job Archmage floating robe (Req 66 INT — Archmage Spire set: +56 MAG, +225 MP, +38 DEF).'
-  },
-  {
-    id: 'rc_archmage_spire_gloves',
-    outputTemplateId: 'archmage_spire_gloves',
-    reqLevel: 28,
-    xp: 285,
-    ingredients: [
-      { templateId: 'spider_silk_spool', quantity: 3 },
-      { templateId: 'pure_rune_essence', quantity: 3 },
-      { templateId: 'astral_rune', quantity: 3 }
-    ],
-    summary: 'Lv.30 2nd-Job Archmage casting cuffs (Req 66 INT — Archmage Spire set: +38 MAG, +118 MP, +8% Crit).'
-  },
-  {
-    id: 'rc_archmage_spire_boots',
-    outputTemplateId: 'archmage_spire_boots',
-    reqLevel: 28,
-    xp: 280,
-    ingredients: [
-      { templateId: 'soft_wool', quantity: 3 },
-      { templateId: 'pure_rune_essence', quantity: 3 },
-      { templateId: 'frost_rune', quantity: 3 }
-    ],
-    summary: 'Lv.30 2nd-Job Archmage levitation slippers (Req 66 INT — Archmage Spire set: +34 MAG, +112 MP, +8 Speed).'
+    summary: 'Bind a Lv.30 2nd-Job Runic Grimoire (Req 62 INT — +45 MAG, +194 MP, +8% Crit, +12 DEF).'
   }
 ];
 
