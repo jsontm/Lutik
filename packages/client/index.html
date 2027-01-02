@@ -48,7 +48,7 @@
             class="lobby-music-btn active"
             title="Toggle Title &amp; Character Select Music"
           >
-            <span class="lobby-music-note" aria-hidden="true">♪</span>
+            <img class="px-icon px-icon-xs lobby-music-note" data-px-icon="music_note" alt="" draggable="false" />
             <span id="lobby-music-label">Dawn Over Valenhold</span>
           </button>
           <header class="auth-header">
@@ -182,9 +182,13 @@
                       <span id="lobby-provider-badge" class="stat-tag char-sky-provider">Email</span>
                     </div>
                     <div id="char-stage-pager" class="char-stage-pager" hidden>
-                      <button type="button" id="btn-stage-page-prev" class="char-stage-page-btn" aria-label="Previous Page">‹</button>
+                      <button type="button" id="btn-stage-page-prev" class="char-stage-page-btn" aria-label="Previous Page">
+                        <img class="px-icon px-icon-xs" data-px-icon="arrow_left" alt="" draggable="false" />
+                      </button>
                       <span id="char-stage-page-label" class="char-stage-page-label">Page 1 / 1</span>
-                      <button type="button" id="btn-stage-page-next" class="char-stage-page-btn" aria-label="Next Page">›</button>
+                      <button type="button" id="btn-stage-page-next" class="char-stage-page-btn" aria-label="Next Page">
+                        <img class="px-icon px-icon-xs" data-px-icon="arrow_right" alt="" draggable="false" />
+                      </button>
                     </div>
                   </div>
                   <button
@@ -194,7 +198,7 @@
                     aria-label="Previous Character"
                     title="Previous Character (←)"
                   >
-                    ◀
+                    <img class="px-icon px-icon-sm" data-px-icon="arrow_left" alt="" draggable="false" />
                   </button>
                   <button
                     type="button"
@@ -203,7 +207,7 @@
                     aria-label="Next Character"
                     title="Next Character (→)"
                   >
-                    ▶
+                    <img class="px-icon px-icon-sm" data-px-icon="arrow_right" alt="" draggable="false" />
                   </button>
                   <p id="roster-error" class="auth-error" hidden></p>
                   <p id="roster-notice" class="auth-notice" hidden></p>
@@ -217,7 +221,7 @@
                       class="char-util-btn char-util-music active"
                       title="Toggle Title &amp; Character Select Music"
                     >
-                      <span class="lobby-music-note" aria-hidden="true">♪</span>
+                      <img class="px-icon px-icon-xs lobby-music-note" data-px-icon="music_note" alt="" draggable="false" />
                       <span id="char-music-label">Dawn Over Valenhold</span>
                     </button>
                     <div class="char-inspector-toolbar-right">
@@ -247,7 +251,9 @@
           <!-- VIEW 3: Create New Hero in Selected Slot -->
           <section id="view-create-character" class="lobby-view" hidden>
             <div class="create-header-row">
-              <button type="button" id="btn-back-to-roster" class="btn-secondary">← Back to Roster</button>
+              <button type="button" id="btn-back-to-roster" class="btn-secondary">
+                <img class="px-icon px-icon-xs" data-px-icon="arrow_left" alt="" draggable="false" /> Back to Roster
+              </button>
               <span id="create-slot-label" class="field-label">New Character • Slot 1</span>
             </div>
 
@@ -408,6 +414,35 @@
             </div>
           </div>
         </section>
+
+        <!-- Permanent Character Deletion Confirmation Modal -->
+        <section id="delete-char-backdrop" class="modal-backdrop" hidden>
+          <div class="modal-sheet delete-char-sheet" role="dialog" aria-modal="true" aria-labelledby="delete-char-modal-title">
+            <header class="modal-header">
+              <h2 id="delete-char-modal-title" class="delete-char-modal-heading">
+                <img class="px-icon px-icon-sm" data-px-icon="warning" alt="" draggable="false" />
+                Delete Character?
+              </h2>
+              <button id="delete-char-close" class="modal-close" type="button" aria-label="Close">Close</button>
+            </header>
+            <div class="modal-body delete-char-body">
+              <div class="delete-char-summary">
+                <strong id="delete-char-name" class="delete-char-name">Hero</strong>
+                <span id="delete-char-meta" class="delete-char-meta">Lv.1 Knight • Slot #1</span>
+              </div>
+              <p class="delete-char-warn">
+                Permanently removes this hero and all equipped items &amp; inventory they carry. This cannot be undone.
+              </p>
+              <div class="delete-char-actions">
+                <button type="button" id="btn-delete-char-cancel" class="btn-secondary">Cancel</button>
+                <button type="button" id="btn-delete-char-confirm" class="btn-danger">
+                  <img class="px-icon px-icon-xs" data-px-icon="delete_cross" alt="" draggable="false" />
+                  <span>Delete Hero</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <!-- Live Game Screen -->
@@ -498,7 +533,7 @@
               aria-expanded="false"
               hidden
             >
-              <span class="hud-feel-icon" aria-hidden="true">⚔</span>
+              <img class="px-icon px-icon-xs hud-feel-icon" data-px-icon="sword_cross" alt="" draggable="false" />
               <span id="hud-feel-label">New Feel</span>
             </button>
 

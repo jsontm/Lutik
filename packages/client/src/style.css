@@ -27414,15 +27414,16 @@ body.keyboard-open .rpg-window {
 }
 
 .char-stage-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 22px;
   height: 22px;
+  padding: 0;
   border: 1px solid #63533f;
   border-radius: 4px;
   background: linear-gradient(180deg, #3c3227 0%, #261f18 100%);
   color: #ffe39b;
-  font-size: 0.86rem;
-  font-weight: 700;
-  line-height: 1;
   cursor: pointer;
 }
 
@@ -27443,13 +27444,16 @@ body.keyboard-open .rpg-window {
   position: absolute;
   top: 48%;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 44px;
+  padding: 0;
   border-radius: 5px;
   border: 1.5px solid #8a724d;
   background: linear-gradient(180deg, rgba(48, 39, 29, 0.86) 0%, rgba(24, 19, 15, 0.9) 100%);
   color: #ffe298;
-  font-size: 0.9rem;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
   transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
@@ -27915,9 +27919,17 @@ body.keyboard-open .rpg-window {
   flex: 1;
   min-width: 0;
   padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.char-insp-enter-btn .px-icon {
+  flex-shrink: 0;
 }
 
 .char-dock-delete-btn {
@@ -27927,22 +27939,83 @@ body.keyboard-open .rpg-window {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.96rem;
 }
 
-.char-dock-actions .char-delete-confirm-inline {
-  width: 100%;
-  display: flex;
+.char-dock-delete-btn .px-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.char-util-music:not(.active) .lobby-music-note,
+.lobby-music-btn:not(.active) .lobby-music-note {
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+
+#btn-back-to-roster {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
 }
 
-.char-dock-actions .char-delete-confirm-label {
-  font-size: 0.72rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Themed Delete Character Confirmation Modal */
+.delete-char-sheet {
+  max-width: 390px;
+}
+
+.delete-char-modal-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #f8b4ac;
+}
+
+.delete-char-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.delete-char-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(196, 102, 92, 0.48);
+  background: rgba(24, 15, 13, 0.85);
+}
+
+.delete-char-name {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--gold-bright);
+}
+
+.delete-char-meta {
+  font-size: 0.74rem;
+  color: #d6c8b2;
+}
+
+.delete-char-warn {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #e4d4be;
+}
+
+.delete-char-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 8px;
+}
+
+.delete-char-actions .btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 /* Floating roster notice/error banners contained in upper sky of stage viewport */
@@ -28327,7 +28400,29 @@ body.keyboard-open .rpg-window {
     min-height: 38px;
     height: 38px;
     width: 38px;
-    font-size: 0.84rem;
+  }
+
+  .char-dock-delete-btn .px-icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .delete-char-sheet {
+    max-width: 360px;
+  }
+
+  .delete-char-body {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .delete-char-summary {
+    padding: 7px 9px;
+  }
+
+  .delete-char-warn {
+    font-size: 0.72rem;
+    line-height: 1.35;
   }
 
   .char-stage-viewport > #roster-error,

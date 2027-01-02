@@ -308,6 +308,12 @@ const createCharError = document.getElementById('create-char-error')!;
 
 const accountSettingsBackdrop = document.getElementById('account-settings-backdrop')!;
 const settingsModalClose = document.getElementById('settings-modal-close') as HTMLButtonElement;
+const deleteCharBackdrop = document.getElementById('delete-char-backdrop')!;
+const deleteCharClose = document.getElementById('delete-char-close') as HTMLButtonElement;
+const deleteCharName = document.getElementById('delete-char-name')!;
+const deleteCharMeta = document.getElementById('delete-char-meta')!;
+const btnDeleteCharCancel = document.getElementById('btn-delete-char-cancel') as HTMLButtonElement;
+const btnDeleteCharConfirm = document.getElementById('btn-delete-char-confirm') as HTMLButtonElement;
 const settingsEmail = document.getElementById('settings-email')!;
 const settingsProviders = document.getElementById('settings-providers')!;
 const settingsRealmMode = document.getElementById('settings-realm-mode')!;
@@ -3626,6 +3632,9 @@ function showLobbyView(view: 'login' | 'characters' | 'create'): void {
   viewLogin.hidden = view !== 'login';
   viewCharacters.hidden = view !== 'characters';
   viewCreateCharacter.hidden = view !== 'create';
+  if (view !== 'characters') {
+    closeDeleteCharacterModal(true);
+  }
   authScreen.classList.toggle('is-char-select-screen', view === 'characters');
   authCard.classList.toggle('is-char-select', view === 'characters');
   authCard.classList.toggle('is-create-char', view === 'create');
@@ -3790,6 +3799,7 @@ const LEGAL_DOC_META: Record<LegalDocType, { title: string; path: string; html: 
 
 let activeLegalDoc: LegalDocType = 'terms';
 let pendingDeleteCharId: string | null = null;
+let pendingDeleteChar: CharacterSlotSummary | null = null;
 let pendingPlaytestResetConfirm = false;
 let playtestResetConfirmTimer: number | null = null;
 let reportModalTargetName = '';
@@ -4203,6 +4213,35 @@ function setupLobbyEvents(): void {
     }
   });
 
+  deleteCharClose.addEventListener('click', () => {
+    closeDeleteCharacterModal();
+  });
+
+  btnDeleteCharCancel.addEventListener('click', () => {
+    closeDeleteCharacterModal();
+  });
+
+  deleteCharBackdrop.addEventListener('pointerdown', (ev) => {
+    if (ev.target === deleteCharBackdrop) {
+      ev.preventDefault();
+      closeDeleteCharacterModal();
+    }
+  });
+
+  btnDeleteCharConfirm.addEventListener('click', () => {
+    const ch = pendingDeleteChar;
+    if (!ch) {
+      closeDeleteCharacterModal(true);
+      return;
+    }
+    btnDeleteCharConfirm.disabled = true;
+    const labelSpan = btnDeleteCharConfirm.querySelector('span');
+    if (labelSpan) labelSpan.textContent = 'Deleting...';
+    void handleDeleteCharacter(ch).finally(() => {
+      closeDeleteCharacterModal(true);
+    });
+  });
+
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
       if (!playerReportBackdrop.hidden) {
@@ -4211,6 +4250,10 @@ function setupLobbyEvents(): void {
       }
       if (!legalDocBackdrop.hidden) {
         closeLegalDocModal();
+        return;
+      }
+      if (!deleteCharBackdrop.hidden) {
+        closeDeleteCharacterModal();
         return;
       }
       if (!accountSettingsBackdrop.hidden) {
@@ -4316,6 +4359,7 @@ function setupLobbyEvents(): void {
       authScreen.hidden ||
       lobbyActiveView !== 'characters' ||
       !accountSettingsBackdrop.hidden ||
+      !deleteCharBackdrop.hidden ||
       !legalDocBackdrop.hidden ||
       !activeSession
     ) {
@@ -4446,6 +4490,39 @@ function closeAccountSettingsModal(): void {
   btnConfirmDeleteAccount.disabled = true;
 }
 
+function openDeleteCharacterModal(ch: CharacterSlotSummary): void {
+  pendingDeleteChar = ch;
+  pendingDeleteCharId = ch.id;
+  const cls = CLASS_DEFS[ch.classId] ?? CLASS_DEFS.knight;
+  const jobLabel = getPlayerJobDisplayName({
+    classId: ch.classId,
+    jobTier: ch.jobTier,
+    subClass: ch.subClass ?? null
+  });
+  const jobDisplay = (ch.jobTier ?? 0) === 0 ? `${jobLabel} (${cls.name})` : jobLabel;
+  deleteCharName.textContent = ch.guildTag ? `${ch.name} [${ch.guildTag}]` : ch.name;
+  deleteCharMeta.textContent = `Lv.${ch.level} ${jobDisplay} • Slot #${ch.slotIndex + 1} • ${ch.zoneName}`;
+  btnDeleteCharConfirm.disabled = false;
+  const labelSpan = btnDeleteCharConfirm.querySelector('span');
+  if (labelSpan) labelSpan.textContent = 'Delete Hero';
+  if (deleteCharBackdrop.hidden) {
+    audio.playMenuOpen('window');
+  }
+  deleteCharBackdrop.hidden = false;
+}
+
+function closeDeleteCharacterModal(silent = false): void {
+  if (!silent && !deleteCharBackdrop.hidden) {
+    audio.playMenuClose('window');
+  }
+  deleteCharBackdrop.hidden = true;
+  pendingDeleteChar = null;
+  pendingDeleteCharId = null;
+  btnDeleteCharConfirm.disabled = false;
+  const labelSpan = btnDeleteCharConfirm.querySelector('span');
+  if (labelSpan) labelSpan.textContent = 'Delete Hero';
+}
+
 function renderCharacterSelect(): void {
   if (!activeSession) return;
   ensureLobbyStages();
@@ -4568,7 +4645,7 @@ function renderCharacterSelect(): void {
     const createBtn = document.createElement('button');
     createBtn.type = 'button';
     createBtn.className = 'btn-primary char-insp-enter-btn';
-    createBtn.textContent = `+ Create Hero (Slot #${selectedSlot + 1})`;
+    createBtn.innerHTML = `${pixelIconHtml('plus_crest', 'px-icon-sm')}<span>Create Hero (Slot #${selectedSlot + 1})</span>`;
     createBtn.addEventListener('click', () => openCreateHeroForSlot(selectedSlot));
     if (charDockActions) {
       charDockActions.appendChild(createBtn);
@@ -4685,69 +4762,38 @@ function renderCharacterSelect(): void {
 
   charInspectorCard.append(headEl, xpWrap, statsGrid, coreRow, gearList, metaRow);
 
-  // 3. Docked bottom-right primary Enter Realm + compact Delete/Confirm controls
+  // 3. Docked bottom-right primary Enter Realm + custom pixel-art Delete Hero trigger
   const dockHost = charDockActions ?? charInspectorCard;
-  if (pendingDeleteCharId === selectedChar.id) {
-    const confirmWrap = document.createElement('div');
-    confirmWrap.className = 'char-delete-confirm-inline';
-
-    const confirmLabel = document.createElement('span');
-    confirmLabel.className = 'char-delete-confirm-label';
-    confirmLabel.textContent = `Delete ${selectedChar.name}?`;
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.type = 'button';
-    cancelBtn.className = 'btn-secondary btn-xs';
-    cancelBtn.textContent = 'Cancel';
-    cancelBtn.addEventListener('click', () => {
-      pendingDeleteCharId = null;
-      renderCharacterSelect();
+  const playIconHtml = pixelIconHtml('play_crest', 'px-icon-sm');
+  const playBtn = document.createElement('button');
+  playBtn.type = 'button';
+  playBtn.className = 'btn-primary char-insp-enter-btn';
+  playBtn.innerHTML = `${playIconHtml}<span>Enter Realm</span>`;
+  playBtn.addEventListener('click', () => {
+    closeDeleteCharacterModal(true);
+    pendingStarfallIntroCharId = null;
+    playBtn.disabled = true;
+    playBtn.innerHTML = `${playIconHtml}<span>Entering Realm...</span>`;
+    audio.playEnterWorld();
+    hapticTap(true);
+    void enterWorldWithCharacter(selectedChar).catch((err) => {
+      showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+      playBtn.disabled = false;
+      playBtn.innerHTML = `${playIconHtml}<span>Enter Realm</span>`;
     });
+  });
 
-    const confirmBtn = document.createElement('button');
-    confirmBtn.type = 'button';
-    confirmBtn.className = 'btn-danger btn-xs';
-    confirmBtn.textContent = 'Confirm';
-    confirmBtn.addEventListener('click', () => {
-      confirmBtn.disabled = true;
-      confirmBtn.textContent = 'Deleting...';
-      void handleDeleteCharacter(selectedChar);
-    });
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'btn-danger char-dock-delete-btn';
+  delBtn.title = `Delete ${selectedChar.name}`;
+  delBtn.setAttribute('aria-label', `Delete ${selectedChar.name}`);
+  delBtn.innerHTML = pixelIconHtml('delete_cross', 'px-icon-sm');
+  delBtn.addEventListener('click', () => {
+    openDeleteCharacterModal(selectedChar);
+  });
 
-    confirmWrap.append(confirmLabel, cancelBtn, confirmBtn);
-    dockHost.appendChild(confirmWrap);
-  } else {
-    const playBtn = document.createElement('button');
-    playBtn.type = 'button';
-    playBtn.className = 'btn-primary char-insp-enter-btn';
-    playBtn.textContent = '▶ Enter Realm';
-    playBtn.addEventListener('click', () => {
-      pendingDeleteCharId = null;
-      pendingStarfallIntroCharId = null;
-      playBtn.disabled = true;
-      playBtn.textContent = 'Entering Realm...';
-      audio.playEnterWorld();
-      hapticTap(true);
-      void enterWorldWithCharacter(selectedChar).catch((err) => {
-        showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
-        playBtn.disabled = false;
-        playBtn.textContent = '▶ Enter Realm';
-      });
-    });
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'btn-danger char-dock-delete-btn';
-    delBtn.title = `Delete ${selectedChar.name}`;
-    delBtn.setAttribute('aria-label', `Delete ${selectedChar.name}`);
-    delBtn.innerHTML = '<span aria-hidden="true">🗑</span>';
-    delBtn.addEventListener('click', () => {
-      pendingDeleteCharId = selectedChar.id;
-      renderCharacterSelect();
-    });
-
-    dockHost.append(playBtn, delBtn);
-  }
+  dockHost.append(playBtn, delBtn);
 }
 
 async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {

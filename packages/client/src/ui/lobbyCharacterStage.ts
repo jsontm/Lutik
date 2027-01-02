@@ -177,8 +177,9 @@ export function computeFallbackSlotStats(ch: CharacterSlotSummary): CharacterSlo
 
 /**
  * Resolves the best default slot index when the character roster loads or changes:
- * preserves `prevSelectedSlot` if valid & occupied, otherwise focuses the most recently
- * played character (or highest level on ties), falling back to slot 0 if roster is empty.
+ * preserves an explicit `prevSelectedSlot` (occupied or empty) when in range,
+ * otherwise focuses the most recently played character (or highest level on ties),
+ * falling back to slot 0 if the roster is empty.
  */
 export function resolveStageSelectionAfterRosterChange(
   characters: CharacterSlotSummary[],
@@ -187,9 +188,7 @@ export function resolveStageSelectionAfterRosterChange(
 ): number {
   const safeMax = Math.max(1, maxSlots);
   if (prevSelectedSlot !== null && prevSelectedSlot >= 0 && prevSelectedSlot < safeMax) {
-    if (characters.some((c) => c.slotIndex === prevSelectedSlot)) {
-      return prevSelectedSlot;
-    }
+    return prevSelectedSlot;
   }
   if (characters.length === 0) return 0;
   const sorted = [...characters].sort(

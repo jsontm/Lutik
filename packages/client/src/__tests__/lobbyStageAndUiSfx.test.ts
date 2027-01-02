@@ -203,8 +203,11 @@ describe('OSMS UI & Menu SFX Suite + MapleStory-Style Character Select Stage', (
 
     // Defaults to most recently played character (slot 2)
     expect(resolveStageSelectionAfterRosterChange(roster, 5, null)).toBe(2);
-    // Preserves explicit selection if still occupied
+    // Preserves explicit selection (occupied OR empty slot so players can create a hero there)
     expect(resolveStageSelectionAfterRosterChange(roster, 5, 4)).toBe(4);
+    expect(resolveStageSelectionAfterRosterChange(roster, 5, 1)).toBe(1);
+    // Out-of-range previous slot snaps back to most recently played hero
+    expect(resolveStageSelectionAfterRosterChange(roster, 5, 9)).toBe(2);
     // Empty roster selects slot 0
     expect(resolveStageSelectionAfterRosterChange([], 5, null)).toBe(0);
 
@@ -240,5 +243,58 @@ describe('OSMS UI & Menu SFX Suite + MapleStory-Style Character Select Stage', (
     expect(computeAdaptiveStageHeight(492, 312)).toBe(393); // iPhone 15/16 Pro landscape stage box
     expect(computeAdaptiveStageHeight(360, 300)).toBe(STAGE_MAX_LOGICAL_HEIGHT); // Clamped on narrow/tall box
     expect(computeAdaptiveStageHeight(800, 300)).toBe(STAGE_MIN_LOGICAL_HEIGHT); // Clamped on ultrawide box
+  });
+
+  it('renders custom 16x16 pixel-art icons for Enter Realm, Delete, Stage Arrows, Music, and Create Hero without stock emojis', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+
+    let drawnRects = 0;
+    const makeMockCanvas = () => {
+      const data = new Uint8ClampedArray(16 * 16 * 4);
+      const ctx = {
+        fillStyle: '#000',
+        imageSmoothingEnabled: false,
+        fillRect(x: number, y: number, w: number, h: number) {
+          drawnRects += 1;
+          for (let py = Math.max(0, Math.floor(y)); py < Math.min(16, Math.ceil(y + h)); py++) {
+            for (let px = Math.max(0, Math.floor(x)); px < Math.min(16, Math.ceil(x + w)); px++) {
+              data[(py * 16 + px) * 4 + 3] = 255;
+            }
+          }
+        },
+        drawImage() {},
+        getImageData: () => ({ data }),
+        putImageData() {}
+      };
+      return {
+        width: 16,
+        height: 16,
+        getContext: () => ctx,
+        toDataURL: () => 'data:image/png;base64,MOCK'
+      };
+    };
+
+    vi.stubGlobal('document', { createElement: () => makeMockCanvas() });
+    const { getPixelIconCanvas, pixelIconHtml } = await import('../ui/pixelIcons');
+    const keys = ['play_crest', 'delete_cross', 'arrow_left', 'arrow_right', 'music_note', 'plus_crest'] as const;
+
+    for (const key of keys) {
+      const before = drawnRects;
+      const canvas = getPixelIconCanvas(key);
+      expect(canvas.width).toBe(16);
+      expect(canvas.height).toBe(16);
+      expect(drawnRects).toBeGreaterThan(before);
+      expect(pixelIconHtml(key, 'px-icon-sm')).toContain('data:image/png;base64,MOCK');
+    }
+
+    const indexHtml = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
+    const mainTs = readFileSync(resolve(__dirname, '../main.ts'), 'utf8');
+    expect(mainTs).not.toContain('🗑');
+    expect(mainTs).not.toContain('▶ Enter Realm');
+    expect(indexHtml).toContain('data-px-icon="arrow_left"');
+    expect(indexHtml).toContain('data-px-icon="arrow_right"');
+    expect(indexHtml).toContain('data-px-icon="music_note"');
+    expect(indexHtml).toContain('id="delete-char-backdrop"');
   });
 });
