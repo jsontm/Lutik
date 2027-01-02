@@ -198,6 +198,7 @@ import {
   clearBankMultiSelection,
   DEFAULT_KEYBINDS,
   dismissEquipTooltip,
+  focusWorldMapCurrentZone,
   focusWorldMapZone,
   getModalTitle,
   isEquipTooltipOpen,
@@ -5488,6 +5489,7 @@ const joystick = new DynamicJoystick({
         if (openWindows.has('world_map')) {
           closeGameWindow('world_map');
         } else {
+          if (selfPlayer) focusWorldMapCurrentZone(selfPlayer.zoneId);
           openGameModal('world_map');
         }
         break;

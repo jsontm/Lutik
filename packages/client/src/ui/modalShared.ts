@@ -2192,6 +2192,35 @@ export function focusWorldMapZone(zoneId: string): void {
   }
 }
 
+export function focusWorldMapCurrentZone(zoneId: string): void {
+  const normalized = getParentOverworldZone(zoneId);
+  let targetZoneId = WORLD_MAP_ZONE_MAP[normalized] ? normalized : '';
+  if (!targetZoneId) {
+    if (zoneId.startsWith('pq_ashen_citadel_raid') && WORLD_MAP_ZONE_MAP.ashen_citadel) {
+      targetZoneId = 'ashen_citadel';
+    } else if (zoneId.startsWith('pq_ironfang_warfront') && WORLD_MAP_ZONE_MAP.ironfang_fortress) {
+      targetZoneId = 'ironfang_fortress';
+    } else {
+      targetZoneId = 'valenhold';
+    }
+  }
+  const reg = getRegionForZoneId(targetZoneId);
+  modalUiState.worldMapLayer = 'zone';
+  modalUiState.worldMapRegionId = reg.id;
+  modalUiState.worldMapZoneViewId = targetZoneId;
+  modalUiState.selectedWorldMapZoneId = targetZoneId;
+  modalUiState.selectedWorldMapRegionId = null;
+  modalUiState.pendingFocusWorldMapTooltip = false;
+  modalUiState.locatedFriendName = null;
+  modalUiState.worldMapSubAreaHighlight = null;
+  modalUiState.worldMapSearchOpen = false;
+  modalUiState.worldMapZoom = 1;
+  modalUiState.worldMapFocusX = 0.5;
+  modalUiState.worldMapFocusY = 0.5;
+  modalUiState.worldMapScrollLeft = 0;
+  modalUiState.worldMapScrollTop = 0;
+}
+
 export function locateFriendOnWorldMap(friendName: string, zoneId?: string | null): void {
   modalUiState.locatedFriendName = friendName;
   modalUiState.selectedWorldMapRegionId = null;

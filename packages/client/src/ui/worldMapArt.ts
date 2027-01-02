@@ -335,7 +335,16 @@ function getZoneBiomePalette(zoneId: string): ZoneBiomePalette {
       treeStyle: 'palm'
     };
   }
-  if (id.includes('obsidian') || id.includes('caldera') || id.includes('ashen') || id.includes('ruins')) {
+  if (
+    id.includes('obsidian') ||
+    id.includes('caldera') ||
+    id.includes('ashen') ||
+    id.includes('ruins') ||
+    id.includes('vanguard_camp') ||
+    id.includes('cinder') ||
+    id.includes('foundry') ||
+    id.includes('slag')
+  ) {
     return {
       kind: 'volcanic',
       paperInner: '#e4d3b8',
@@ -356,7 +365,15 @@ function getZoneBiomePalette(zoneId: string): ZoneBiomePalette {
       treeStyle: 'scorched'
     };
   }
-  if (id.includes('crypt') || id.includes('depths') || id.includes('catacomb') || id.includes('tomb') || id.includes('void')) {
+  if (
+    id.includes('crypt') ||
+    id.includes('depths') ||
+    id.includes('catacomb') ||
+    id.includes('tomb') ||
+    id.includes('void') ||
+    id.includes('bonechill') ||
+    id.includes('ironfang_fortress')
+  ) {
     return {
       kind: 'crypt',
       paperInner: '#e1d4bb',

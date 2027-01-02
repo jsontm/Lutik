@@ -1979,7 +1979,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     modalUiState.worldMapInteracting = active;
   };
 
-  const getActiveLayer = (): AtlasLayerId => modalUiState.worldMapLayer ?? 'region';
+  const getActiveLayer = (): AtlasLayerId => modalUiState.worldMapLayer ?? 'continent';
 
   const getLayerMaxScale = (layer: AtlasLayerId): number => {
     if (layer === 'continent') return MAX_CONTINENT_PRE_SWAP_SCALE;
@@ -2277,7 +2277,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const effectiveMapZoneId = normalizeOverworldZoneId(player.zoneId);
     const currentRegion = getRegionForZoneId(effectiveMapZoneId);
     if (!modalUiState.worldMapLayer) {
-      modalUiState.worldMapLayer = 'region';
+      modalUiState.worldMapLayer = 'continent';
       modalUiState.worldMapRegionId = currentRegion.id;
       modalUiState.worldMapZoneViewId = WORLD_MAP_ZONE_MAP[effectiveMapZoneId] ? effectiveMapZoneId : 'valenhold';
     }
