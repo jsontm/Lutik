@@ -57,7 +57,7 @@ Parameters:
     Type: String
     Default: '10'
     AllowedValues: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
-    Description: Highest live Era unlocked on this realm (1 for v0.1 Lv.20 TestFlight, 2 for v1.0 Lv.40 MVP, up to 10).
+    Description: Highest live Era region unlocked on this realm (default 10 = all regions open; never caps character or skill levels).
 
   EcsDesiredCount:
     Type: Number

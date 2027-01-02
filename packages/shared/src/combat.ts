@@ -494,26 +494,21 @@ export function rollMonsterDamage(
   return Math.max(1, Math.round(mitigated * variance));
 }
 
-export function grantSkillXp(
-  skill: SkillProgress,
-  amount: number,
-  maxLevel: number = MAX_SKILL_LEVEL
-): boolean {
-  const effectiveCap = Math.max(1, Math.min(MAX_SKILL_LEVEL, Math.floor(maxLevel || MAX_SKILL_LEVEL)));
-  if (skill.level >= effectiveCap) {
+export function grantSkillXp(skill: SkillProgress, amount: number): boolean {
+  if (skill.level >= MAX_SKILL_LEVEL) {
     skill.xp = 0;
     skill.xpToNext = 0;
     return false;
   }
   let leveledUp = false;
   skill.xp += amount;
-  while (skill.level < effectiveCap && skill.xp >= skill.xpToNext && skill.xpToNext > 0) {
+  while (skill.level < MAX_SKILL_LEVEL && skill.xp >= skill.xpToNext && skill.xpToNext > 0) {
     skill.xp -= skill.xpToNext;
     skill.level += 1;
     skill.xpToNext = skillXpForNext(skill.level);
     leveledUp = true;
   }
-  if (skill.level >= effectiveCap) {
+  if (skill.level >= MAX_SKILL_LEVEL) {
     skill.xp = 0;
     skill.xpToNext = 0;
   }
@@ -522,18 +517,16 @@ export function grantSkillXp(
 
 export function grantCharacterXp(
   player: PlayerState,
-  amount: number,
-  maxLevel: number = MAX_CHARACTER_LEVEL
+  amount: number
 ): { leveledUp: boolean; levelsGained: number; hitCap: boolean } {
-  const effectiveCap = Math.max(1, Math.min(MAX_CHARACTER_LEVEL, Math.floor(maxLevel || MAX_CHARACTER_LEVEL)));
-  if (player.level >= effectiveCap) {
+  if (player.level >= MAX_CHARACTER_LEVEL) {
     player.xp = 0;
     player.xpToNext = 0;
     return { leveledUp: false, levelsGained: 0, hitCap: false };
   }
   let levelsGained = 0;
   player.xp += amount;
-  while (player.level < effectiveCap && player.xp >= player.xpToNext && player.xpToNext > 0) {
+  while (player.level < MAX_CHARACTER_LEVEL && player.xp >= player.xpToNext && player.xpToNext > 0) {
     player.xp -= player.xpToNext;
     player.level += 1;
     player.xpToNext = xpForNextLevel(player.level);
@@ -541,8 +534,8 @@ export function grantCharacterXp(
     player.unspentSp = (player.unspentSp ?? 0) + SP_PER_LEVEL;
     levelsGained += 1;
   }
-  const hitCap = levelsGained > 0 && player.level >= effectiveCap;
-  if (player.level >= effectiveCap) {
+  const hitCap = levelsGained > 0 && player.level >= MAX_CHARACTER_LEVEL;
+  if (player.level >= MAX_CHARACTER_LEVEL) {
     player.xp = 0;
     player.xpToNext = 0;
   }

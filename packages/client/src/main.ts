@@ -3733,7 +3733,7 @@ async function refreshServerConfigAndGoogleUi(): Promise<void> {
     const cfg = await fetchServerConfig(baseUrl);
     serverPublicConfig = cfg;
     liveRealmMaxEra = normalizeMaxLiveEra(cfg.maxLiveEra);
-    const eraTag = liveRealmMaxEra < DEFAULT_MAX_LIVE_ERA ? ` • Era ${liveRealmMaxEra} (Lv.${liveRealmMaxEra * 20} Cap)` : '';
+    const eraTag = liveRealmMaxEra < DEFAULT_MAX_LIVE_ERA ? ` • Era ${liveRealmMaxEra}` : '';
     serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online${eraTag})`;
 
     let anySocialEnabled = false;

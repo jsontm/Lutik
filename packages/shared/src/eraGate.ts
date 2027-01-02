@@ -1,3 +1,4 @@
+import { MAX_CHARACTER_LEVEL } from './combat.js';
 import { WORLD_MAP_REGION_MAP, WORLD_MAP_ZONE_MAP, type WorldMapRegionDef } from './worldMap.js';
 import { getParentOverworldZone, isTutorialZoneId } from './zoneMetadata.js';
 
@@ -5,9 +6,9 @@ export const MIN_LIVE_ERA = 1;
 export const MAX_ERA_COUNT = 10;
 export const LEVELS_PER_ERA = 20;
 /**
- * Default live Era cap for development & automated test suites (all 10 Eras open).
- * Production realms can set `LUTIK_MAX_LIVE_ERA=1` (v0.1 TestFlight, Lv.20 cap),
- * `2` (v0.5/v1.0 App Store MVP, Lv.40 cap), or `3..10` as seasonal expansions launch.
+ * Default live Era setting for realms (all 10 Eras open).
+ * `LUTIK_MAX_LIVE_ERA` controls only optional Frontier Zone Gates for unfinished future regions
+ * and NEVER caps character or skill leveling (which always progress freely to Lv.200).
  */
 export const DEFAULT_MAX_LIVE_ERA = MAX_ERA_COUNT;
 
@@ -21,8 +22,11 @@ export function normalizeMaxLiveEra(raw?: unknown): number {
   return whole;
 }
 
-export function getMaxLevelForEra(maxLiveEra: number): number {
-  return normalizeMaxLiveEra(maxLiveEra) * LEVELS_PER_ERA;
+/**
+ * Character & skill levels are never artificially capped by Era — always returns MAX_CHARACTER_LEVEL (200).
+ */
+export function getMaxLevelForEra(_maxLiveEra?: number): number {
+  return MAX_CHARACTER_LEVEL;
 }
 
 export function getEraForLevel(level: number): number {
@@ -71,18 +75,18 @@ export function isRegionOpenInLiveEra(
 
 export function getEraSealedNotice(zoneId: string, maxLiveEra: number): string {
   const liveEra = normalizeMaxLiveEra(maxLiveEra);
-  const liveCap = getMaxLevelForEra(liveEra);
   const parentZoneId = getParentOverworldZone(zoneId);
   const zoneMeta = WORLD_MAP_ZONE_MAP[parentZoneId];
   const targetEra = getZoneEra(parentZoneId);
   const regionMeta = zoneMeta ? WORLD_MAP_REGION_MAP[zoneMeta.regionId] : undefined;
   const placeName = zoneMeta?.name ?? regionMeta?.name ?? 'This region';
-  return `Frontier Gate Sealed! ${placeName} (Era ${targetEra}) opens in a future Expansion — this realm is currently capped at Era ${liveEra} (Lv.${liveCap}).`;
+  const liveLabel = liveEra === 1 ? 'Era 1' : `Eras 1–${liveEra}`;
+  return `Frontier Gate Sealed! ${placeName} (Era ${targetEra}) opens in a future Expansion — ${liveLabel} currently open.`;
 }
 
 export function getActivitySealedNotice(activityName: string, requiredLevel: number, maxLiveEra: number): string {
   const liveEra = normalizeMaxLiveEra(maxLiveEra);
-  const liveCap = getMaxLevelForEra(liveEra);
   const targetEra = getEraForLevel(requiredLevel);
-  return `Sealed Until Era ${targetEra}! ${activityName} (Lv.${requiredLevel}+) opens in a future Expansion — this realm is currently capped at Era ${liveEra} (Lv.${liveCap}).`;
+  const liveLabel = liveEra === 1 ? 'Era 1' : `Eras 1–${liveEra}`;
+  return `Sealed Until Era ${targetEra}! ${activityName} (Lv.${requiredLevel}+) opens in a future Expansion — ${liveLabel} currently open.`;
 }
