@@ -57,7 +57,9 @@ export function resolveKitchenStationTheme(
   if (isIndoor || zoneId === 'valenhold_hall' || nodeId === 'kitchen_valenhold_tavern') return 'valenhold_tavern';
   if (stationTier >= 2) {
     if (zoneId === 'tutorial_grove' || nodeId === 'campfire_tutorial_grove') return 'starfall_hearth';
-    if (zoneId === 'valenhold' || nodeId === 'campfire_valenhold') return 'valenhold_plaza';
+    if (zoneId === 'valenhold' || zoneId === 'frontier_outpost' || nodeId === 'campfire_valenhold' || nodeId === 'campfire_frontier_plaza') {
+      return 'valenhold_plaza';
+    }
     if (zoneId === 'mirrorlake' || nodeId === 'campfire_mirrorlake') return 'mirrorlake_smokehouse';
     if (zoneId === 'whisperwood' || nodeId === 'campfire_whisperwood') return 'whisperwood_camp';
     if (zoneId === 'starlight_cove' || nodeId === 'campfire_starlight_cove') return 'starlight_pavilion';

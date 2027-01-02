@@ -156,7 +156,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   goblin_outpost: {
     id: 'goblin_outpost',
     name: 'Goblin Outpost',
-    subtitle: 'Era 2 Raider Stockade • Lv. 21–30 Goblin Footmen & Raiders',
+    subtitle: 'Era 2 Raider Stockade • Lv. 21–30 Goblin Footmen, Bruisers, Shamans & Raiders',
     isSafeZone: false,
     isInterior: false,
     npcs: [
@@ -164,10 +164,46 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'board_goblin_outpost', name: 'Outpost Bounty Board', role: 'quest_board' }
     ]
   },
+  frontier_outpost: {
+    id: 'frontier_outpost',
+    name: 'Frontier Bastion',
+    subtitle: 'Era 2 Forward Garrison Hub (Safe) • Vault, Master Foundry, Mess Hall & Warfront Command',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [
+      { id: 'npc_frontier_healer', name: 'Sister Lydia', role: 'healer' },
+      { id: 'npc_frontier_pq_guide', name: 'Sergeant Torv', role: 'pq_guide' },
+      { id: 'npc_frontier_archivist', name: 'Archivist Mira', role: 'librarian' }
+    ]
+  },
+  ironfang_timberlands: {
+    id: 'ironfang_timberlands',
+    name: 'Ironfang Timberlands',
+    subtitle: 'Era 2 Frontier Wilds • Lv. 22–30 Direwolves, Grizzlies, Bruisers, Sappers & Rich Timber/Ore',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_tracker_halen', name: 'Tracker Halen', role: 'explorer' }]
+  },
+  bonechill_barrows: {
+    id: 'bonechill_barrows',
+    name: 'Bonechill Barrows',
+    subtitle: 'Era 2 Mist-Shrouded Tombs • Lv. 31–38 Barrow Ghouls, Wraiths, Necromancers & Gargoyles',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_gravewarden_orla', name: 'Gravewarden Orla', role: 'explorer' }]
+  },
+  ironfang_fortress: {
+    id: 'ironfang_fortress',
+    name: 'Ironfang Fortress',
+    subtitle: 'Era 2 Apex Siege Keep • Lv. 33–40 Elites & Warlord Krag World Boss Arena (Lv. 36)',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_siegebreaker_garrik', name: 'Siege-Breaker Garrik', role: 'explorer' }]
+  },
   sunken_catacombs: {
     id: 'sunken_catacombs',
     name: 'Sunken Catacombs',
-    subtitle: 'Era 2 Undead Crypts • Lv. 31–40 Skeleton Swordsmen, Crypt Guards & Archers',
+    subtitle: 'Era 2 Undead Crypts • Lv. 31–40 Skeleton Swordsmen, Wraiths, Necromancers & Bone Archers',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -423,6 +459,57 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: false,
     isInterior: true,
     npcs: []
+  },
+  frontier_outpost_barracks: {
+    id: 'frontier_outpost_barracks',
+    name: 'Bastion Command Hall & Vault',
+    subtitle: 'Frontier Garrison Vault & War Room • Speak with Vaultkeeper Holt or Marshal Vance',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [
+      { id: 'npc_frontier_banker', name: 'Vaultkeeper Holt', role: 'banker' },
+      { id: 'npc_marshal_vance', name: 'Marshal Vance', role: 'explorer' }
+    ]
+  },
+  frontier_outpost_smithy: {
+    id: 'frontier_outpost_smithy',
+    name: 'Ironfang Field Foundry',
+    subtitle: 'Era 2 Master Foundry (Tier 3) • Mithril Smelting, Boss-Core Masterworks & Gear Enhancing',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_frontier_smith', name: 'Forgemaster Kora', role: 'blacksmith' }]
+  },
+  frontier_outpost_tavern: {
+    id: 'frontier_outpost_tavern',
+    name: 'The Iron Mug Mess Hall',
+    subtitle: 'Frontier Provisioner & Garrison Kitchen (Tier 2) • Potions, Supplies & Hot Rations',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_frontier_merchant', name: 'Quartermaster Bren', role: 'merchant' }]
+  },
+  lair_goblin_war_tunnel: {
+    id: 'lair_goblin_war_tunnel',
+    name: 'Goblin War-Tunnel',
+    subtitle: 'Smoky Sapper Burrow • Lv. 24–28 Ironfang Bruisers, Sappers & Hex-Shamans',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_ironfang_mine: {
+    id: 'lair_ironfang_mine',
+    name: 'Collapsed Ironfang Drift',
+    subtitle: 'Reinforced Raider Mine • Lv. 27–32 Sappers, Siegebreakers & Deep-Drift Broodlings',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_bone_reliquary: {
+    id: 'lair_bone_reliquary',
+    name: 'Sealed Bone Reliquary',
+    subtitle: 'Subterranean Ossuary Sanctum • Lv. 35–40 Wraiths, Necromancers & Ossuary Reavers',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
   }
 };
 
@@ -433,7 +520,10 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_prospector_shaft: 'ironpeak',
   lair_goblin_hut: 'sunbrook_crossing',
   lair_spider_hollow: 'briarwood_thicket',
-  lair_blight_burrow: 'blightwood_glade'
+  lair_blight_burrow: 'blightwood_glade',
+  lair_goblin_war_tunnel: 'goblin_outpost',
+  lair_ironfang_mine: 'ironfang_timberlands',
+  lair_bone_reliquary: 'sunken_catacombs'
 };
 
 /** Maps every enterable building interior (including Valenhold halls, Mirrorlake Boathouse & quest buildings) to its parent overworld zone. */
@@ -452,7 +542,10 @@ export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   valenhold_archery_tower: 'valenhold',
   mirrorlake_boathouse: 'mirrorlake',
   meadows_old_mill: 'meadows',
-  briarwood_chapel: 'briarwood_thicket'
+  briarwood_chapel: 'briarwood_thicket',
+  frontier_outpost_barracks: 'frontier_outpost',
+  frontier_outpost_smithy: 'frontier_outpost',
+  frontier_outpost_tavern: 'frontier_outpost'
 };
 
 /** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */
@@ -526,11 +619,14 @@ export function getZoneSignpostTheme(
     case 'briarwood_thicket':
     case 'blightwood_glade':
     case 'goblin_outpost':
+    case 'frontier_outpost':
+    case 'ironfang_timberlands':
       return 'wood';
     case 'mirrorlake':
       return 'driftwood';
     case 'ruins':
     case 'sunken_catacombs':
+    case 'bonechill_barrows':
     case 'ashen_citadel':
       return 'bone';
     case 'frostpeak_summit':
@@ -538,6 +634,7 @@ export function getZoneSignpostTheme(
       return 'ice';
     case 'ironpeak':
     case 'ironpeak_depths':
+    case 'ironfang_fortress':
       return 'stone';
     case 'sunscorched_dunes':
     case 'mirage_canyon':

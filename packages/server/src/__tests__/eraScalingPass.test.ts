@@ -85,9 +85,9 @@ describe('Era 1–7 (Lv.1–140) Monotonic Map, Monster, Dungeon & Gear Scaling'
     expect(SKILL_PROGRESSION_ERAS[4].regionName).toBe('Frostpeak Reaches');
     expect(SKILL_PROGRESSION_ERAS[6].regionName).toBe('Obsidian Caldera');
 
-    // World Bosses rise strictly from Era 1 (Lv.18) through Era 6 (Lv.118) to Era 7 (Lv.140)
+    // World Bosses rise strictly from Era 1 (Lv.18) through Era 2 (Lv.36) & Era 6 (Lv.118) to Era 7 (Lv.140)
     const wbLevels = WORLD_BOSS_ROTATION.map((b) => b.level);
-    expect(wbLevels).toEqual([18, 56, 78, 98, 118, 140]);
+    expect(wbLevels).toEqual([18, 36, 56, 78, 98, 118, 140]);
 
     // PQs cover Era 1 -> Era 2 -> Era 3 -> Era 4 -> Era 5 -> Era 7 cleanly
     expect(PQ_DEFINITIONS.moonlit_crypt.minLevel).toBe(6);

@@ -48,6 +48,10 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'phylactery_greatsword',
       'phylactery_warbow',
       'phylactery_runestaff',
+      'warlord_ironfang_core',
+      'ironfang_warcleaver',
+      'ironfang_siegebow',
+      'ironfang_hexstaff',
       'ashen_titan_core',
       'ashen_sovereign_blade',
       'ashen_sovereign_bow',
@@ -128,7 +132,8 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'ironpeak_diary_cape',
       'ironpeak_depths_diary_cape',
       'sunbrook_diary_cape',
-      'blightwood_diary_cape'
+      'blightwood_diary_cape',
+      'frontier_bastion_diary_cape'
     ]
   },
   {
@@ -295,6 +300,7 @@ export type DiaryPerkId =
   | 'ironpeak_double_bars'
   | 'ironpeak_depths_mastery'
   | 'blightwood_boss_fortune'
+  | 'frontier_bastion_valor'
   | 'catacombs_undead_ward'
   | 'citadel_siege_prowess'
   | 'dunes_desert_bounty'
@@ -658,6 +664,56 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Claim an Elder Blightwood Heartcore or reach Level 16',
         goal: 1,
         current: (p) => ((p.collectionLog?.blightwood_heartcore ?? 0) > 0 || p.level >= 16 ? 1 : 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_frontier_bastion',
+    zoneId: 'frontier_outpost',
+    name: 'Frontier Bastion & Timberlands Diary',
+    color: '#a3e635',
+    perkId: 'frontier_bastion_valor',
+    perkLabel: '+10% Skilling XP & +8% Boss/PQ Monster Gold permanently',
+    rewardGold: 640,
+    rewardXp: 1950,
+    rewardCapeTemplateId: 'frontier_bastion_diary_cape',
+    tasks: [
+      {
+        id: 'fb_explore',
+        label: 'Discover Frontier Bastion, Ironfang Timberlands & Bonechill Barrows',
+        goal: 3,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('frontier_outpost') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('ironfang_timberlands') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('bonechill_barrows') ? 1 : 0)
+      },
+      {
+        id: 'fb_lair',
+        label: 'Uncover an Era 2 Secret Lair (War-Tunnel, Ironfang Drift, or Bone Reliquary)',
+        goal: 1,
+        current: (p) =>
+          (p.discoveredZones ?? []).includes('lair_goblin_war_tunnel') ||
+          (p.discoveredZones ?? []).includes('lair_ironfang_mine') ||
+          (p.discoveredZones ?? []).includes('lair_bone_reliquary')
+            ? 1
+            : 0
+      },
+      {
+        id: 'fb_slay',
+        label: 'Defeat 12 Ironfang Bruisers, Direwolves, Sappers, or Hex-Shamans',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.goblin_bruiser ?? 0) +
+          (p.bestiaryKills?.frontier_direwolf ?? 0) +
+          (p.bestiaryKills?.ironfang_sapper ?? 0) +
+          (p.bestiaryKills?.goblin_shaman ?? 0)
+      },
+      {
+        id: 'fb_warfront',
+        label: 'Clear the Ironfang Warfront PQ or defeat Warlord Krag',
+        goal: 1,
+        current: (p) =>
+          (p.pqClearsById?.ironfang_warfront ?? 0) > 0 || (p.bestiaryKills?.wb_goblin_warlord ?? 0) > 0 ? 1 : 0
       }
     ]
   },

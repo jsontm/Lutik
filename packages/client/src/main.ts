@@ -1858,7 +1858,14 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     meadows: 'radial-gradient(circle at 50% 45%, rgba(22, 48, 30, 0.44), rgba(8, 14, 10, 0.84))',
     briarwood_thicket: 'radial-gradient(circle at 50% 45%, rgba(18, 44, 24, 0.48), rgba(7, 13, 9, 0.86))',
     goblin_outpost: 'radial-gradient(circle at 50% 45%, rgba(44, 46, 18, 0.48), rgba(11, 12, 7, 0.86))',
+    frontier_outpost: 'radial-gradient(circle at 50% 45%, rgba(56, 40, 22, 0.46), rgba(12, 10, 8, 0.86))',
+    frontier_outpost_barracks: 'radial-gradient(circle at 50% 45%, rgba(62, 32, 24, 0.54), rgba(12, 10, 12, 0.92))',
+    frontier_outpost_smithy: 'radial-gradient(circle at 50% 45%, rgba(76, 36, 16, 0.54), rgba(14, 8, 6, 0.92))',
+    frontier_outpost_tavern: 'radial-gradient(circle at 50% 45%, rgba(64, 42, 20, 0.52), rgba(14, 10, 7, 0.9))',
+    ironfang_timberlands: 'radial-gradient(circle at 50% 45%, rgba(28, 48, 26, 0.48), rgba(8, 13, 9, 0.88))',
     sunken_catacombs: 'radial-gradient(circle at 50% 45%, rgba(46, 36, 54, 0.52), rgba(10, 8, 14, 0.9))',
+    bonechill_barrows: 'radial-gradient(circle at 50% 45%, rgba(34, 46, 66, 0.52), rgba(8, 11, 18, 0.9))',
+    ironfang_fortress: 'radial-gradient(circle at 50% 45%, rgba(74, 24, 20, 0.54), rgba(14, 8, 8, 0.9))',
     whisperwood: 'radial-gradient(circle at 50% 45%, rgba(18, 46, 28, 0.46), rgba(7, 14, 10, 0.86))',
     mirrorlake: 'radial-gradient(circle at 50% 45%, rgba(16, 46, 66, 0.46), rgba(7, 13, 20, 0.86))',
     mirrorlake_boathouse: 'radial-gradient(circle at 50% 45%, rgba(20, 56, 74, 0.54), rgba(7, 14, 20, 0.92))',
@@ -2883,7 +2890,9 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   frontier_bounty_surge: 'caldera_sunblade',
   catacomb_eclipse: 'starlight_stone',
   ashen_warfront_surge: 'citadel_broadsword',
-  starlight_tide_surge: 'astral_tideblade'
+  starlight_tide_surge: 'astral_tideblade',
+  ironfang_warfront_surge: 'ironfang_warcleaver',
+  timberland_iron_boom: 'iron_ore'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;

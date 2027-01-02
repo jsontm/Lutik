@@ -95,6 +95,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
   },
   // Era 2: Frontier Warfront & Crypts (Lv.21–40)
   {
+    monsterTemplateId: 'goblin_bruiser',
+    zoneId: 'ironfang_timberlands',
+    zoneName: 'Ironfang Timberlands',
+    minHeroLevel: 21,
+    minSlayerLevel: 6,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 220,
+    superiorName: 'Ironfang Crusher Chieftain'
+  },
+  {
+    monsterTemplateId: 'goblin_shaman',
+    zoneId: 'ironfang_timberlands',
+    zoneName: 'Ironfang Timberlands',
+    minHeroLevel: 24,
+    minSlayerLevel: 7,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 245,
+    superiorName: 'High Hex-Weaver'
+  },
+  {
     monsterTemplateId: 'goblin_scout',
     zoneId: 'goblin_outpost',
     zoneName: 'Goblin Outpost',
@@ -104,6 +126,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 12,
     xpPerKill: 230,
     superiorName: 'Goblin Warlord'
+  },
+  {
+    monsterTemplateId: 'ironfang_siegebreaker',
+    zoneId: 'ironfang_fortress',
+    zoneName: 'Ironfang Fortress',
+    minHeroLevel: 28,
+    minSlayerLevel: 9,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 285,
+    superiorName: 'Ironfang Battering Juggernaut'
+  },
+  {
+    monsterTemplateId: 'barrow_ghoul',
+    zoneId: 'bonechill_barrows',
+    zoneName: 'Bonechill Barrows',
+    minHeroLevel: 30,
+    minSlayerLevel: 10,
+    minCount: 8,
+    maxCount: 13,
+    xpPerKill: 305,
+    superiorName: 'Barrow Wight Lord'
   },
   {
     monsterTemplateId: 'crypt_skeleton',
@@ -126,6 +170,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 14,
     xpPerKill: 365,
     superiorName: 'Cursed Bone Marksman'
+  },
+  {
+    monsterTemplateId: 'ossuary_reaver',
+    zoneId: 'ironfang_fortress',
+    zoneName: 'Ironfang Fortress',
+    minHeroLevel: 37,
+    minSlayerLevel: 13,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 395,
+    superiorName: 'Sovereign Ossuary Executioner'
   },
   // Era 3: Ashen Borderlands (Lv.41–60)
   {

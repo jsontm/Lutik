@@ -835,6 +835,7 @@ export function computeStationCraftDurationMs(
 
 export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'blightwood_heartcore',
+  'warlord_ironfang_core',
   'archlich_phylactery_core',
   'ashen_titan_core'
 ]);
@@ -1968,6 +1969,114 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'archlich_phylactery_core', quantity: 1 }
     ],
     summary: 'Era 2 Masterwork Lv.36 Wizard Phylactery Spirestaff (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_frontier_artisan_hood',
+    category: 'forge',
+    outputTemplateId: 'frontier_artisan_hood',
+    reqLevel: 22,
+    xp: 310,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'willow_log', quantity: 3 },
+      { templateId: 'timberwolf_pelt', quantity: 2 }
+    ],
+    summary: 'Era 2 Lv.24 Frontier Artisan Hood (Skilling Set 1/3).'
+  },
+  {
+    id: 'smith_frontier_artisan_coat',
+    category: 'forge',
+    outputTemplateId: 'frontier_artisan_coat',
+    reqLevel: 23,
+    xp: 340,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'spider_silk_spool', quantity: 3 }
+    ],
+    summary: 'Era 2 Lv.24 Frontier Timberland Coat (Skilling Set 2/3).'
+  },
+  {
+    id: 'smith_frontier_prospector_ring',
+    category: 'forge',
+    outputTemplateId: 'frontier_prospector_ring',
+    reqLevel: 24,
+    xp: 360,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'mithril_ore', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: "Era 2 Lv.24 Frontier Prospector's Ring (Completes 3pc Frontier Artisan Set!)."
+  },
+  {
+    id: 'smith_ironfang_warcleaver',
+    category: 'forge',
+    outputTemplateId: 'ironfang_warcleaver',
+    reqLevel: 35,
+    xp: 610,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'elderwood_log', quantity: 3 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Warlord Masterwork Lv.36 Knight Ironfang Sovereign Cleaver (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ironfang_siegebow',
+    category: 'forge',
+    outputTemplateId: 'ironfang_siegebow',
+    reqLevel: 35,
+    xp: 610,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Warlord Masterwork Lv.36 Bowman Ironfang Siege Longbow (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ironfang_hexstaff',
+    category: 'forge',
+    outputTemplateId: 'ironfang_hexstaff',
+    reqLevel: 35,
+    xp: 610,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'emberroot', quantity: 5 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Warlord Masterwork Lv.36 Wizard Ironfang Sovereign Rod (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_warlord_ironfang_crown',
+    category: 'forge',
+    outputTemplateId: 'warlord_ironfang_crown',
+    reqLevel: 37,
+    xp: 680,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: "Era 2 Masterwork Lv.38 Warlord's Ironfang Crown (Warlord Set — Tier 3 Foundry!)."
+  },
+  {
+    id: 'smith_warlord_ironfang_warplate',
+    category: 'forge',
+    outputTemplateId: 'warlord_ironfang_warplate',
+    reqLevel: 38,
+    xp: 740,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 6 },
+      { templateId: 'iron_bar', quantity: 5 },
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: "Era 2 Masterwork Lv.38 Warlord's Ironfang Warplate (Warlord Set — Tier 3 Foundry!)."
   },
   {
     id: 'smith_ashen_sovereign_blade',

@@ -11,7 +11,12 @@ import {
   type ZoneMapData,
   type ZoneSubAreaDef
 } from '@lutik/shared';
-import { MIRRORLAKE_BUILDINGS, VALENHOLD_BUILDINGS, type WorldBuildingPlacement } from '../scenery';
+import {
+  FRONTIER_OUTPOST_BUILDINGS,
+  MIRRORLAKE_BUILDINGS,
+  VALENHOLD_BUILDINGS,
+  type WorldBuildingPlacement
+} from '../scenery';
 import worldMapParchmentUrl from '../assets/lutik-world-map.webp';
 import heartlandRegionParchmentUrl from '../assets/region-heartland-valleys.webp';
 
@@ -832,7 +837,13 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
   const h = map.height;
   const w = map.width;
   const isValenhold = map.id === 'valenhold';
-  const mapBuildings = isValenhold ? VALENHOLD_BUILDINGS : map.id === 'mirrorlake' ? MIRRORLAKE_BUILDINGS : [];
+  const mapBuildings = isValenhold
+    ? VALENHOLD_BUILDINGS
+    : map.id === 'frontier_outpost'
+      ? FRONTIER_OUTPOST_BUILDINGS
+      : map.id === 'mirrorlake'
+        ? MIRRORLAKE_BUILDINGS
+        : [];
   const isTileInsideBuilding = (tx: number, ty: number): boolean => {
     for (const b of mapBuildings) {
       if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;

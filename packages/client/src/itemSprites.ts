@@ -1106,6 +1106,78 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawEyewear24('cracked');
     case 'gilded_astrolabe_spectacles':
       return drawEyewear24('gilded');
+    // Era 2 Flagship Ironfang Warfront PQ Multi-Clear Exclusive Eyewear
+    case 'ironfang_scout_goggles':
+      return drawEyewear24('monocle');
+    case 'warfront_tactician_visor':
+      return drawEyewear24('cracked');
+    case 'sovereign_ironfang_visor':
+      return drawEyewear24('gilded');
+    // Era 2 Frontier Bastion Diary Cape, Warlord Krag Boss Core, Crafted Gear & Set Pieces
+    case 'frontier_bastion_diary_cape':
+      return drawCape24('gatherer');
+    case 'warlord_ironfang_core':
+      return drawOre24('magma');
+    case 'frontier_artisan_hood':
+      return drawHelm24('coif');
+    case 'frontier_artisan_coat':
+      return drawArmor24('jerkin');
+    case 'frontier_prospector_ring':
+      return drawRing24();
+    case 'ironfang_vanguard_helm':
+      return drawHelm24('coif');
+    case 'ironfang_vanguard_plate':
+      return drawArmor24('warden');
+    case 'ironfang_vanguard_greaves':
+      return drawBoots24();
+    case 'ironfang_vanguard_bulwark':
+      return drawShield24('aegis');
+    case 'hexweave_hood':
+      return drawHelm24('coif');
+    case 'hexweave_mantle':
+      return drawArmor24('robe');
+    case 'hexweave_grasp':
+      return drawGloves24('astral');
+    case 'hexweave_focus':
+      return drawGrimoire24();
+    case 'timberland_stalker_cap':
+      return drawHelm24('coif');
+    case 'timberland_stalker_jerkin':
+      return drawArmor24('jerkin');
+    case 'timberland_stalker_treads':
+      return drawBoots24();
+    case 'timberland_stalker_quiver':
+      return drawQuiver24();
+    case 'siegebreaker_helm':
+      return drawHelm24('coif');
+    case 'siegebreaker_cuirass':
+      return drawArmor24('warden');
+    case 'siegebreaker_gauntlets':
+      return drawGloves24('crypt');
+    case 'siegebreaker_signet':
+      return drawRing24();
+    case 'barrowbound_mask':
+      return drawHelm24('ember_crown');
+    case 'barrowbound_shroud':
+      return drawArmor24('robe');
+    case 'barrowbound_greaves':
+      return drawBoots24();
+    case 'barrowbound_band':
+      return drawRing24();
+    case 'warlord_ironfang_crown':
+      return drawHelm24('ember_crown');
+    case 'warlord_ironfang_warplate':
+      return drawArmor24('warden');
+    case 'warlord_ironfang_mantle':
+      return drawCape24('crimson');
+    case 'warlord_ironfang_signet':
+      return drawRing24();
+    case 'ironfang_warcleaver':
+      return drawSword24('valen');
+    case 'ironfang_siegebow':
+      return drawBow24('eclipse');
+    case 'ironfang_hexstaff':
+      return drawStaff24('archlich');
     // Era 2 & Era 3 Regional Diary Capes, Boss Cores & Masterworks
     case 'catacombs_diary_cape':
       return drawCape24('crypt');
