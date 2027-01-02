@@ -2956,11 +2956,6 @@ export class WorldRenderer {
       this.camY = blended.y;
     }
 
-    // Biome-themed parallax sky, horizon clouds & floating vista behind small centered interiors
-    if (mapPxW <= viewW || mapPxH <= viewH) {
-      this.drawZoneBackdrop(ctx, viewW, viewH, now);
-    }
-
     let shakeX = 0;
     let shakeY = 0;
     if (now < this.shakeUntil && this.shakeAmp > 0) {
@@ -2970,10 +2965,16 @@ export class WorldRenderer {
       shakeY = Math.cos(now * 0.11) * mag;
     }
 
-    const rawOffsetX = viewW / 2 - this.camX + shakeX;
-    const rawOffsetY = viewH / 2 - this.camY + shakeY;
-    const offsetX = mapPxW > viewW ? Math.max(viewW - mapPxW, Math.min(0, rawOffsetX)) : rawOffsetX;
-    const offsetY = mapPxH > viewH ? Math.max(viewH - mapPxH, Math.min(0, rawOffsetY)) : rawOffsetY;
+    const offsetX = viewW / 2 - this.camX + shakeX;
+    const offsetY = viewH / 2 - this.camY + shakeY;
+
+    // Biome-themed parallax sky, horizon clouds & floating vista whenever any map edge enters view
+    const revealsBackdrop =
+      offsetX > 0 || offsetY > 0 || offsetX + mapPxW < viewW || offsetY + mapPxH < viewH;
+    if (revealsBackdrop) {
+      this.drawZoneBackdrop(ctx, viewW, viewH, now);
+    }
+
     this.lastCanvasLeft = this.canvasRectLeft;
     this.lastCanvasTop = this.canvasRectTop;
     this.lastOffsetX = offsetX;

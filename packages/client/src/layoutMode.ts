@@ -378,9 +378,10 @@ export function computeXpGainDelta(params: {
 }
 
 /**
- * Clamps the world camera center inside the playable map bounds so overworld edges and corners
- * never reveal outside void; the hero smoothly de-centers near borders. Small interiors whose
- * dimensions fit inside the viewport remain cleanly centered.
+ * Keeps the world camera centered on the hero across the entire playable map—including near
+ * edges and corners—so the character never walks underneath corner HUD panels (HP/MP bar,
+ * Task Tracker, Minimap, or mobile skill buttons). Clamps within [0, mapPxW] × [0, mapPxH]
+ * while letting the viewport cleanly overscroll onto the zone backdrop beyond map borders.
  */
 export function clampCameraPosition(params: {
   rawX: number;
@@ -390,11 +391,9 @@ export function clampCameraPosition(params: {
   viewW: number;
   viewH: number;
 }): { x: number; y: number } {
-  const { rawX, rawY, mapPxW, mapPxH, viewW, viewH } = params;
-  const x =
-    mapPxW <= viewW ? mapPxW * 0.5 : Math.max(viewW * 0.5, Math.min(mapPxW - viewW * 0.5, rawX));
-  const y =
-    mapPxH <= viewH ? mapPxH * 0.5 : Math.max(viewH * 0.5, Math.min(mapPxH - viewH * 0.5, rawY));
+  const { rawX, rawY, mapPxW, mapPxH } = params;
+  const x = Math.max(0, Math.min(mapPxW, rawX));
+  const y = Math.max(0, Math.min(mapPxH, rawY));
   return { x, y };
 }
 

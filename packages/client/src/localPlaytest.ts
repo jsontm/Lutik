@@ -987,7 +987,7 @@ class LocalPlaytestStore implements CharacterStore {
         }
       }
       const preset = params.get('ptPreset');
-      if (preset === 'elara_dialogue' || preset === 'hilda_dialogue') {
+      if (preset === 'elara_dialogue' || preset === 'hilda_dialogue' || preset === 'nw_corner') {
         const rookie = this.entries.get('pt_meadow_rookie');
         if (rookie) {
           const p = rookie.state;
@@ -997,11 +997,11 @@ class LocalPlaytestStore implements CharacterStore {
           p.level = 5;
           p.xpToNext = xpForNextLevel(5);
           p.zoneId = preset === 'hilda_dialogue' ? 'valenhold_bakery' : 'valenhold';
-          p.x = preset === 'hilda_dialogue' ? 8 : 31;
-          p.y = preset === 'hilda_dialogue' ? 5.4 : 8.4;
-          p.dir = 'up';
+          p.x = preset === 'hilda_dialogue' ? 8 : preset === 'nw_corner' ? 5 : 31;
+          p.y = preset === 'hilda_dialogue' ? 5.4 : preset === 'nw_corner' ? 3 : 8.4;
+          p.dir = preset === 'nw_corner' ? 'down' : 'up';
           p.aimX = 0;
-          p.aimY = -1;
+          p.aimY = preset === 'nw_corner' ? 1 : -1;
           p.metNpcIds = [];
           p.quests = {};
           p.equipment = {
