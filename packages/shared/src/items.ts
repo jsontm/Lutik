@@ -6578,6 +6578,365 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 510,
     defaultRarity: 'epic'
   },
+
+  // === Era 1 Skilling Overhaul — Mid-Era 1 Raw Materials, Crafts, Homestead Meals, Brews & Starloom Imbues ===
+  pine_log: {
+    id: 'pine_log',
+    name: 'Heartland Pine Log',
+    kind: 'material',
+    minLevel: 6,
+    baseStats: {},
+    icon: 'log',
+    description: 'Fragrant evergreen timber felled across Whispering Meadows, Sunbrook, and Whisperwood (Woodcutting Lv.6).',
+    sellValue: 14,
+    stackable: false,
+    defaultRarity: 'common'
+  },
+  quarry_tin_ore: {
+    id: 'quarry_tin_ore',
+    name: 'Quarry Tin-Silver Ore',
+    kind: 'material',
+    minLevel: 6,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Silvery tin-flecked ore mined from Ironpeak & Sunbrook ledges (Mining Lv.6). Alloys with Copper or forges Tin-Riveted gear.',
+    sellValue: 18,
+    stackable: false,
+    defaultRarity: 'common'
+  },
+  pine_longbow: {
+    id: 'pine_longbow',
+    name: 'Heartland Pine Longbow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 6,
+    scrollSlots: 5,
+    baseStats: { attack: 16, critChance: 7, speed: 6 },
+    icon: 'bow',
+    description: 'Springy Heartland Pine warbow strung with Silverflax twine (Fletching Lv.6).',
+    sellValue: 138,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  tin_riveted_buckler: {
+    id: 'tin_riveted_buckler',
+    name: 'Tin-Riveted Bronze Buckler',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    minLevel: 6,
+    scrollSlots: 4,
+    baseStats: { defense: 11, maxHp: 38, attack: 3 },
+    icon: 'shield',
+    description: 'Bronze shield reinforced with silvery Ironpeak tin-silver rivets (Smithing Lv.6).',
+    sellValue: 125,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  // 8 New Era 1 Homestead Buff Meals (Cooking Lv.2–18)
+  golden_wheat_flatbread: {
+    id: 'golden_wheat_flatbread',
+    name: 'Golden Wheat Flatbread',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Warm hearth-baked wheat flatbread. Heals 85 HP and grants +8% Gather Speed for 8 min.',
+    sellValue: 18,
+    stackable: true,
+    healHp: 85,
+    foodBuff: {
+      id: 'wheat_flatbread_buff',
+      name: 'Homestead Harvest',
+      durationMs: 8 * 60 * 1000,
+      gatherSpeedBonus: 0.08
+    },
+    defaultRarity: 'common'
+  },
+  pine_smoked_perch: {
+    id: 'pine_smoked_perch',
+    name: 'Pine-Smoked Perch',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Aromatic pine-smoked Silver Perch. Restores 110 HP and grants +6 ATK/MAG & +4% Crit for 8 min.',
+    sellValue: 26,
+    stackable: true,
+    healHp: 110,
+    foodBuff: {
+      id: 'pine_perch_buff',
+      name: 'Pine-Smoke Vigor',
+      durationMs: 8 * 60 * 1000,
+      attackBonus: 6,
+      magicBonus: 6,
+      critBonus: 4
+    },
+    defaultRarity: 'uncommon'
+  },
+  sunberry_hearth_galette: {
+    id: 'sunberry_hearth_galette',
+    name: 'Sunberry Hearth Galette',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Crisp Golden Wheat & Sunberry orchard pastry. Heals 115 HP and grants +12% Move Speed & +10% XP for 8 min.',
+    sellValue: 34,
+    stackable: true,
+    healHp: 115,
+    foodBuff: {
+      id: 'sunberry_galette_buff',
+      name: 'Orchard Stride',
+      durationMs: 8 * 60 * 1000,
+      moveSpeedBonus: 0.12,
+      xpBonusPct: 0.1
+    },
+    defaultRarity: 'uncommon'
+  },
+  sweet_milk_berry_custard: {
+    id: 'sweet_milk_berry_custard',
+    name: 'Sweet Milk Berry Custard',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Velvety Ranch milk & egg custard glazed with Sunberries. Restores 120 HP & 75 MP + 12 MP/2s Regen & +10 MAG for 10 min.',
+    sellValue: 44,
+    stackable: true,
+    healHp: 120,
+    healMp: 75,
+    foodBuff: {
+      id: 'milk_custard_buff',
+      name: 'Creamery Focus',
+      durationMs: 10 * 60 * 1000,
+      magicBonus: 10,
+      mpRegenPerTick: 12
+    },
+    defaultRarity: 'uncommon'
+  },
+  hunters_boar_egg_skillet: {
+    id: 'hunters_boar_egg_skillet',
+    name: "Hunter's Boar & Egg Skillet",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Sizzling wild boar & ranch egg iron skillet seasoned with Sunleaf. Restores 165 HP +12 ATK, +10 DEF & +10 HP/2s Regen for 10 min.',
+    sellValue: 52,
+    stackable: true,
+    healHp: 165,
+    foodBuff: {
+      id: 'boar_egg_skillet_buff',
+      name: 'Iron Skillet Grit',
+      durationMs: 10 * 60 * 1000,
+      attackBonus: 12,
+      defenseBonus: 10,
+      hpRegenPerTick: 10
+    },
+    defaultRarity: 'rare'
+  },
+  mirrorlake_trout_pie: {
+    id: 'mirrorlake_trout_pie',
+    name: 'Mirrorlake Trout Pie',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Flaky creamy Brook Trout pot-pie baked with Golden Wheat. Heals 155 HP & grants +14% Gather Speed & +14% Double Harvest for 10 min.',
+    sellValue: 58,
+    stackable: true,
+    healHp: 155,
+    foodBuff: {
+      id: 'trout_pie_buff',
+      name: "Barnaby's Catch",
+      durationMs: 10 * 60 * 1000,
+      gatherSpeedBonus: 0.14,
+      doubleHarvestChance: 0.14
+    },
+    defaultRarity: 'rare'
+  },
+  shepherds_moonpetal_stew: {
+    id: 'shepherds_moonpetal_stew',
+    name: "Shepherd's Moonpetal Stew",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Slow-simmered Tavern Kitchen stew infused with Moonpetal Leaf. Restores 185 HP & grants +12% XP & +10 DEF for 12 min.',
+    sellValue: 68,
+    stackable: true,
+    healHp: 185,
+    foodBuff: {
+      id: 'moonpetal_stew_buff',
+      name: 'Tavern Resolve',
+      durationMs: 12 * 60 * 1000,
+      xpBonusPct: 0.12,
+      defenseBonus: 10
+    },
+    defaultRarity: 'rare'
+  },
+  valenhold_anchor_loaf: {
+    id: 'valenhold_anchor_loaf',
+    name: 'Valenhold Anchor Banquet Loaf',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Celebratory Era 1 Tavern Kitchen feast loaf honoring the First Guilds. Heals 225 HP & grants +14 ATK/MAG, +12 DEF, +6% Crit & +10 HP/2s Regen for 15 min.',
+    sellValue: 92,
+    stackable: true,
+    healHp: 225,
+    healMp: 70,
+    foodBuff: {
+      id: 'anchor_loaf_buff',
+      name: 'First Guild Feast',
+      durationMs: 15 * 60 * 1000,
+      attackBonus: 14,
+      magicBonus: 14,
+      defenseBonus: 12,
+      critBonus: 6,
+      hpRegenPerTick: 10
+    },
+    defaultRarity: 'epic'
+  },
+  // 5 New Era 1 Herblore Utility Brews (Herblore Lv.3–14)
+  swiftfoot_trail_brew: {
+    id: 'swiftfoot_trail_brew',
+    name: 'Swiftfoot Trail Brew',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Brisk Sunleaf & Sunberry infusion brewed for road runners. Grants +16% Move Speed for 8 min.',
+    sellValue: 28,
+    stackable: true,
+    foodBuff: {
+      id: 'swiftfoot_brew_buff',
+      name: 'Swiftfoot Stride',
+      durationMs: 8 * 60 * 1000,
+      moveSpeedBonus: 0.16
+    },
+    defaultRarity: 'uncommon'
+  },
+  stonehide_draught: {
+    id: 'stonehide_draught',
+    name: 'Stonehide Draught',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Mineral-rich Tin-Silver & Sunleaf tonic that hardens armor. Grants +12 DEF & a 100 HP Ward Shield for 6 min.',
+    sellValue: 38,
+    stackable: true,
+    foodBuff: {
+      id: 'stonehide_draught_buff',
+      name: 'Stonehide Ward',
+      durationMs: 6 * 60 * 1000,
+      defenseBonus: 12,
+      shieldHp: 100
+    },
+    defaultRarity: 'uncommon'
+  },
+  aldous_scholar_tea: {
+    id: 'aldous_scholar_tea',
+    name: "Aldous's Scholar Tea",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Fragrant Library tea steeped with Golden Wheat & Sunleaf. Grants +15% Combat & Skill XP for 10 min.',
+    sellValue: 46,
+    stackable: true,
+    foodBuff: {
+      id: 'scholar_tea_buff',
+      name: 'Archivist Focus',
+      durationMs: 10 * 60 * 1000,
+      xpBonusPct: 0.15
+    },
+    defaultRarity: 'rare'
+  },
+  anointed_briar_ward_oil: {
+    id: 'anointed_briar_ward_oil',
+    name: 'Anointed Briar Ward-Oil',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Consecrated Sunleaf & Moonpetal oil forged to pierce Briarwood’s violet mist. Grants +14 ATK/MAG, +8% Crit & 120 HP Shield for 8 min.',
+    sellValue: 62,
+    stackable: true,
+    foodBuff: {
+      id: 'briar_ward_oil_buff',
+      name: 'Anointed Briar Ward',
+      durationMs: 8 * 60 * 1000,
+      attackBonus: 14,
+      magicBonus: 14,
+      critBonus: 8,
+      shieldHp: 120
+    },
+    defaultRarity: 'rare'
+  },
+  heartland_gather_draught: {
+    id: 'heartland_gather_draught',
+    name: "Heartland Gatherer's Draught",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Clarified Moonpetal & Silverflax elixir prized by master woodcutters and miners. Grants +18% Gather Speed & +20% Double Harvest for 12 min.',
+    sellValue: 74,
+    stackable: true,
+    foodBuff: {
+      id: 'heartland_gather_buff',
+      name: 'Heartland Harvest',
+      durationMs: 12 * 60 * 1000,
+      gatherSpeedBonus: 0.18,
+      doubleHarvestChance: 0.2
+    },
+    defaultRarity: 'rare'
+  },
+  // 3 New Era 1 Enchanting Gear-Imbue Runes (Runecrafting Lv.4, 10, 16)
+  hearth_spark_imbue_rune: {
+    id: 'hearth_spark_imbue_rune',
+    name: 'Hearthfire Imbue Rune',
+    kind: 'material',
+    minLevel: 4,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.4) for +4 ATK, +4 MAG & +25 Max HP.',
+    sellValue: 42,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  wayfarer_gale_imbue_rune: {
+    id: 'wayfarer_gale_imbue_rune',
+    name: 'Gale Stride Imbue Rune',
+    kind: 'material',
+    minLevel: 10,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.10) for +6% Speed, +4% Crit & +30 Max HP.',
+    sellValue: 78,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starloom_ward_imbue_rune: {
+    id: 'starloom_ward_imbue_rune',
+    name: 'Starloom Anchor Imbue Rune',
+    kind: 'material',
+    minLevel: 16,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.16) for +8 ATK, +8 MAG, +8 DEF & +55 Max HP.',
+    sellValue: 135,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
   // === Era 6 Starlight Shoals Weapons & Starlight Sovereign Set (Lv.104–114) ===
   astral_tideblade: {
     id: 'astral_tideblade',
@@ -8454,6 +8813,30 @@ export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
     color: '#f97316',
     stats: { attack: 14, magic: 14, critChance: 7, maxHp: 60 },
     summary: '+14 ATK, +14 MAG, +7% Crit, +60 HP'
+  },
+  hearth_spark_imbue_rune: {
+    templateId: 'hearth_spark_imbue_rune',
+    name: 'Hearthfire Imbue',
+    reqRunecraftingLevel: 4,
+    color: '#f59e0b',
+    stats: { attack: 4, magic: 4, maxHp: 25 },
+    summary: '+4 ATK, +4 MAG, +25 HP'
+  },
+  wayfarer_gale_imbue_rune: {
+    templateId: 'wayfarer_gale_imbue_rune',
+    name: 'Gale Stride Imbue',
+    reqRunecraftingLevel: 10,
+    color: '#34d399',
+    stats: { speed: 6, critChance: 4, maxHp: 30 },
+    summary: '+6% Speed, +4% Crit, +30 HP'
+  },
+  starloom_ward_imbue_rune: {
+    templateId: 'starloom_ward_imbue_rune',
+    name: 'Starloom Anchor Imbue',
+    reqRunecraftingLevel: 16,
+    color: '#a855f7',
+    stats: { attack: 8, magic: 8, defense: 8, maxHp: 55 },
+    summary: '+8 ATK, +8 MAG, +8 DEF, +55 HP'
   }
 };
 

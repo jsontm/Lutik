@@ -1977,7 +1977,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Hah! Pull up a stool, {playerName}! I'm Chef Garrick—master of the Adventurers' Hall hearth. Half the stories in Heartland start over a hot bowl of boar stew right at these banquet tables.",
+        text: "Hah! Pull up a stool, {playerName}! I'm Chef Aldric—master of the Adventurers' Hall hearth. Half the stories in Heartland start over a hot bowl of boar stew right at these banquet tables.",
         replies: [
           {
             id: 'garrick_intro_kitchen',
@@ -2396,6 +2396,51 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             label: 'Where can I spend Warlord Ironfang Cores?',
             playerLine: "Once I claim a Warlord Ironfang Core, who can forge it?",
             npcReaction: "Take it straight to Forgemaster Kora at Frontier Bastion's Field Foundry—or Orin in Valenhold—to smith Lv.36 Warlord weapons and Lv.38 Ironfang Warplate!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vesper_cartographer: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Ah—mind the parchment edges, {playerName}! Vesper, traveling cartographer. That violet squall off Starfall Isle must have shaken half the sea-charts loose. Curious how the old bells and chapels hum whenever a storm rolls in, isn't it?",
+        replies: [
+          {
+            id: 'vesper_intro_charts',
+            label: 'What old maps are you studying in Valenhold?',
+            playerLine: "What brings a cartographer all the way to Valenhold's Grand Library?",
+            npcReaction: "First Guild survey scrolls! Centuries ago, smiths, anglers, and mages anchored this whole continent with seven great tuning-pins. Most folk treat Mirrorlake's Fog-Bell or the Fractured Belfry as cozy heirlooms now… though heirlooms remember more than people think."
+          },
+          {
+            id: 'vesper_intro_storm',
+            label: 'You know about the violet squall off Starfall Isle?',
+            playerLine: "Wait—how did you know the squall that wrecked the Dawnrunner was violet?",
+            npcReaction: "Haha, every dockhand at Mirrorlake talks when the mist turns lilac! If you ever wander east toward Briarwood's old chapel, do tell me whether the stone wards still chime at dusk."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Take your time among the stacks, {playerName}. Every valley road, every cracked bell, and every buried crypt seal is just a stitch on a much older map.",
+        replies: [
+          {
+            id: 'vesper_chat_belfry',
+            label: 'What do you know about the Fractured Belfry?',
+            playerLine: "Have your First Guild charts mentioned the Fractured Belfry clocktower?",
+            npcReaction: "Oh, the Heartland Anchor-Chime! Built to keep the whole valley's ley-lines ticking in harmony. Of course, harmony is only pleasant if you like living inside someone else's clockwork…"
+          },
+          {
+            id: 'vesper_chat_south',
+            label: 'Planning any surveys beyond the Heartland?',
+            playerLine: "Where will your mapping expeditions take you next?",
+            npcReaction: "South, eventually—past Briarwood toward the Frontier crypts and old Ashen foundries. Some doors have been bolted shut far too long."
           }
         ]
       }
@@ -6488,6 +6533,317 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Onward to Era 3's Ashen Borderlands!",
           playerLine: "Thank you for everything, Kora—this Field Foundry made Era 2 unforgettable.",
           npcReaction: "My anvil is always yours whenever you return from the front, {classTitle}!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 1 Starloom Main Storyline (Ch. 1, 2, 4, 5, 7) ===
+  'accept:quest_e1_ch1_landfall_bell': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Easy footing on the planks, {playerName}! Strange week on Mirrorlake—the same night a violet squall shook Starfall Reef, our old Fog-Bell snapped clean off its iron mount with purple scorch rings left behind. Step inside my Boathouse to check it with Dockhand Finn, then warn Lyra the Gatekeeper in Valenhold!",
+      replies: [
+        {
+          id: 'e1_ch1_acc_1',
+          label: "A violet squall wrecked my ship too—I'll inspect the bell!",
+          playerLine: "That exact violet squall shattered the Dawnrunner off Starfall Isle. I'll see Finn right away!",
+          npcReaction: "Well I'll be salted—that's no coincidence! Duck inside Barnaby's Boathouse on the north shore."
+        },
+        {
+          id: 'e1_ch1_acc_2',
+          label: 'Why would a harbor bell matter to Valenhold?',
+          playerLine: "Is Mirrorlake's Fog-Bell more than just a harbor safety bell?",
+          npcReaction: "Old sailors swear the First Guilds cast it from Starlight bronze to keep lake-mist calm. Lyra in Valenhold will know!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch1_landfall_bell:speak_finn_bell': [
+    {
+      speaker: 'player',
+      mood: 'curious',
+      text: "Dockhand Finn, Barnaby mentioned purple scorch marks on the snapped Fog-Bell mount—may I take a look?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "See those lilac rings in the bronze, {playerName}? Cold as winter frost! Stranger still, a polite traveler in a pale starlight cloak was sketching the bell right before the squall hit. Take this charcoal rubbing east to Lyra the Gatekeeper in Valenhold Haven!",
+      replies: [
+        {
+          id: 'e1_ch1_finn_1',
+          label: "I'll carry this rubbing straight to Valenhold Haven.",
+          playerLine: "A pale-cloaked stranger right before the storm… I'll bring this rubbing to Lyra at once.",
+          npcReaction: "Follow the stone road east out of Mirrorlake straight into Valenhold's central plaza!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch1_landfall_bell:report_lyra_scorch': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Lyra the Gatekeeper! Dockhand Finn took this rubbing of violet scorch marks on Mirrorlake's snapped Fog-Bell—just like the violet squall off Starfall Isle."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Aunt Lyra's reef on Starfall, and now Mirrorlake's Fog-Bell? That violet energy is no ordinary storm, {playerName}. Take these potions and visit Archivist Aldous inside our Grand Library—he's restoring Valenhold's First Charter right now!",
+      replies: [
+        {
+          id: 'e1_ch1_lyra_1',
+          label: "I'll head to Valenhold Grand Library next.",
+          playerLine: "Elder Lyra on Starfall is your aunt? Good to be in safe hands—I'll go speak with Archivist Aldous!",
+          npcReaction: "Small world, big mystery! Aldous's Grand Library stands on the southeast side of Valenhold."
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch2_first_charter': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Fascinating timing, {playerName}! Lyra sent word of your violet scorch rubbing—and just this morning a charming visiting cartographer named Vesper asked to inspect Valenhold's First Charter! Chat with Vesper by our western tables, then clear storm-fallen trees off the First Guild cairn in Whisperwood Grove.",
+      replies: [
+        {
+          id: 'e1_ch2_acc_1',
+          label: "I'll introduce myself to Vesper and inspect Whisperwood.",
+          playerLine: "A traveling cartographer studying the First Charter? Let me talk to Vesper and check that cairn!",
+          npcReaction: "Splendid! Vesper is right over by the western globe, and Whisperwood Grove lies just north of town."
+        },
+        {
+          id: 'e1_ch2_acc_2',
+          label: 'What does the First Charter say about the Heartland?',
+          playerLine: "Why do the First Guilds matter to what happened at Mirrorlake?",
+          npcReaction: "The Charter mentions seven ancient Anchor-Pins holding Lutik's ley-lines steady—let's see if Whisperwood's boundary stone still holds!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch2_first_charter:meet_vesper_stacks': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Archivist Aldous mentioned you're studying First Guild maps—I'm tracing strange violet scorch marks from Starfall and Mirrorlake."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "How wonderful to meet a sharp-eyed {classTitle}, {playerName}! Those First Guild builders were clever—stitching the whole realm together with seven tuning-pins called the Starloom. Go clear that cairn in Whisperwood, and if you ever pass Briarwood's old chapel, do note if its stones hum at dusk.",
+      replies: [
+        {
+          id: 'e1_ch2_vesp_1',
+          label: "Thanks, Vesper—I'll head north to Whisperwood Grove.",
+          playerLine: "Seven tuning-pins… I'll remember that, Vesper. Off to Whisperwood!",
+          npcReaction: "Safe trails, friend. Do give old Aldous my warmest regards."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch2_first_charter:report_aldous_charter': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archivist Aldous! Beneath the fallen Whisperwood timber, the First Guild cairn really does show seven linked Anchor-Pins—the Starloom!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By the founders' ink—so the Starloom is real, {playerName}! If someone is tampering with Anchor #1 here in the Heartland, we'll need sharp blades and ward-oils. Temper steel with Orin and check in with Herbalist Maren whenever Briarwood grows restless!",
+      replies: [
+        {
+          id: 'e1_ch2_fin_1',
+          label: "I'll gear up and keep watching the valley.",
+          playerLine: "Count on me, Aldous—I'll keep my eyes open east of Valenhold.",
+          npcReaction: "Take these Starlight Stones and scholarly stipends—history is waking up around us!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch4_briar_reckoning': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Thank goodness you're here, {playerName}! A chill violet mist is curling out of Briarwood's old Ruined Chapel and driving the thicket wild. Forage 3 fresh herbs for my ward lantern, carry it to Ranger Kaelen in Briarwood Thicket, and help him trace who woke that mist!",
+      replies: [
+        {
+          id: 'e1_ch4_acc_1',
+          label: "Violet mist again? I'll forage herbs and carry your lantern!",
+          playerLine: "First Starfall, then Mirrorlake, now Briarwood Chapel—I'll get those 3 herbs right away, Maren!",
+          npcReaction: "Bless you! Any wild herb patch in the Heartland will charge the lantern—then run it straight east to Ranger Kaelen."
+        },
+        {
+          id: 'e1_ch4_acc_2',
+          label: 'Should I brew any extra potions before Briarwood?',
+          playerLine: "Anything else from the apothecary helpful against Briarwood Spiders?",
+          npcReaction: "An Elixir of Might or Anointed Briar Ward-Oil works wonders in the brambles!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch4_briar_reckoning:brief_kaelen_briar': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Ranger Kaelen! I brought Herbalist Maren's consecrated ward lantern to push back this violet mist."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Just in time, {playerName}! Before the fog rolled in, a polite traveler in a pale cloak stepped out of the Ruined Chapel carrying scroll tubes. Help me clear 6 Briar Spiders crowding the chapel trail so we can search the grounds!",
+      replies: [
+        {
+          id: 'e1_ch4_kael_1',
+          label: "A pale-cloaked scholar?! Let's clear those spiders!",
+          playerLine: "Pale cloak and scroll tubes—that sounds way too familiar. I'll clear 6 Briar Spiders now!",
+          npcReaction: "Stay sharp out there—watch their venom spits and bring back anything that stranger dropped!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch4_briar_reckoning:report_kaelen_seal': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Ranger Kaelen, the chapel trail is clear—and look what was pressed into the mud: a violet-wax survey seal stamped with a fractured bell!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "A fractured bell crest in violet wax… whoever visited Valenhold's Library wasn't just admiring old parchment, {playerName}! Earn your 1st Job promotion and warn Warden Sylvi in Blightwood Glade—the ground's been humming north toward Ironpeak all day!",
+      replies: [
+        {
+          id: 'e1_ch4_fin_1',
+          label: "I'll warn Warden Sylvi in Blightwood Glade!",
+          playerLine: "We're getting close to the truth, Kaelen—stay safe on the Briarwood line.",
+          npcReaction: "You too, {classTitle}! One day I'll trade this thicket camp for the southern vanguard myself—take these elixirs!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch5_blighted_root': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Feel that low hum beneath your boots, {playerName}? The violet pulse from Briarwood is shaking the elderwood roots all the way into Ironpeak Deep Shafts! Scout the Deep Shafts, mine 4 resonance-charged ore veins, and calm 6 frenzied Moss Trolls here in Blightwood Glade.",
+      replies: [
+        {
+          id: 'e1_ch5_acc_1',
+          label: "I'll trace the tremor through Ironpeak and Blightwood!",
+          playerLine: "We need to find Anchor #1 before it cracks—I'll scout Ironpeak Deep Shafts and gather those ore readings.",
+          npcReaction: "Bring back the samples and watch out for Moss Troll slams in the glade!"
+        },
+        {
+          id: 'e1_ch5_acc_2',
+          label: 'Is Elder Blightwood stirred by the same tremor?',
+          playerLine: "Are the elderwoods themselves reacting to the violet pulse?",
+          npcReaction: "Aye—even ancient Elder Blightwood grows restless whenever the Heartland's Anchor-Chime falls out of tune."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch5_blighted_root:report_sylvi_belfry_key': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Warden Sylvi! The ore seams in Ironpeak Deep Shafts are humming in perfect rhythm with Blightwood's roots—everything points straight to the Fractured Belfry!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Then Anchor #1 really is the Fractured Belfry clocktower, {playerName}! Hurry back to Lyra the Gatekeeper in Valenhold for Echoes of the Belfry—climb those 9 chambers and calm Horologium before the valley's first seal snaps!",
+      replies: [
+        {
+          id: 'e1_ch5_fin_1',
+          label: "To Valenhold and the Fractured Belfry!",
+          playerLine: "Thank you, Sylvi—I'll bring these Starlight Stones and climb the Belfry!",
+          npcReaction: "May the elderwoods guard your stride, {classTitle}!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch7_road_south': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The Heartland's tremor has quieted at last, {playerName}—yet Kaelen's violet-wax seal still leads straight back to Vesper in our Grand Library! Go check on Archivist Aldous right away and confront our mysterious cartographer.",
+      replies: [
+        {
+          id: 'e1_ch7_acc_1',
+          label: "Time to get answers from Vesper in the Grand Library.",
+          playerLine: "No more riddles—I'm heading straight to Valenhold Grand Library to see Aldous and Vesper!",
+          npcReaction: "Be cautious, {classTitle}—someone who can rattle an Anchor-Pin won't be caught off guard easily."
+        },
+        {
+          id: 'e1_ch7_acc_2',
+          label: 'Are the Heartland’s seals safe for now?',
+          playerLine: "Will Valenhold hold steady if Vesper moved on to another region?",
+          npcReaction: "Anchor #1 is singing cleanly again—now we need to learn where Vesper is striking next!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch7_road_south:confront_aldous_vesper': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Archivist Aldous! We traced the Briarwood violet-wax seal straight to Vesper—is he still in the stacks?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Gone before sunrise, {playerName}! Vesper left only a polite thank-you note—'A marvelous bell, though six pins remain'—and dropped this cracked Crypt Seal from the southern frontier! Hurry outside and warn Vex the Slayer Master!",
+      replies: [
+        {
+          id: 'e1_ch7_aldous_1',
+          label: "Six pins remain… I'll warn Vex immediately!",
+          playerLine: "So Vesper is hunting all seven Anchor-Pins of the Starloom! I'll show Vex this Crypt Seal now!",
+          npcReaction: "May the First Charter guide you—Vex is right outside by the Slayer Camp!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch7_road_south:warn_vex_south': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Vex! Vesper fled Valenhold's Library with copies of the First Charter and dropped this cracked southern Crypt Seal!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ha! That explains why Warlord Krag's Ironfang clans suddenly flooded Goblin Outpost and why bone-wraiths are pouring out of Sunken Catacombs! Marshal Vance just fortified Frontier Bastion east of the Outpost. Report back to Lyra—the Era 2 campaign starts now!",
+      replies: [
+        {
+          id: 'e1_ch7_vex_1',
+          label: "I'll report to Lyra and march south to Frontier Bastion!",
+          playerLine: "Vesper won't break Anchor #2 on my watch—reporting back to Lyra now!",
+          npcReaction: "That's the fire I like to hear, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch7_road_south:finish_lyra_era1': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Lyra—Vesper fled south toward the Frontier crypts, leaving word that six Anchor-Pins of the Starloom remain. Vex and Marshal Vance are rallying at Frontier Bastion."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "From a shipwrecked castaway on Aunt Lyra's reef to Steward of the Heartland, {playerName}! Take these Starlight Stones and Warding Charm—march south past Briarwood into Goblin Outpost and Frontier Bastion, and protect Anchor #2 before Vesper unravels the frontier!",
+      replies: [
+        {
+          id: 'e1_ch7_fin_1',
+          label: "Heartland stands safe—onward to Frontier & Crypts!",
+          playerLine: "Thank you, Lyra. I'll track Vesper across every Era until the Starloom is whole!",
+          npcReaction: "Valenhold's hearth and lantern will always burn bright for you, {classTitle}!"
         }
       ]
     }

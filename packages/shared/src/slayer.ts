@@ -28,6 +28,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Choking Emerald Ooze'
   },
   {
+    monsterTemplateId: 'cellar_gnawer',
+    zoneId: 'lair_mill_cellar',
+    zoneName: 'Old Mill Cellar',
+    minHeroLevel: 3,
+    minSlayerLevel: 1,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 38,
+    superiorName: 'Plaguefang Gnawer King'
+  },
+  {
     monsterTemplateId: 'wild_boar',
     zoneId: 'meadows',
     zoneName: 'Whispering Meadows',
@@ -37,6 +48,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 12,
     xpPerKill: 55,
     superiorName: 'Bristleback Alpha Boar'
+  },
+  {
+    monsterTemplateId: 'crystal_slime',
+    zoneId: 'lair_slime_crack',
+    zoneName: 'Slime Crack',
+    minHeroLevel: 5,
+    minSlayerLevel: 1,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 64,
+    superiorName: 'Prismatic Crystal Ooze'
+  },
+  {
+    monsterTemplateId: 'timber_beetle',
+    zoneId: 'lair_whisper_hollow',
+    zoneName: 'Mossy Tree Hollow',
+    minHeroLevel: 7,
+    minSlayerLevel: 2,
+    minCount: 7,
+    maxCount: 11,
+    xpPerKill: 78,
+    superiorName: 'Ironbark Stag Beetle'
   },
   {
     monsterTemplateId: 'quarry_bat',
@@ -61,6 +94,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Broodmother Briar'
   },
   {
+    monsterTemplateId: 'goblin_looter',
+    zoneId: 'lair_goblin_hut',
+    zoneName: 'Goblin Raider Hut',
+    minHeroLevel: 9,
+    minSlayerLevel: 3,
+    minCount: 7,
+    maxCount: 11,
+    xpPerKill: 105,
+    superiorName: 'Ironfang Pillager Chief'
+  },
+  {
     monsterTemplateId: 'timber_wolf',
     zoneId: 'briarwood_thicket',
     zoneName: 'Briarwood Thicket',
@@ -72,6 +116,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Dire Frostwolf'
   },
   {
+    monsterTemplateId: 'moss_golem',
+    zoneId: 'ironpeak_depths',
+    zoneName: 'Ironpeak Deep Shafts',
+    minHeroLevel: 11,
+    minSlayerLevel: 3,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 132,
+    superiorName: 'Runestone Quarry Colossus'
+  },
+  {
     monsterTemplateId: 'moss_troll',
     zoneId: 'blightwood_glade',
     zoneName: 'Blightwood Glade',
@@ -81,6 +136,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 10,
     xpPerKill: 165,
     superiorName: 'Ancient Bramble Behemoth'
+  },
+  {
+    monsterTemplateId: 'spore_warden',
+    zoneId: 'blightwood_glade',
+    zoneName: 'Blightwood Glade',
+    minHeroLevel: 15,
+    minSlayerLevel: 4,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 178,
+    superiorName: 'Blightcap Arch-Warden'
   },
   {
     monsterTemplateId: 'elderwood_sentinel',

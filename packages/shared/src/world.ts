@@ -14211,6 +14211,7 @@ export class GameWorld {
         this.incrementDiaryStat(gSp.state, 'logsChopped', qty);
         this.tryRollPetDrop(gSp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
         let seedNote = '';
+        let nestNote = '';
         if (felledTree) {
           const bonusSeedId = rollGatheringSeedBonus(treeDef.reqLevel, this.rng);
           if (bonusSeedId && ITEM_TEMPLATES[bonusSeedId]) {
@@ -14219,6 +14220,28 @@ export class GameWorld {
               this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: seedInst, rarity: seedInst.rarity, label: seedInst.name }, nowMs);
             }
             seedNote = ` • +1 ${seedInst.name}!`;
+          }
+          if (this.rng() < 0.1) {
+            const plumeInst = createItemInstance('plume_feather', { id: generateId(), quantity: 1, rng: this.rng });
+            if (!this.addItemToInventory(gSp.state, plumeInst)) {
+              this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: plumeInst, rarity: plumeInst.rarity, label: plumeInst.name }, nowMs);
+            }
+            const nestSeedId = rollGatheringSeedBonus(treeDef.reqLevel, () => 0.01) ?? 'wheat_seed';
+            const nestSeed = createItemInstance(nestSeedId, { id: generateId(), quantity: 1, rng: this.rng });
+            if (!this.addItemToInventory(gSp.state, nestSeed)) {
+              this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: nestSeed, rarity: nestSeed.rarity, label: nestSeed.name }, nowMs);
+            }
+            nestNote = ` • BIRD'S NEST (+1 ${plumeInst.name}, +1 ${nestSeed.name})!`;
+            this.emitEffect(zone.id, {
+              kind: 'loot',
+              fromX: node.x,
+              fromY: node.y - 0.5,
+              toX: gSp.state.x,
+              toY: gSp.state.y - 0.5,
+              text: `✦ BIRD'S NEST!`,
+              color: '#facc15',
+              timestamp: nowMs
+            });
           }
         }
         gSp.dirtySave = true;
@@ -14243,7 +14266,7 @@ export class GameWorld {
         gSp.send({
           type: 'toast',
           text: felledTree
-            ? `Felled ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})${seedNote}!`
+            ? `Felled ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})${seedNote}${nestNote}!`
             : `Split +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})`,
           tone: 'success'
         });
@@ -14663,6 +14686,26 @@ export class GameWorld {
             timestamp: nowMs
           });
         }
+        let geodeBonusText = '';
+        if (this.rng() < 0.12) {
+          const geodeGemId = oreDef.reqLevel >= 12 ? 'uncut_emerald' : 'uncut_sapphire';
+          const geodeGem = createItemInstance(geodeGemId, { id: generateId(), quantity: 1, rng: this.rng });
+          if (!this.addItemToInventory(gSp.state, geodeGem)) {
+            this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: geodeGem, rarity: geodeGem.rarity, label: geodeGem.name }, nowMs);
+          }
+          this.grantLifeSkillXp(gSp, zone, 'mining', 25, nowMs);
+          geodeBonusText = ` • CRACKED GEODE (+1 ${geodeGem.name} & +25 XP)!`;
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: node.x,
+            fromY: node.y - 0.55,
+            toX: gSp.state.x,
+            toY: gSp.state.y - 0.55,
+            text: `✦ CRACKED GEODE!`,
+            color: '#c084fc',
+            timestamp: nowMs
+          });
+        }
         this.tryRollPetDrop(gSp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
         this.tryRollMountDrop(gSp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
         gSp.dirtySave = true;
@@ -14686,7 +14729,7 @@ export class GameWorld {
         });
         gSp.send({
           type: 'toast',
-          text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint}${gemBonusText} (+${xpGain} Mining XP${coopSuffix})!`,
+          text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint}${gemBonusText}${geodeBonusText} (+${xpGain} Mining XP${coopSuffix})!`,
           tone: 'success'
         });
         gSp.send({
