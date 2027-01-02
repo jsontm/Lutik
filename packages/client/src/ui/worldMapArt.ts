@@ -1,6 +1,5 @@
 import {
   MONSTER_TEMPLATES,
-  WORLD_MAP_EDGES,
   WORLD_MAP_REGION_MAP,
   WORLD_MAP_REGION_POLYGONS,
   WORLD_MAP_REGIONS,
@@ -101,8 +100,7 @@ export function renderContinentMapBackdrop(
  * Layer 2 — Regional Parchment Map backdrop:
  * Uses dedicated hand-painted regional parchment artwork when available (e.g. Heartland Valleys),
  * or an aspect-locked parchment zoom-crop of the Continent map for other Regions.
- * Renders subtle hand-inked solid cartographic road ribbons connecting intra-region map pins
- * and real Travel Hub border exits (zero dashed/dotted overlays).
+ * Adjacent zone roads and travel routes are painted directly into the parchment artwork itself.
  */
 export function renderRegionalMapBackdrop(
   region: WorldMapRegionDef,
@@ -123,71 +121,9 @@ export function renderRegionalMapBackdrop(
     imgHtml = `<img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" decoding="sync" />`;
   }
 
-  const regionZoneSet = new Set(region.zoneIds);
-  const roadPaths: string[] = [];
-  const makeCurve = (x1: number, y1: number, x2: number, y2: number, bend: number): string => {
-    const mx = (x1 + x2) * 0.5;
-    const my = (y1 + y2) * 0.5;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const cx = mx + nx * bend;
-    const cy = my + ny * bend;
-    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  };
-
-  for (let idx = 0; idx < WORLD_MAP_EDGES.length; idx++) {
-    const [aId, bId] = WORLD_MAP_EDGES[idx];
-    if (!regionZoneSet.has(aId) || !regionZoneSet.has(bId)) continue;
-    const za = WORLD_MAP_ZONE_MAP[aId];
-    const zb = WORLD_MAP_ZONE_MAP[bId];
-    if (!za || !zb) continue;
-    const x1 = (za.regionX / 100) * ATLAS_MAP_W;
-    const y1 = (za.regionY / 100) * ATLAS_MAP_H;
-    const x2 = (zb.regionX / 100) * ATLAS_MAP_W;
-    const y2 = (zb.regionY / 100) * ATLAS_MAP_H;
-    const bend = (idx % 2 === 0 ? 1 : -1) * Math.min(22, Math.hypot(x2 - x1, y2 - y1) * 0.09);
-    const d = makeCurve(x1, y1, x2, y2, bend);
-    roadPaths.push(
-      `<path d="${d}" fill="none" stroke="rgba(68, 42, 18, 0.54)" stroke-width="6.4" stroke-linecap="round" />` +
-        `<path d="${d}" fill="none" stroke="rgba(241, 219, 174, 0.84)" stroke-width="3.0" stroke-linecap="round" />`
-    );
-  }
-
-  for (let idx = 0; idx < region.borderExits.length; idx++) {
-    const exit = region.borderExits[idx];
-    const fromZone = WORLD_MAP_ZONE_MAP[exit.fromZoneId];
-    if (!fromZone) continue;
-    const x1 = (fromZone.regionX / 100) * ATLAS_MAP_W;
-    const y1 = (fromZone.regionY / 100) * ATLAS_MAP_H;
-    const x2 = (exit.x / 100) * ATLAS_MAP_W;
-    const y2 = (exit.y / 100) * ATLAS_MAP_H;
-    const bend = (idx % 2 === 0 ? -1 : 1) * Math.min(18, Math.hypot(x2 - x1, y2 - y1) * 0.08);
-    const d = makeCurve(x1, y1, x2, y2, bend);
-    if (exit.isSea) {
-      roadPaths.push(
-        `<path d="${d}" fill="none" stroke="rgba(28, 72, 118, 0.58)" stroke-width="6.0" stroke-linecap="round" />` +
-          `<path d="${d}" fill="none" stroke="rgba(165, 216, 255, 0.86)" stroke-width="2.6" stroke-linecap="round" />`
-      );
-    } else {
-      roadPaths.push(
-        `<path d="${d}" fill="none" stroke="rgba(68, 42, 18, 0.52)" stroke-width="6.0" stroke-linecap="round" />` +
-          `<path d="${d}" fill="none" stroke="rgba(241, 219, 174, 0.80)" stroke-width="2.8" stroke-linecap="round" />`
-      );
-    }
-  }
-
-  const roadsSvg =
-    roadPaths.length > 0
-      ? `<svg class="worldmap-roads-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none" aria-hidden="true">${roadPaths.join('')}</svg>`
-      : '';
-
   return `
     ${imgHtml}
     <div class="worldmap-parchment-vignette" aria-hidden="true"></div>
-    ${roadsSvg}
   `;
 }
 
