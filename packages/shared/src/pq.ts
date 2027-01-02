@@ -66,6 +66,43 @@ export interface PqDefinition {
   stages: PqStageDef[];
 }
 
+export const MAX_RAID_PLAYERS = 8;
+export const RAID_SHIELD_BREAK_VULN_MS = 8_000;
+
+/**
+ * Computes the deterministic ISO-8601 UTC calendar week key (e.g. "2027-W01"),
+ * resetting every Monday at 00:00:00 UTC for weekly Raid Boss-Core lockouts.
+ */
+export function getIsoUtcWeekKey(nowMs: number): string {
+  const d = new Date(nowMs);
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  // ISO week date: Thursday decides the week-year; Monday = 1 .. Sunday = 7
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+/** Returns the UTC timestamp (ms) of the next Monday 00:00:00 UTC weekly Raid reset strictly after `nowMs`. */
+export function getNextIsoUtcWeekResetMs(nowMs: number): number {
+  const d = new Date(nowMs);
+  const dayNum = d.getUTCDay() || 7; // Mon=1 .. Sun=7
+  const daysUntilNextMonday = 8 - dayNum;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + daysUntilNextMonday, 0, 0, 0, 0);
+}
+
+/** Returns true if the player already claimed the guaranteed Weekly Raid Core for `raidId` in the current ISO UTC week. */
+export function isRaidWeeklyCoreClaimed(
+  raidWeeklyClears: Record<string, number> | undefined,
+  raidId: string,
+  nowMs: number
+): boolean {
+  const lastClearMs = raidWeeklyClears?.[raidId];
+  if (!lastClearMs || !Number.isFinite(lastClearMs) || lastClearMs <= 0) return false;
+  return getIsoUtcWeekKey(lastClearMs) === getIsoUtcWeekKey(nowMs);
+}
+
 /** Computes how many claims of `milestone` are currently ready for `clears` and `alreadyClaimed`. */
 export function getAvailablePqMilestoneClaims(
   milestone: PqMilestoneRewardDef,
@@ -910,3 +947,5 @@ export const PQ_LIST: PqDefinition[] = [
   PQ_DEFINITIONS.glacier_citadel,
   PQ_DEFINITIONS.obsidian_crucible
 ];
+
+export const RAID_LIST: PqDefinition[] = PQ_LIST.filter((p) => Boolean(p.isRaid));
