@@ -14,7 +14,10 @@ export type SfxStingId =
   | 'defeat'
   | 'boss_spawn'
   | 'boss_victory'
-  | 'forge_success';
+  | 'forge_success'
+  | 'raid_victory'
+  | 'diary_complete'
+  | 'portal_chime';
 
 export interface SfxStingEntry {
   url: string;
@@ -28,15 +31,18 @@ export interface SfxStingEntry {
 }
 
 export const SFX_STING_MANIFEST: Record<SfxStingId, SfxStingEntry> = {
-  level_up: { url: './sfx/level_up.mp3', label: 'Level Up Fanfare', durationSec: 1.85, duckDepth: 0.28, duckHoldMs: 1200, bytes: 9657 },
-  skill_level_up: { url: './sfx/skill_level_up.mp3', label: 'Skill Level Up Chime', durationSec: 1.18, duckDepth: 0.62, duckHoldMs: 580, bytes: 6392 },
-  job_advance: { url: './sfx/job_advance.mp3', label: 'Job Advancement Fanfare', durationSec: 2.15, duckDepth: 0.22, duckHoldMs: 1550, bytes: 11224 },
-  quest_complete: { url: './sfx/quest_complete.mp3', label: 'Quest Complete Cadence', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1100, bytes: 9004 },
-  mythic_drop: { url: './sfx/mythic_drop.mp3', label: 'Mythic Drop Chime', durationSec: 1.78, duckDepth: 0.34, duckHoldMs: 1120, bytes: 9396 },
-  pq_clear: { url: './sfx/pq_clear.mp3', label: 'Party Quest Victory', durationSec: 2.02, duckDepth: 0.24, duckHoldMs: 1450, bytes: 10571 },
-  boss_horn: { url: './sfx/boss_horn.mp3', label: 'Boss War-Horn', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1120, bytes: 9004 },
-  defeat: { url: './sfx/defeat.mp3', label: 'Fallen Hero Elegy', durationSec: 1.85, duckDepth: 0.24, duckHoldMs: 1300, bytes: 9657 },
-  boss_spawn: { url: './sfx/boss_spawn.mp3', label: 'World Boss Herald', durationSec: 2.02, duckDepth: 0.26, duckHoldMs: 1450, bytes: 10571 },
-  boss_victory: { url: './sfx/boss_victory.mp3', label: 'World Boss Vanquished', durationSec: 2.2, duckDepth: 0.2, duckHoldMs: 1650, bytes: 11486 },
-  forge_success: { url: './sfx/forge_success.mp3', label: 'Masterwork Temper Chime', durationSec: 1.42, duckDepth: 0.58, duckHoldMs: 700, bytes: 7567 }
+  level_up: { url: './sfx/level_up.mp3', label: 'Level Up Fanfare', durationSec: 1.85, duckDepth: 0.28, duckHoldMs: 1200, bytes: 22928 },
+  skill_level_up: { url: './sfx/skill_level_up.mp3', label: 'Skill Level Up Chime', durationSec: 1.18, duckDepth: 0.62, duckHoldMs: 580, bytes: 15091 },
+  job_advance: { url: './sfx/job_advance.mp3', label: 'Job Advancement Fanfare', durationSec: 2.15, duckDepth: 0.22, duckHoldMs: 1550, bytes: 26689 },
+  quest_complete: { url: './sfx/quest_complete.mp3', label: 'Quest Complete Cadence', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1100, bytes: 21360 },
+  mythic_drop: { url: './sfx/mythic_drop.mp3', label: 'Mythic Drop Chime', durationSec: 1.78, duckDepth: 0.34, duckHoldMs: 1120, bytes: 22301 },
+  pq_clear: { url: './sfx/pq_clear.mp3', label: 'Party Quest Victory', durationSec: 2.02, duckDepth: 0.24, duckHoldMs: 1450, bytes: 25122 },
+  boss_horn: { url: './sfx/boss_horn.mp3', label: 'Boss War-Horn', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1120, bytes: 21360 },
+  defeat: { url: './sfx/defeat.mp3', label: 'Fallen Hero Elegy', durationSec: 1.85, duckDepth: 0.24, duckHoldMs: 1300, bytes: 22928 },
+  boss_spawn: { url: './sfx/boss_spawn.mp3', label: 'World Boss Herald', durationSec: 2.02, duckDepth: 0.26, duckHoldMs: 1450, bytes: 25122 },
+  boss_victory: { url: './sfx/boss_victory.mp3', label: 'World Boss Vanquished', durationSec: 2.2, duckDepth: 0.2, duckHoldMs: 1650, bytes: 27316 },
+  forge_success: { url: './sfx/forge_success.mp3', label: 'Masterwork Temper Chime', durationSec: 1.42, duckDepth: 0.58, duckHoldMs: 700, bytes: 17912 },
+  raid_victory: { url: './sfx/raid_victory.mp3', label: 'Guild Raid Sovereign Victory', durationSec: 2.35, duckDepth: 0.18, duckHoldMs: 1800, bytes: 28884 },
+  diary_complete: { url: './sfx/diary_complete.mp3', label: 'Zone Diary Completion Cadence', durationSec: 1.85, duckDepth: 0.3, duckHoldMs: 1150, bytes: 22928 },
+  portal_chime: { url: './sfx/portal_chime.mp3', label: 'Starloom Portal Shimmer', durationSec: 0.68, duckDepth: 1, duckHoldMs: 0, bytes: 9135 }
 };

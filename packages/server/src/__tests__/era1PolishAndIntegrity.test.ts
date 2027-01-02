@@ -278,7 +278,8 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
       'board_ruins',
       'board_starfall_harbor',
       'board_sunscorched_dunes',
-      'board_valenhold'
+      'board_valenhold',
+      'board_vanguard_camp'
     ]);
 
     // Valenhold Haven central city avenue is paved in stone rather than dirt

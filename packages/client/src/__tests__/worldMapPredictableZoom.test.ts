@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_CONTINENT_PRE_SWAP_SCALE,
@@ -14,6 +17,9 @@ import {
   rubberBandScale,
   unbandScale
 } from '../ui/worldMapZoom';
+import { focusWorldMapCurrentZone, modalUiState, resetWorldMapViewOnClose } from '../ui/modalShared';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 describe('World Map predictable zoom (no mid-gesture tier swaps)', () => {
   it('passes scales inside [min, max] through untouched', () => {
@@ -98,5 +104,40 @@ describe('World Map predictable zoom (no mid-gesture tier swaps)', () => {
     expect(step).toBe('in');
     // Not at a limit: nothing accumulates
     expect(accumulateWheelLimitPush(0, 500, false, false)).toEqual({ accum: 0, step: null });
+  });
+
+  it('opens direct Zone Map on minimap tap (overworld, interiors, lairs & raids) while Menu defaults to Continent overview', () => {
+    resetWorldMapViewOnClose();
+    expect(modalUiState.worldMapLayer).toBeNull();
+
+    // Overworld zone -> opens Zone Map directly for that specific zone
+    focusWorldMapCurrentZone('meadows');
+    expect(modalUiState.worldMapLayer).toBe('zone');
+    expect(modalUiState.worldMapZoneViewId).toBe('meadows');
+    expect(modalUiState.worldMapRegionId).toBe('heartland_valleys');
+    expect(modalUiState.worldMapZoom).toBe(1);
+
+    // Era 3 safe hub interior -> resolves cleanly to parent overworld Zone Map (vanguard_camp)
+    focusWorldMapCurrentZone('vanguard_foundry');
+    expect(modalUiState.worldMapLayer).toBe('zone');
+    expect(modalUiState.worldMapZoneViewId).toBe('vanguard_camp');
+    expect(modalUiState.worldMapRegionId).toBe('ashen_borderlands');
+
+    // Era 3 hidden micro-lair -> resolves cleanly to parent overworld Zone Map (ashen_citadel)
+    focusWorldMapCurrentZone('lair_ash_reliquary');
+    expect(modalUiState.worldMapLayer).toBe('zone');
+    expect(modalUiState.worldMapZoneViewId).toBe('ashen_citadel');
+    expect(modalUiState.worldMapRegionId).toBe('ashen_borderlands');
+
+    // Instanced 8-player Raid -> resolves cleanly to ashen_citadel Zone Map
+    focusWorldMapCurrentZone('pq_ashen_citadel_raid_abc123_s2');
+    expect(modalUiState.worldMapLayer).toBe('zone');
+    expect(modalUiState.worldMapZoneViewId).toBe('ashen_citadel');
+
+    // Closing resets worldMapLayer to null so opening from the Menu defaults to Continent (all territories)
+    resetWorldMapViewOnClose();
+    expect(modalUiState.worldMapLayer).toBeNull();
+    const atlasSrc = readFileSync(resolve(__dirname, '../ui/modalPanels/atlasPanel.ts'), 'utf8');
+    expect(atlasSrc).toContain("modalUiState.worldMapLayer = 'continent';");
   });
 });

@@ -655,6 +655,9 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.pqMilestoneClaims || typeof parsed.pqMilestoneClaims !== 'object') {
     parsed.pqMilestoneClaims = {};
   }
+  if (!parsed.raidWeeklyClears || typeof parsed.raidWeeklyClears !== 'object') {
+    parsed.raidWeeklyClears = {};
+  }
   if (typeof parsed.bestTrialWave !== 'number' || !Number.isFinite(parsed.bestTrialWave)) {
     parsed.bestTrialWave = 0;
   } else {
@@ -889,6 +892,7 @@ export function createNewPlayer(
     diaryStats: {},
     pqClearsById: {},
     pqMilestoneClaims: {},
+    raidWeeklyClears: {},
     hp: cls.baseHp,
     maxHp: cls.baseHp,
     mp: cls.baseMp,

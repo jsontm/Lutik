@@ -53,7 +53,54 @@ export interface PqDefinition {
   guaranteedMinRarity: Rarity;
   /** Exclusive rewards unlocked strictly by clearing this PQ multiple times */
   milestones?: PqMilestoneRewardDef[];
+  /** True for 8-Player Multi-Party Guild Raids with weekly lockout core bonuses */
+  isRaid?: boolean;
+  /** Maximum players allowed per instance (defaults to 4 for PQs, 8 for Guild Raids) */
+  maxPlayers?: number;
+  /** Weekly lockout window in ms for guaranteed bonus Raid Core + bonus Raid Tokens */
+  weeklyLockoutMs?: number;
+  /** Guaranteed masterwork core awarded on the first raid clear each lockout window */
+  raidMasterworkCoreTemplateId?: string;
+  /** Extra PQ/Raid tokens awarded on the first raid clear each lockout window */
+  weeklyBonusTokens?: number;
   stages: PqStageDef[];
+}
+
+export const MAX_RAID_PLAYERS = 8;
+export const RAID_SHIELD_BREAK_VULN_MS = 8_000;
+
+/**
+ * Computes the deterministic ISO-8601 UTC calendar week key (e.g. "2027-W01"),
+ * resetting every Monday at 00:00:00 UTC for weekly Raid Boss-Core lockouts.
+ */
+export function getIsoUtcWeekKey(nowMs: number): string {
+  const d = new Date(nowMs);
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  // ISO week date: Thursday decides the week-year; Monday = 1 .. Sunday = 7
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+/** Returns the UTC timestamp (ms) of the next Monday 00:00:00 UTC weekly Raid reset strictly after `nowMs`. */
+export function getNextIsoUtcWeekResetMs(nowMs: number): number {
+  const d = new Date(nowMs);
+  const dayNum = d.getUTCDay() || 7; // Mon=1 .. Sun=7
+  const daysUntilNextMonday = 8 - dayNum;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + daysUntilNextMonday, 0, 0, 0, 0);
+}
+
+/** Returns true if the player already claimed the guaranteed Weekly Raid Core for `raidId` in the current ISO UTC week. */
+export function isRaidWeeklyCoreClaimed(
+  raidWeeklyClears: Record<string, number> | undefined,
+  raidId: string,
+  nowMs: number
+): boolean {
+  const lastClearMs = raidWeeklyClears?.[raidId];
+  if (!lastClearMs || !Number.isFinite(lastClearMs) || lastClearMs <= 0) return false;
+  return getIsoUtcWeekKey(lastClearMs) === getIsoUtcWeekKey(nowMs);
 }
 
 /** Computes how many claims of `milestone` are currently ready for `clears` and `alreadyClaimed`. */
@@ -752,6 +799,139 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         ]
       }
     ]
+  },
+  ashen_citadel_raid: {
+    id: 'ashen_citadel_raid',
+    name: 'Ashen Citadel Guild Raid',
+    minLevel: 55,
+    recommendedLevelRange: 'Lv.55–60',
+    recommendedParty: '1–8 Players (Multi-Party & Guild Raid)',
+    isRaid: true,
+    maxPlayers: 8,
+    weeklyLockoutMs: 7 * 24 * 60 * 60 * 1000,
+    raidMasterworkCoreTemplateId: 'ashen_citadel_raid_core',
+    weeklyBonusTokens: 8,
+    durationMs: 30 * 60 * 1000,
+    mapTemplateId: 'pq_ashen_citadel_raid',
+    multiZone: true,
+    description:
+      'Lutik’s First 8-Player Multi-Party Guild Raid (Lv.55–60): muster up to 8 guildmates and party allies across 6 connected chambers — Outer Ash Gate Breach, Foundry Siege Reliquaries, Twin Crucible Pylons & Crucible Warden Kael-Vorn, Choir Ritual Sanctum, Ignis-Forged Sovereign Malakor, and the 60s Ash-Vault Raid Treasury! First clear each week (resets Monday 00:00 UTC) guarantees a Heart of the Ignis Sovereign Raid Core + 8 bonus Raid Tokens.',
+    rewardXp: 78000,
+    rewardGold: 2400,
+    rewardStones: 8,
+    rewardTokens: 12,
+    guaranteedMinRarity: 'epic',
+    milestones: [
+      {
+        id: 'ashen_raid_signet_3',
+        requiredClears: 3,
+        templateId: 'emberforged_sovereign_signet',
+        title: '3 Raid Clears — Emberforged Sovereign Signet',
+        note: 'Lv.58 Epic Raid Ring (Emberforged Sovereign Set — 2pc +45 ATK/MAG +260 HP, 3pc +10% Crit & +12% Boss DMG!)'
+      },
+      {
+        id: 'ashen_raid_mantle_10',
+        requiredClears: 10,
+        repeatableEvery: 10,
+        templateId: 'emberforged_sovereign_mantle',
+        title: '10 Raid Clears — Emberforged Sovereign Mantle',
+        note: 'Lv.58 Epic Raid Cape (+40 DEF, +420 HP, +32 ATK/MAG, +4% Crit — Repeatable every 10 clears!)'
+      },
+      {
+        id: 'ashen_raid_crown_25',
+        requiredClears: 25,
+        templateId: 'emberforged_sovereign_crown',
+        title: '25 Raid Clears — Emberforged Sovereign Crown',
+        note: 'Lv.58 Legendary-Tier Raid Crown (+44 DEF, +460 HP, +36 ATK/MAG, +5% Crit — Flagship Era 3 Raid Trophy!)'
+      }
+    ],
+    stages: [
+      {
+        title: 'Chamber 1: Outer Ash Gate',
+        roomName: 'Outer Ash Gate (1/6)',
+        objectiveText: 'Breach the Choir outer wall and defeat 12 Ashen Citadel Raid Defenders',
+        kind: 'kill_count',
+        goal: 12,
+        spawns: [
+          { templateId: 'ashen_raider', x: 5, y: 11 },
+          { templateId: 'ashen_raider', x: 8, y: 10 },
+          { templateId: 'choir_emberblade', x: 17, y: 10 },
+          { templateId: 'choir_emberblade', x: 20, y: 11 },
+          { templateId: 'obsidian_vanguard', x: 6, y: 7 },
+          { templateId: 'obsidian_vanguard', x: 19, y: 7 },
+          { templateId: 'citadel_inquisitor', x: 11, y: 6 },
+          { templateId: 'citadel_inquisitor', x: 14, y: 6 },
+          { templateId: 'choir_emberblade', x: 12, y: 9 },
+          { templateId: 'choir_emberblade', x: 14, y: 9 },
+          { templateId: 'obsidian_vanguard', x: 11, y: 4 },
+          { templateId: 'obsidian_vanguard', x: 14, y: 4 },
+          { templateId: 'citadel_inquisitor', x: 6, y: 4 },
+          { templateId: 'citadel_inquisitor', x: 19, y: 4 }
+        ]
+      },
+      {
+        title: 'Chamber 2: Foundry Siege Reliquaries',
+        roomName: 'Foundry Siege Reliquaries (2/6)',
+        objectiveText: 'Crack open the 8 Cinder Reliquaries to recover 5 Ignis Seal Keys (watch for Choir pyromancer traps!)',
+        kind: 'search_reliquaries',
+        goal: 5,
+        spawns: [
+          { templateId: 'foundry_automaton', x: 11, y: 9 },
+          { templateId: 'foundry_automaton', x: 14, y: 9 }
+        ]
+      },
+      {
+        title: "Chamber 3: Crucible Warden's Gallery",
+        roomName: "Crucible Warden's Gallery (3/6)",
+        objectiveText: 'Shatter the Twin Crucible Pylons to break his 60% shield, then defeat Crucible Warden Kael-Vorn!',
+        kind: 'defeat_miniboss',
+        goal: 1,
+        spawns: [
+          { templateId: 'raid_crucible_warden', x: 14, y: 6 },
+          { templateId: 'foundry_automaton', x: 7, y: 9 },
+          { templateId: 'foundry_automaton', x: 20, y: 9 },
+          { templateId: 'choir_emberblade', x: 11, y: 10 },
+          { templateId: 'choir_emberblade', x: 17, y: 10 }
+        ]
+      },
+      {
+        title: 'Chamber 4: Choir Ritual Sanctum',
+        roomName: 'Choir Ritual Sanctum (4/6)',
+        objectiveText: 'Silence all 3 Choir Ritual Obelisks while holding off Inquisitors, Bombardiers & Ash Wraiths!',
+        kind: 'activate_obelisks',
+        goal: 3,
+        spawns: [
+          { templateId: 'citadel_inquisitor', x: 6, y: 9 },
+          { templateId: 'citadel_inquisitor', x: 21, y: 9 },
+          { templateId: 'ash_reliquary_wraith', x: 11, y: 6 },
+          { templateId: 'ash_reliquary_wraith', x: 17, y: 6 },
+          { templateId: 'siege_bombardier', x: 14, y: 10 },
+          { templateId: 'obsidian_vanguard', x: 14, y: 7 }
+        ]
+      },
+      {
+        title: 'Chamber 5: Obsidian Throne of Malakor (Final Raid Boss)',
+        roomName: 'Obsidian Throne of Malakor (5/6)',
+        objectiveText: 'Vanquish Ignis-Forged Sovereign Malakor to stabilize Anchor #3 and open the 60s Ash-Vault Raid Treasury!',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'raid_ignis_sovereign', x: 15, y: 7 },
+          { templateId: 'obsidian_vanguard', x: 9, y: 10 },
+          { templateId: 'obsidian_vanguard', x: 21, y: 10 },
+          { templateId: 'citadel_inquisitor', x: 11, y: 12 },
+          { templateId: 'citadel_inquisitor', x: 19, y: 12 }
+        ]
+      },
+      {
+        title: 'Chamber 6: Ash-Vault Raid Treasury (60s Bonus)',
+        roomName: 'Ash-Vault Raid Treasury (6/6)',
+        objectiveText: 'Plunder as many Obsidian Raid Vault Chests as your guild can crack before the 60s timer expires!',
+        kind: 'bonus_room',
+        goal: 10,
+        spawns: []
+      }
+    ]
   }
 };
 
@@ -762,7 +942,10 @@ export const PQ_LIST: PqDefinition[] = [
   PQ_DEFINITIONS.ironfang_warfront,
   PQ_DEFINITIONS.sunken_sanctum,
   PQ_DEFINITIONS.ashen_bastion,
+  PQ_DEFINITIONS.ashen_citadel_raid,
   PQ_DEFINITIONS.desert_temple,
   PQ_DEFINITIONS.glacier_citadel,
   PQ_DEFINITIONS.obsidian_crucible
 ];
+
+export const RAID_LIST: PqDefinition[] = PQ_LIST.filter((p) => Boolean(p.isRaid));

@@ -1,0 +1,4 @@
+Lutik Dynamic Combat Layer — Studio Orchestral One-Shot Kit
+Rendered via FluidSynth with concert-hall convolution reverb from:
+  MuseScore_General_HQ SoundFont — Copyright (c) 2018-2021 S. Christian Collins (MIT License / CC0 / PD)
+  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen (MIT License)

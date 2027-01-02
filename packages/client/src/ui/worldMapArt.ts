@@ -1,6 +1,5 @@
 import {
   MONSTER_TEMPLATES,
-  WORLD_MAP_EDGES,
   WORLD_MAP_REGION_MAP,
   WORLD_MAP_REGION_POLYGONS,
   WORLD_MAP_REGIONS,
@@ -15,6 +14,8 @@ import {
 import { getZoneBuildings, type WorldBuildingPlacement } from '../scenery';
 import worldMapParchmentUrl from '../assets/lutik-world-map.webp';
 import heartlandRegionParchmentUrl from '../assets/region-heartland-valleys.webp';
+import frontierRegionParchmentUrl from '../assets/region-frontier-crypts.webp';
+import ashenRegionParchmentUrl from '../assets/region-ashen-borderlands.webp';
 
 export const ATLAS_MAP_W = 1312;
 export const ATLAS_MAP_H = 720;
@@ -23,7 +24,9 @@ export const ZONE_CANVAS_W = 1640;
 export const ZONE_CANVAS_H = 900;
 
 const REGION_ART_BY_ID: Record<string, string> = {
-  heartland_valleys: heartlandRegionParchmentUrl
+  heartland_valleys: heartlandRegionParchmentUrl,
+  frontier_crypts: frontierRegionParchmentUrl,
+  ashen_borderlands: ashenRegionParchmentUrl
 };
 
 const preloadedAtlasImages: HTMLImageElement[] = [];
@@ -33,7 +36,12 @@ let atlasBackdropsPreloaded = false;
 export function preloadAtlasBackdropImages(): void {
   if (atlasBackdropsPreloaded || typeof Image === 'undefined') return;
   atlasBackdropsPreloaded = true;
-  for (const url of [worldMapParchmentUrl, heartlandRegionParchmentUrl]) {
+  for (const url of [
+    worldMapParchmentUrl,
+    heartlandRegionParchmentUrl,
+    frontierRegionParchmentUrl,
+    ashenRegionParchmentUrl
+  ]) {
     const img = new Image();
     img.decoding = 'async';
     img.src = url;
@@ -99,8 +107,7 @@ export function renderContinentMapBackdrop(
  * Layer 2 — Regional Parchment Map backdrop:
  * Uses dedicated hand-painted regional parchment artwork when available (e.g. Heartland Valleys),
  * or an aspect-locked parchment zoom-crop of the Continent map for other Regions.
- * Renders subtle hand-inked solid cartographic road ribbons connecting intra-region map pins
- * and real Travel Hub border exits (zero dashed/dotted overlays).
+ * Adjacent zone roads and travel routes are painted directly into the parchment artwork itself.
  */
 export function renderRegionalMapBackdrop(
   region: WorldMapRegionDef,
@@ -121,71 +128,9 @@ export function renderRegionalMapBackdrop(
     imgHtml = `<img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" decoding="sync" />`;
   }
 
-  const regionZoneSet = new Set(region.zoneIds);
-  const roadPaths: string[] = [];
-  const makeCurve = (x1: number, y1: number, x2: number, y2: number, bend: number): string => {
-    const mx = (x1 + x2) * 0.5;
-    const my = (y1 + y2) * 0.5;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const cx = mx + nx * bend;
-    const cy = my + ny * bend;
-    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  };
-
-  for (let idx = 0; idx < WORLD_MAP_EDGES.length; idx++) {
-    const [aId, bId] = WORLD_MAP_EDGES[idx];
-    if (!regionZoneSet.has(aId) || !regionZoneSet.has(bId)) continue;
-    const za = WORLD_MAP_ZONE_MAP[aId];
-    const zb = WORLD_MAP_ZONE_MAP[bId];
-    if (!za || !zb) continue;
-    const x1 = (za.regionX / 100) * ATLAS_MAP_W;
-    const y1 = (za.regionY / 100) * ATLAS_MAP_H;
-    const x2 = (zb.regionX / 100) * ATLAS_MAP_W;
-    const y2 = (zb.regionY / 100) * ATLAS_MAP_H;
-    const bend = (idx % 2 === 0 ? 1 : -1) * Math.min(22, Math.hypot(x2 - x1, y2 - y1) * 0.09);
-    const d = makeCurve(x1, y1, x2, y2, bend);
-    roadPaths.push(
-      `<path d="${d}" fill="none" stroke="rgba(68, 42, 18, 0.54)" stroke-width="6.4" stroke-linecap="round" />` +
-        `<path d="${d}" fill="none" stroke="rgba(241, 219, 174, 0.84)" stroke-width="3.0" stroke-linecap="round" />`
-    );
-  }
-
-  for (let idx = 0; idx < region.borderExits.length; idx++) {
-    const exit = region.borderExits[idx];
-    const fromZone = WORLD_MAP_ZONE_MAP[exit.fromZoneId];
-    if (!fromZone) continue;
-    const x1 = (fromZone.regionX / 100) * ATLAS_MAP_W;
-    const y1 = (fromZone.regionY / 100) * ATLAS_MAP_H;
-    const x2 = (exit.x / 100) * ATLAS_MAP_W;
-    const y2 = (exit.y / 100) * ATLAS_MAP_H;
-    const bend = (idx % 2 === 0 ? -1 : 1) * Math.min(18, Math.hypot(x2 - x1, y2 - y1) * 0.08);
-    const d = makeCurve(x1, y1, x2, y2, bend);
-    if (exit.isSea) {
-      roadPaths.push(
-        `<path d="${d}" fill="none" stroke="rgba(28, 72, 118, 0.58)" stroke-width="6.0" stroke-linecap="round" />` +
-          `<path d="${d}" fill="none" stroke="rgba(165, 216, 255, 0.86)" stroke-width="2.6" stroke-linecap="round" />`
-      );
-    } else {
-      roadPaths.push(
-        `<path d="${d}" fill="none" stroke="rgba(68, 42, 18, 0.52)" stroke-width="6.0" stroke-linecap="round" />` +
-          `<path d="${d}" fill="none" stroke="rgba(241, 219, 174, 0.80)" stroke-width="2.8" stroke-linecap="round" />`
-      );
-    }
-  }
-
-  const roadsSvg =
-    roadPaths.length > 0
-      ? `<svg class="worldmap-roads-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none" aria-hidden="true">${roadPaths.join('')}</svg>`
-      : '';
-
   return `
     ${imgHtml}
     <div class="worldmap-parchment-vignette" aria-hidden="true"></div>
-    ${roadsSvg}
   `;
 }
 
@@ -201,33 +146,37 @@ export function renderParchmentWorldMapBackdrop(
 }
 
 /**
- * Minimal hand-inked cartographer mark rendered inside each antique map stud
- * so landmarks feel printed onto the parchment without covering the painted art.
+ * Bold hand-inked RPG atlas emblem rendered inside each World Map medallion
+ * so capital towns, skilling havens, combat zones, and regions stand out at a glance.
  */
 export function getWorldMapPinGlyphSvg(kind: 'town' | 'skilling' | 'combat' | 'region', id: string): string {
   if (kind === 'town' || id === 'valenhold' || id === 'heartland_valleys') {
-    // Classic 4-point capital compass star
-    return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-      <path d="M8 1.4L9.7 6.3L14.6 8L9.7 9.7L8 14.6L6.3 9.7L1.4 8L6.3 6.3Z" fill="currentColor" />
+    // Ornate 8-point royal compass-star crest
+    return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+      <path d="M10 1.2L12.1 7.2L18.8 10L12.1 12.8L10 18.8L7.9 12.8L1.2 10L7.9 7.2Z" fill="currentColor" />
+      <path d="M10 4.8L11.4 8.6L15.2 10L11.4 11.4L10 15.2L8.6 11.4L4.8 10L8.6 8.6Z" fill="#7c2d12" opacity="0.38" />
+      <circle cx="10" cy="10" r="2.1" fill="#fffbeb" />
     </svg>`;
   }
   if (kind === 'region') {
-    // Crisp antique cartographer compass diamond
-    return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-      <path d="M8 1.8L13.8 8L8 14.2L2.2 8Z" fill="none" stroke="currentColor" stroke-width="1.8" />
-      <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+    // Bold antique cartographer compass diamond crest
+    return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+      <path d="M10 1.6L18.4 10L10 18.4L1.6 10Z" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M10 4.5L12.2 7.8L15.5 10L12.2 12.2L10 15.5L7.8 12.2L4.5 10L7.8 7.8Z" fill="currentColor" />
     </svg>`;
   }
   if (kind === 'skilling') {
-    // Subtle antique diamond waystone mark
-    return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-      <path d="M8 2.4L13.6 8L8 13.6L2.4 8Z" fill="none" stroke="currentColor" stroke-width="2" />
-      <circle cx="8" cy="8" r="2" fill="currentColor" />
+    // Crisp faceted emerald-gold waystone diamond emblem
+    return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+      <path d="M10 2.2L17.4 10L10 17.8L2.6 10Z" fill="none" stroke="currentColor" stroke-width="2.1" />
+      <path d="M10 5.6L13.8 10L10 14.4L6.2 10Z" fill="currentColor" />
     </svg>`;
   }
-  // Crisp small ink cartographer dot
-  return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-    <circle cx="8" cy="8" r="3.4" fill="currentColor" />
+  // Bold crossed-swords adventure emblem for combat zones
+  return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+    <path d="M4.2 4.2L14.4 14.4M15.8 4.2L5.6 14.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M3.2 6.8L6.8 3.2M16.8 6.8L13.2 3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    <path d="M5.4 12.2L7.8 14.6M14.6 12.2L12.2 14.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
   </svg>`;
 }
 
@@ -390,7 +339,16 @@ function getZoneBiomePalette(zoneId: string): ZoneBiomePalette {
       treeStyle: 'palm'
     };
   }
-  if (id.includes('obsidian') || id.includes('caldera') || id.includes('ashen') || id.includes('ruins')) {
+  if (
+    id.includes('obsidian') ||
+    id.includes('caldera') ||
+    id.includes('ashen') ||
+    id.includes('ruins') ||
+    id.includes('vanguard_camp') ||
+    id.includes('cinder') ||
+    id.includes('foundry') ||
+    id.includes('slag')
+  ) {
     return {
       kind: 'volcanic',
       paperInner: '#e4d3b8',
@@ -411,7 +369,15 @@ function getZoneBiomePalette(zoneId: string): ZoneBiomePalette {
       treeStyle: 'scorched'
     };
   }
-  if (id.includes('crypt') || id.includes('depths') || id.includes('catacomb') || id.includes('tomb') || id.includes('void')) {
+  if (
+    id.includes('crypt') ||
+    id.includes('depths') ||
+    id.includes('catacomb') ||
+    id.includes('tomb') ||
+    id.includes('void') ||
+    id.includes('bonechill') ||
+    id.includes('ironfang_fortress')
+  ) {
     return {
       kind: 'crypt',
       paperInner: '#e1d4bb',

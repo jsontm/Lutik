@@ -194,6 +194,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Goblin Warlord'
   },
   {
+    monsterTemplateId: 'frontier_direwolf',
+    zoneId: 'ironfang_timberlands',
+    zoneName: 'Ironfang Timberlands',
+    minHeroLevel: 23,
+    minSlayerLevel: 7,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 235,
+    superiorName: 'Alpha Timber Direwolf'
+  },
+  {
+    monsterTemplateId: 'ironfang_sapper',
+    zoneId: 'lair_goblin_war_tunnel',
+    zoneName: 'Goblin War-Tunnel',
+    minHeroLevel: 26,
+    minSlayerLevel: 8,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 265,
+    superiorName: 'Blaster-Chief Sapper'
+  },
+  {
     monsterTemplateId: 'ironfang_siegebreaker',
     zoneId: 'ironfang_fortress',
     zoneName: 'Ironfang Fortress',
@@ -227,6 +249,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Dread Crypt Champion'
   },
   {
+    monsterTemplateId: 'crypt_wraith',
+    zoneId: 'bonechill_barrows',
+    zoneName: 'Bonechill Barrows',
+    minHeroLevel: 32,
+    minSlayerLevel: 11,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 335,
+    superiorName: 'Banshee of the Barrows'
+  },
+  {
     monsterTemplateId: 'bone_archer',
     zoneId: 'sunken_catacombs',
     zoneName: 'Sunken Catacombs',
@@ -236,6 +269,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 14,
     xpPerKill: 365,
     superiorName: 'Cursed Bone Marksman'
+  },
+  {
+    monsterTemplateId: 'dread_legionnaire',
+    zoneId: 'ironfang_fortress',
+    zoneName: 'Ironfang Fortress',
+    minHeroLevel: 36,
+    minSlayerLevel: 13,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 380,
+    superiorName: 'Ironfang Praetorian Captain'
   },
   {
     monsterTemplateId: 'ossuary_reaver',
@@ -250,15 +294,37 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
   },
   // Era 3: Ashen Borderlands (Lv.41–60)
   {
-    monsterTemplateId: 'orc_marauder',
+    monsterTemplateId: 'ashen_raider',
     zoneId: 'ruins',
     zoneName: 'Ashen Ruins',
     minHeroLevel: 41,
+    minSlayerLevel: 15,
+    minCount: 7,
+    maxCount: 11,
+    xpPerKill: 430,
+    superiorName: 'Ashblood Reaver Captain'
+  },
+  {
+    monsterTemplateId: 'orc_marauder',
+    zoneId: 'ruins',
+    zoneName: 'Ashen Ruins',
+    minHeroLevel: 42,
     minSlayerLevel: 15,
     minCount: 6,
     maxCount: 10,
     xpPerKill: 440,
     superiorName: 'Bloodtusk Warlord'
+  },
+  {
+    monsterTemplateId: 'ash_stalker',
+    zoneId: 'cinder_flats',
+    zoneName: 'Cinder Flats',
+    minHeroLevel: 44,
+    minSlayerLevel: 17,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 475,
+    superiorName: 'Cinder-Veil Apex Stalker'
   },
   {
     monsterTemplateId: 'ember_imp',
@@ -272,6 +338,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Infernal Cinder Fiend'
   },
   {
+    monsterTemplateId: 'slag_golem',
+    zoneId: 'cinder_flats',
+    zoneName: 'Cinder Flats',
+    minHeroLevel: 46,
+    minSlayerLevel: 18,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 515,
+    superiorName: 'Molten Magma Behemoth'
+  },
+  {
+    monsterTemplateId: 'foundry_automaton',
+    zoneId: 'foundry_approach',
+    zoneName: 'Foundry Viaduct',
+    minHeroLevel: 49,
+    minSlayerLevel: 20,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 545,
+    superiorName: 'Prime Crucible Automaton'
+  },
+  {
     monsterTemplateId: 'dread_knight',
     zoneId: 'ashen_citadel',
     zoneName: 'Ashen Citadel',
@@ -283,6 +371,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Dread Sovereign'
   },
   {
+    monsterTemplateId: 'choir_emberblade',
+    zoneId: 'slag_trenches',
+    zoneName: 'Slag Siege Trenches',
+    minHeroLevel: 52,
+    minSlayerLevel: 22,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 590,
+    superiorName: 'High Choir Emberblade'
+  },
+  {
     monsterTemplateId: 'iron_golem',
     zoneId: 'ashen_citadel',
     zoneName: 'Ashen Citadel',
@@ -292,6 +391,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 9,
     xpPerKill: 640,
     superiorName: 'Colossal Obsidian Golem'
+  },
+  {
+    monsterTemplateId: 'citadel_inquisitor',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Citadel',
+    minHeroLevel: 57,
+    minSlayerLevel: 25,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 685,
+    superiorName: 'Arch-Inquisitor of the Choir'
   },
   // Era 4: Sunscorched Desert (Lv.61–80)
   {

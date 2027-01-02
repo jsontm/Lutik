@@ -106,17 +106,17 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ironpeak',
         label: 'Mountain Lift → Frostpeak',
         arrow: '↑',
-        x: 34,
-        y: 7.5
+        x: 45.5,
+        y: 9.5
       },
       {
         targetRegionId: 'starlight_sea',
         targetZoneId: 'starlight_cove',
         fromZoneId: 'mirrorlake',
         label: 'Charter Boat → Starlight Sea',
-        arrow: '←',
-        x: 10.5,
-        y: 82,
+        arrow: '↙',
+        x: 13.0,
+        y: 88.5,
         isSea: true
       },
       {
@@ -125,8 +125,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'briarwood_chapel_grounds',
         label: 'Frontier Gate → Era 2',
         arrow: '↓',
-        x: 75.5,
-        y: 91
+        x: 70.5,
+        y: 90.5
       }
     ]
   },
@@ -148,7 +148,7 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
       'ironfang_fortress',
       'sunken_catacombs'
     ],
-    cropBox: { x0: 45, y0: 48, span: 42 },
+    hasCustomArtwork: true,
     borderExits: [
       {
         targetRegionId: 'heartland_valleys',
@@ -156,8 +156,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'goblin_outpost',
         label: 'Frontier Gate → Heartland',
         arrow: '↑',
-        x: 54,
-        y: 12
+        x: 59.5,
+        y: 7.5
       },
       {
         targetRegionId: 'ashen_borderlands',
@@ -165,8 +165,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'sunken_catacombs',
         label: 'Ashen Borderlands',
         arrow: '←',
-        x: 11,
-        y: 52
+        x: 9.5,
+        y: 57.5
       }
     ]
   },
@@ -174,23 +174,30 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
     id: 'ashen_borderlands',
     name: 'Ashen Borderlands',
     shortName: 'Ashen Lands',
-    subtitle: 'Scorched Warfront Ruins, Emberforged Titan & Cursed Citadel',
-    levelLabel: 'Lv.41–60',
+    subtitle: '6 Interconnected Era 3 Zones — Ashwatch Vanguard Camp, Ashen Ruins, Cinder Flats, Foundry Viaduct, Slag Trenches & Ashen Citadel Raid',
+    levelLabel: 'Safe • Lv.41–60',
     eraLabel: 'Era 3',
     accentColor: '#f87171',
     continentX: 42,
     continentY: 80,
-    zoneIds: ['ruins', 'ashen_citadel'],
-    cropBox: { x0: 20, y0: 54, span: 44 },
+    zoneIds: [
+      'ruins',
+      'vanguard_camp',
+      'cinder_flats',
+      'foundry_approach',
+      'slag_trenches',
+      'ashen_citadel'
+    ],
+    hasCustomArtwork: true,
     borderExits: [
       {
         targetRegionId: 'frontier_crypts',
         targetZoneId: 'sunken_catacombs',
         fromZoneId: 'ruins',
         label: 'Frontier & Crypts',
-        arrow: '→',
-        x: 87,
-        y: 37
+        arrow: '↑',
+        x: 16,
+        y: 12
       },
       {
         targetRegionId: 'sunscorched_desert',
@@ -198,7 +205,7 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ashen_citadel',
         label: 'Sunscorched Desert',
         arrow: '→',
-        x: 87,
+        x: 91,
         y: 72
       }
     ]
@@ -507,8 +514,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 24,
     mapY: 34,
-    regionX: 16,
-    regionY: 16,
+    regionX: 31.5,
+    regionY: 13.0,
     activities: ['Mining (Copper → Obsidian) & Rune Monoliths', 'Blast Smelter, Quarry Forge & Gemcutter', 'Mountain Lift → Frostpeak & East Tunnel → Deep Mines']
   },
   {
@@ -523,9 +530,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 35,
     mapY: 33,
-    regionX: 29,
-    regionY: 22,
-    activities: ['Deep Mithril, Iron & Starlight Crystal Vaults', 'Crystal Pool Spear Fishing & 2 Rune Monoliths', 'Loops SE back to Whisperwood Edge']
+    regionX: 47.5,
+    regionY: 25.5,
+    activities: ['Deep Mithril, Iron & Starlight Crystal Vaults', 'Crystal Pool Spear Fishing & 2 Rune Monoliths', 'South Cavern Trail Loops Back to Whisperwood Edge']
   },
   {
     id: 'highland_watch',
@@ -539,8 +546,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 29,
     mapY: 41,
-    regionX: 18,
-    regionY: 36,
+    regionX: 28.0,
+    regionY: 32.5,
     activities: ['Alpine Birch, Oak & Willow Timberline', 'Cascade Creek & Ridge Iron Veins', 'Wild Boars, Beetles, Swoopers & Wolves (Lv.5–12)']
   },
   {
@@ -555,8 +562,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 46,
     mapY: 34,
-    regionX: 39,
-    regionY: 35,
+    regionX: 21.5,
+    regionY: 49.0,
     activities: ['Safe Woodcutting (Oak → Ancient Elderwood)', 'Silver Stream Fly Fishing & Forest Herbs', 'North Pass → Highland Watch & East → Sunbrook']
   },
   {
@@ -571,8 +578,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 60,
     mapY: 36,
-    regionX: 61,
-    regionY: 43,
+    regionX: 49.5,
+    regionY: 55.5,
     activities: ['Sunbrook Hamlet, Waterfall & 3 Timber Bridges', 'North Copper/Iron Bluff & Goblin Raider Hut', 'Links West Meadows, Bronze Quarry, Whisperwood & Briarwood']
   },
 
@@ -589,8 +596,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 25,
     mapY: 51,
-    regionX: 14,
-    regionY: 61,
+    regionX: 9.0,
+    regionY: 68.0,
     activities: ['Starfall Caravel Landing & Warden Halden', '5 Fishing Piers & Barnaby’s Boathouse', 'South Charter Boat Pier → Starlight Cove']
   },
   {
@@ -605,8 +612,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 43,
     mapY: 49,
-    regionX: 33,
-    regionY: 57,
+    regionX: 22.5,
+    regionY: 69.5,
     activities: ['Indoor Smithy, Kitchen, Apothecary & Jeweler', 'SW Homestead Farming & Ranching Quarter', '3 Gates: West (Harbor), North (Woods), East (Meadows)']
   },
   {
@@ -621,8 +628,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 54,
     mapY: 47,
-    regionX: 48,
-    regionY: 58,
+    regionX: 35.0,
+    regionY: 64.5,
     activities: ['Slime Lagoon & Old Millhouse (Lv.1–5)', 'Heartland Agility Park (Lv.1 Wayfaring)', 'South Road → Bronze Quarry & East → Sunbrook']
   },
   {
@@ -637,8 +644,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 55,
     mapY: 55,
-    regionX: 48,
-    regionY: 82,
+    regionX: 39.0,
+    regionY: 88.5,
     activities: ['Dedicated Era 1 Copper & Iron Terraces', 'Foreman’s Shack & Hidden Mithril Pocket', 'Loops North to Meadows & East to Sunbrook']
   },
 
@@ -655,8 +662,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 70,
     mapY: 45,
-    regionX: 74,
-    regionY: 51,
+    regionX: 60.5,
+    regionY: 51.0,
     activities: ['Ranger Kaelen’s Camp & Shaded Woodland Spring', 'Briar Spiders (Lv.9) & Timber Wolves (Lv.12)', 'East King’s Road → Briarwood Chapel & Hollow']
   },
   {
@@ -671,8 +678,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 74,
     mapY: 53,
-    regionX: 77,
-    regionY: 73,
+    regionX: 70.5,
+    regionY: 64.0,
     activities: ['Briarwood Ruined Chapel & Spider Hollow Lair', 'South Guarded Frontier Gate → Era 2 Goblin Outpost', 'East Fen Trail → Blightwood Outskirts']
   },
   {
@@ -687,8 +694,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 82,
     mapY: 48,
-    regionX: 89,
-    regionY: 60,
+    regionX: 82.0,
+    regionY: 52.5,
     activities: ['Warden Sylvi’s Lantern Ward-Ring Camp', 'Fen Fishing, Twilight Elderwoods & Emberroot', 'Wolves, Moss Trolls & Spore Wardens (Lv.13–17)']
   },
   {
@@ -703,8 +710,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 91,
     mapY: 51,
-    regionX: 91,
-    regionY: 83,
+    regionX: 91.0,
+    regionY: 66.5,
     activities: ['Grand Fen Moat, 3 Bridges & Ancient Sanctum Island', 'Elderwood, Rare Ashen Timber & 2 Rune Monoliths', 'Blighted Root Cavern & Elderwood Sentinels (Lv.15–20)']
   },
 
@@ -747,7 +754,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'ruins',
     name: 'Ashen Ruins',
     shortName: 'Ashen Ruins',
-    subtitle: 'Era 3 Warfront Battlegrounds — Ashen Orc Marauders & Ember Imps',
+    subtitle: 'Era 3 Warfront Battlegrounds — Ashen Raiders, Orc Marauders, Cinder Hounds & Ember Imps',
     levelLabel: 'Lv.41–50',
     era: 3,
     kind: 'combat',
@@ -755,9 +762,73 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'ashen_borderlands',
     mapX: 46,
     mapY: 75,
-    regionX: 59.1,
-    regionY: 47.7,
-    activities: ['Era 3 • Orc Marauders (Lv.42) & Ember Imps (Lv.47)', 'Emberforged Titan World Boss & Enchanting Unlock (Lv.40+)', 'South Gate to Ashen Citadel (Lv.51–60)']
+    regionX: 18,
+    regionY: 36,
+    activities: ['Era 3 • Marshal Kaelen & Shattered Citadel Warboard', 'Cinder Vault Lair (Lv.44–49) & Enchanting Unlock', 'North Gate to Ashwatch Camp • West to Cinder Flats']
+  },
+  {
+    id: 'vanguard_camp',
+    name: 'Ashwatch Vanguard Camp',
+    shortName: 'Ashwatch',
+    subtitle: 'Era 3 Safe Military Base — Command Vault, Crucible Foundry, Canteen & 8-Player Raid Staging',
+    levelLabel: 'Safe • Era 3',
+    era: 3,
+    kind: 'town',
+    accentColor: '#facc15',
+    regionId: 'ashen_borderlands',
+    mapX: 43,
+    mapY: 66,
+    regionX: 44,
+    regionY: 24,
+    activities: ['Safe Hub • Command Vault, Tier 3 Foundry & Canteen Kitchen', 'Ashwatch Rampart Wayfaring Circuit (Lv.42) & Farm/Ranch', 'Raid Herald Valen • Ashen Citadel 8-Player Guild Raid (Lv.55–60)']
+  },
+  {
+    id: 'cinder_flats',
+    name: 'Cinder Flats',
+    shortName: 'Cinder Flats',
+    subtitle: 'Era 3 Ash Plains — Ash Stalkers, Slag Golems, Pyromancers & Mineral Hot Springs',
+    levelLabel: 'Lv.44–49',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#fb923c',
+    regionId: 'ashen_borderlands',
+    mapX: 35,
+    mapY: 73,
+    regionX: 28,
+    regionY: 72,
+    activities: ['Era 3 • Mineral Hot-Spring Harpoon Fishing & Emberroot', 'Cinder Ashbed Farm Plot (Lv.46) & Highland Ranch Paddock', 'Crucible Engineer Dain • East Road to Foundry Viaduct']
+  },
+  {
+    id: 'foundry_approach',
+    name: 'Foundry Viaduct',
+    shortName: 'Foundry Viaduct',
+    subtitle: 'Era 3 Basalt Magma Viaduct — Foundry Automatons, Smelter Cultists & Basalt Wyrmlings',
+    levelLabel: 'Lv.48–53',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#f97316',
+    regionId: 'ashen_borderlands',
+    mapX: 45,
+    mapY: 85,
+    regionX: 51,
+    regionY: 56,
+    activities: ['Era 3 • Mithril & Starlight Ore Veins + Gorge Wayfaring Leap', 'Subterranean Slag Kiln Lair (Lv.50–55)', 'Links Ashwatch Camp, Cinder Flats, Trenches & Citadel']
+  },
+  {
+    id: 'slag_trenches',
+    name: 'Slag Siege Trenches',
+    shortName: 'Slag Trenches',
+    subtitle: 'Era 3 Choir Siege Front — Choir Emberblades, Siege Bombardiers & Trench Colossi',
+    levelLabel: 'Lv.51–56',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#e879f9',
+    regionId: 'ashen_borderlands',
+    mapX: 54,
+    mapY: 81,
+    regionX: 77,
+    regionY: 29,
+    activities: ['Era 3 • Trench Warden Varek & Choir Ritual Braziers', 'Mithril, Starlight Veins & Rune Monoliths', 'South Siege Breach into Ashen Citadel (Lv.52–60)']
   },
   {
     id: 'sunken_catacombs',
@@ -771,8 +842,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 56,
     mapY: 70,
-    regionX: 25.0,
-    regionY: 42.0,
+    regionX: 24.0,
+    regionY: 44.5,
     activities: ['Era 2 • 2nd Job (Lv.30+) Undead Crypts', 'Sealed Bone Reliquary Lair (Lv.35–40)', 'West Passage to Ashen Ruins (Lv.41–50)']
   },
   {
@@ -787,8 +858,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 74,
     mapY: 63,
-    regionX: 50.0,
-    regionY: 32.0,
+    regionX: 44.5,
+    regionY: 26.5,
     activities: ['Era 2 • Hub Bounty Board, Captain Dren & Slayer Initiation (Lv.20+)', 'Goblin War-Tunnel Lair (Lv.24–28)', 'East Gate to Frontier Bastion (Safe Hub)']
   },
   {
@@ -804,7 +875,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     mapX: 84,
     mapY: 60,
     regionX: 76.0,
-    regionY: 32.0,
+    regionY: 30.5,
     activities: ['Safe Hub • Vaultkeeper Holt & Tier 3 Field Foundry', 'The Iron Mug Mess Hall (Shop + Tier 2 Kitchen)', 'Ironfang Warfront 6-Zone PQ (Lv.26–36)']
   },
   {
@@ -819,8 +890,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 91,
     mapY: 69,
-    regionX: 78.0,
-    regionY: 62.0,
+    regionX: 82.0,
+    regionY: 66.5,
     activities: ['Era 2 • Willow/Elderwood, Mithril & Spear Fishing', 'Collapsed Ironfang Drift Lair (Lv.27–32)', 'West Road to Ironfang Fortress (Lv.33–40)']
   },
   {
@@ -835,8 +906,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 62,
     mapY: 79,
-    regionX: 46.0,
-    regionY: 58.0,
+    regionX: 43.0,
+    regionY: 59.0,
     activities: ['Era 2 • Gravewarden Orla & Barrow Rune Monolith', 'Mithril Cairns & Emberroot Patches', 'South Gate to Ironfang Fortress (Lv.33–40)']
   },
   {
@@ -851,8 +922,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 82,
     mapY: 71,
-    regionX: 54.0,
-    regionY: 82.0,
+    regionX: 57.5,
+    regionY: 80.5,
     activities: ['Era 2 World Boss • Warlord Krag (Lv.36)', 'Warlord Ironfang Core & Apex Mithril Veins', 'Elites: Warhounds, Legionnaires & Reavers (Lv.35–39)']
   },
 
@@ -861,7 +932,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
     shortName: 'Citadel',
-    subtitle: 'Era 3 Cursed Sanctum Keep — Crypt Dreadblades & Iron Golems',
+    subtitle: 'Era 3 Cursed Sanctum Keep — Dread Knights, Inquisitors, Ashen Golems & 8-Player Raid Gate',
     levelLabel: 'Lv.51–60',
     era: 3,
     kind: 'combat',
@@ -869,9 +940,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'ashen_borderlands',
     mapX: 36,
     mapY: 84,
-    regionX: 36.4,
-    regionY: 68.2,
-    activities: ['Era 3 • Dread Knights (Lv.52) & Iron Golems (Lv.58)', 'Ashen Warband & Citadel Gear Sets', 'East Gate to Sunscorched Dunes (Lv.61–70)']
+    regionX: 79,
+    regionY: 71,
+    activities: ['Era 3 • 8-Player Ashen Citadel Guild Raid (Lv.55–60)', 'Ash Reliquary Lair (Lv.55–60) & Emberforged Titan Arena', 'East Gate to Sunscorched Dunes (Lv.61–70)']
   },
   {
     id: 'sunscorched_dunes',
@@ -943,7 +1014,16 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   ['bonechill_barrows', 'sunken_catacombs'],
   ['bonechill_barrows', 'ironfang_fortress'],
   ['sunken_catacombs', 'ruins'],
+  // Era 3 Ashen Borderlands 6-Zone Warfront Network (Lv.41–60)
+  ['ruins', 'vanguard_camp'],
+  ['ruins', 'cinder_flats'],
   ['ruins', 'ashen_citadel'],
+  ['vanguard_camp', 'foundry_approach'],
+  ['vanguard_camp', 'slag_trenches'],
+  ['cinder_flats', 'foundry_approach'],
+  ['foundry_approach', 'slag_trenches'],
+  ['foundry_approach', 'ashen_citadel'],
+  ['slag_trenches', 'ashen_citadel'],
   ['ashen_citadel', 'sunscorched_dunes'],
   ['sunscorched_dunes', 'mirage_canyon'],
   // Ironpeak Mountain Lift -> Era 5 Frostpeak -> Era 7 Caldera
@@ -1059,10 +1139,20 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'cat_crypt', zoneId: 'sunken_catacombs', name: 'Hall of Bones', x: 14, y: 9, radius: 7, tag: 'Lv.31–40 Undead' },
   { id: 'cat_monolith', zoneId: 'sunken_catacombs', name: 'Crypt Monolith', x: 13, y: 16, radius: 5, tag: 'Rune Essence' },
 
-  // Ashen Borderlands
+  // Ashen Borderlands (Era 3, 6 Overworld Zones)
   { id: 'rui_square', zoneId: 'ruins', name: 'Scorched Crossroads', x: 12, y: 9, radius: 7, tag: 'Emberforged Titan' },
   { id: 'rui_monolith', zoneId: 'ruins', name: 'Ashen Monolith', x: 21, y: 15, radius: 5, tag: 'Rune Essence' },
-  { id: 'cit_keep', zoneId: 'ashen_citadel', name: 'Cursed Sanctum', x: 14, y: 10, radius: 8, tag: 'Lv.51–60 Keep' },
+  { id: 'van_plaza', zoneId: 'vanguard_camp', name: 'Ashwatch Plaza', x: 19, y: 14, radius: 8, tag: 'Safe Hub & Raid Herald' },
+  { id: 'van_command', zoneId: 'vanguard_camp', name: 'Command Hall & Vault', x: 8, y: 7, radius: 5, tag: 'Bank & Archives' },
+  { id: 'van_foundry', zoneId: 'vanguard_camp', name: 'Crucible Foundry', x: 18, y: 7, radius: 5, tag: 'Tier 3 Master Foundry' },
+  { id: 'van_canteen', zoneId: 'vanguard_camp', name: 'Ashwatch Canteen', x: 28, y: 7, radius: 5, tag: 'Tier 3 Kitchen & Shop' },
+  { id: 'cin_spring', zoneId: 'cinder_flats', name: 'Mineral Hot Springs', x: 28, y: 16, radius: 7, tag: 'Harpoon Deep Fishing' },
+  { id: 'cin_camp', zoneId: 'cinder_flats', name: "Dain's Survey Camp", x: 10, y: 5, radius: 6, tag: 'Engineer Dain' },
+  { id: 'fou_viaduct', zoneId: 'foundry_approach', name: 'Basalt Magma Viaduct', x: 19, y: 12, radius: 8, tag: 'Lv.48–53 Constructs' },
+  { id: 'fou_kiln', zoneId: 'foundry_approach', name: 'Slag Kiln Breach', x: 31, y: 18, radius: 6, tag: 'Lv.50–55 Lair' },
+  { id: 'sla_trenches', zoneId: 'slag_trenches', name: 'Choir Siegeworks', x: 19, y: 12, radius: 9, tag: 'Lv.51–56 Choir Front' },
+  { id: 'sla_post', zoneId: 'slag_trenches', name: "Varek's Trench Post", x: 8, y: 5, radius: 6, tag: 'Trench Warden Varek' },
+  { id: 'cit_keep', zoneId: 'ashen_citadel', name: 'Cursed Sanctum & Raid Gate', x: 14, y: 10, radius: 8, tag: '8-Player Raid & Lv.52–60' },
 
   // Sunscorched Desert
   { id: 'dun_oasis', zoneId: 'sunscorched_dunes', name: 'Nomad Oasis', x: 13, y: 10, radius: 6, tag: 'Sage Zahra' },

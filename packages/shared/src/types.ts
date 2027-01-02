@@ -69,7 +69,14 @@ export type SetBonusId =
   | 'thornwood_ranger'
   | 'windrider_marksman'
   | 'cinderstalker'
-  | 'valiant_bastion';
+  | 'valiant_bastion'
+  | 'vanguard_sentinel'
+  | 'cinderstep_stalker'
+  | 'foundry_artificer'
+  | 'slag_juggernaut'
+  | 'choir_emberweaver'
+  | 'citadel_siegelord'
+  | 'emberforged_sovereign';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -288,6 +295,8 @@ export type MiniWorldEventId =
   | 'ironfang_warfront_surge'
   | 'timberland_iron_boom'
   | 'ashen_warfront_surge'
+  | 'foundry_slag_surge'
+  | 'cinder_spring_bloom'
   | 'starlight_tide_surge';
 
 export interface MiniWorldEventStatus {
@@ -814,6 +823,7 @@ export interface PlayerState {
   diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
   pqClearsById?: Record<string, number>; // Lifetime clear count per Party Quest ID (unlocks multi-clear exclusives)
   pqMilestoneClaims?: Record<string, number>; // Claim count per PQ milestone ID (supports repeatable clear rewards)
+  raidWeeklyClears?: Record<string, number>; // Timestamp (ms) of last weekly lockout bonus clear per Raid ID
   hp: number;
   maxHp: number;
   mp: number;
@@ -1187,7 +1197,7 @@ export interface MonsterState {
   stunnedUntil?: number;
   tauntedById?: string | null;
   tauntUntil?: number;
-  bossPhase?: 1 | 2;
+  bossPhase?: 1 | 2 | 3;
   vulnerableUntil?: number;
   chilledUntil?: number;
   burningUntil?: number;
@@ -1571,6 +1581,47 @@ export interface PqInstanceInfo {
   isMultiZone?: boolean;
   /** True once the current room's objective is cleared and its forward Ascension Portal is open */
   stageCleared?: boolean;
+  /** True when this instance is an 8-Player Multi-Party Guild Raid */
+  isRaid?: boolean;
+  /** Current participant count & raid capacity (e.g. 6 / 8) */
+  participantCount?: number;
+  maxPlayers?: number;
+  /** Active Raid Boss telemetry for live phase & Crucible Ward shield HUD */
+  bossName?: string;
+  bossPhase?: 1 | 2 | 3;
+  bossMaxPhases?: number;
+  bossShieldHp?: number;
+  /** Whether the viewing player is still eligible for this ISO UTC week's guaranteed Raid Core */
+  weeklyCoreAvailable?: boolean;
+  weeklyWeekKey?: string;
+}
+
+export interface RaidLobbyMember {
+  playerId: string;
+  name: string;
+  level: number;
+  classId: ClassId;
+  subClass?: SubClassId | null;
+  guildTag?: string;
+  partyId?: string;
+  ready: boolean;
+  weeklyCoreClaimed: boolean;
+}
+
+export interface RaidLobbyState {
+  id: string;
+  pqId: string;
+  raidName: string;
+  leaderId: string;
+  leaderName: string;
+  guildOnly: boolean;
+  guildId?: string;
+  guildTag?: string;
+  note?: string;
+  minLevel: number;
+  maxPlayers: number;
+  members: RaidLobbyMember[];
+  createdAt: number;
 }
 
 export type TileType =
@@ -1985,6 +2036,22 @@ export interface AccountProfile {
   lastLoginAt: number;
 }
 
+export interface CharacterSlotStats {
+  maxHp: number;
+  maxMp: number;
+  attackPower: number;
+  magicPower: number;
+  defense: number;
+  critChance: number;
+  powerLevel: number;
+  totalSkillLevel: number;
+  xp: number;
+  xpToNext: number;
+  coreStats: CoreStatAllocation;
+  questsCompleted: number;
+  bestTrialWave: number;
+}
+
 export interface CharacterSlotSummary {
   id: string;
   slotIndex: number;
@@ -1998,6 +2065,20 @@ export interface CharacterSlotSummary {
   gold: number;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
+  equippedNames?: {
+    weapon?: string;
+    offhand?: string;
+    armor?: string;
+    helm?: string;
+    cape?: string;
+  };
+  cosmetics?: CharacterCosmetics;
+  stats?: CharacterSlotStats;
+  activePetId?: PetId | null;
+  guildTag?: string | null;
+  guildName?: string | null;
+  guildColor?: string | null;
+  titleText?: string | null;
   updatedAt: number;
 }
 
@@ -2234,6 +2315,13 @@ export type ClientMessage =
   | { type: 'pq_open_chest'; chestId: string }
   | { type: 'pq_buy_reward'; templateId: string }
   | { type: 'pq_claim_milestone'; pqId: string; milestoneId: string }
+  | { type: 'raid_list' }
+  | { type: 'raid_create'; pqId: string; guildOnly?: boolean; note?: string }
+  | { type: 'raid_join'; lobbyId: string }
+  | { type: 'raid_leave' }
+  | { type: 'raid_ready'; ready: boolean }
+  | { type: 'raid_kick'; memberId: string }
+  | { type: 'raid_launch' }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
   | { type: 'trial_enter' }
@@ -2524,6 +2612,18 @@ export type ServerMessage =
       buyerName: string;
       netGold: number;
       unreadCount: number;
+    }
+  | {
+      type: 'raid_list_state';
+      lobbies: RaidLobbyState[];
+      weekKey: string;
+      nextResetMs: number;
+    }
+  | {
+      type: 'raid_lobby_state';
+      lobby: RaidLobbyState | null;
+      weekKey: string;
+      nextResetMs: number;
     }
   | {
       type: 'toast';

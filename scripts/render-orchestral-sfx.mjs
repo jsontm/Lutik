@@ -25,8 +25,13 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
 const OUT_DIR = join(REPO_ROOT, 'packages/client/public/sfx');
 const MANIFEST_TS = join(REPO_ROOT, 'packages/client/src/sfxStingManifest.ts');
-const SOUNDFONT_PATH =
-  process.env.LUTIK_SOUNDFONT_PATH || '/usr/share/sounds/sf2/FluidR3_GM.sf2';
+const DEFAULT_SOUNDFONTS = [
+  process.env.LUTIK_SOUNDFONT_PATH,
+  '/usr/share/sounds/sf3/MuseScore_General_Full.sf3',
+  '/usr/share/sounds/sf3/MuseScore_General.sf3',
+  '/usr/share/sounds/sf2/FluidR3_GM.sf2'
+].filter(Boolean);
+const SOUNDFONT_PATH = DEFAULT_SOUNDFONTS.find((p) => existsSync(p)) || DEFAULT_SOUNDFONTS[0];
 
 const PPQ = 480;
 const BPM = 120; // 1 beat = 0.500s exact
@@ -38,8 +43,10 @@ const GM_PATCHES = {
   timpani: { program: 47, volume: 118, pan: 52, reverb: 56, chorus: 0 },
   strings: { program: 49, volume: 92, pan: 64, reverb: 92, chorus: 40 },
   choir: { program: 52, volume: 88, pan: 64, reverb: 98, chorus: 44 },
+  pipe_organ: { program: 19, volume: 92, pan: 64, reverb: 92, chorus: 24 },
   trumpet: { program: 56, volume: 92, pan: 74, reverb: 74, chorus: 14 },
   horn: { program: 60, volume: 114, pan: 46, reverb: 80, chorus: 18 },
+  brass_ens: { program: 61, volume: 102, pan: 58, reverb: 80, chorus: 18 },
   flute: { program: 73, volume: 108, pan: 60, reverb: 76, chorus: 16 }
 };
 
@@ -356,6 +363,74 @@ const STINGS = [
       note('horn', 0.24, 0.8, 64, 0.68),
       note('horn', 0.24, 0.8, 71, 0.62)
     ]
+  },
+  {
+    id: 'raid_victory',
+    label: 'Guild Raid Sovereign Victory',
+    durationSec: 2.35,
+    duckDepth: 0.18,
+    duckHoldMs: 1800,
+    events: [
+      // Monumental 8-Player Raid victory fanfare in D Major (Organ + Brass + Choir + Harp + Celesta!)
+      note('timpani', 0.0, 0.22, 45, 0.76),
+      note('timpani', 0.15, 0.22, 45, 0.82),
+      note('timpani', 0.30, 0.36, 50, 0.94),
+      note('timpani', 0.76, 1.15, 38, 0.98),
+      perc(0.76, 49, 0.62),
+      // Heroic Brass Section + French Horn sovereign ascent
+      note('brass_ens', 0.0, 0.14, 62, 0.78),
+      note('brass_ens', 0.15, 0.14, 66, 0.84),
+      note('brass_ens', 0.30, 0.22, 69, 0.90),
+      note('brass_ens', 0.54, 0.20, 74, 0.92),
+      note('brass_ens', 0.76, 1.18, 78, 0.96),
+      note('horn', 0.30, 0.22, 62, 0.82),
+      note('horn', 0.54, 0.20, 69, 0.86),
+      note('horn', 0.76, 1.18, 74, 0.90),
+      note('trumpet', 0.76, 1.10, 81, 0.86),
+      // Cathedral Pipe Organ + Choir radiant cadence
+      ...chord('pipe_organ', 0.76, 1.22, [50, 57, 62, 66, 69], 0.72),
+      ...chord('choir', 0.78, 1.20, [62, 66, 69, 74], 0.70),
+      ...chord('strings', 0.30, 0.44, [50, 57, 62, 66], 0.68),
+      ...chord('strings', 0.76, 1.25, [50, 57, 62, 66, 74], 0.78),
+      // Sweeping Victory Concert Harp & Celesta crown
+      ...arp('harp', 0.70, 0.04, 1.25, [50, 57, 62, 66, 69, 74, 78, 81, 86], 0.76, 0.98),
+      ...arp('celesta', 0.84, 0.072, 1.05, [81, 86, 90, 93, 98], 0.82, 0.98)
+    ]
+  },
+  {
+    id: 'diary_complete',
+    label: 'Zone Diary Completion Cadence',
+    durationSec: 1.85,
+    duckDepth: 0.3,
+    duckHoldMs: 1150,
+    events: [
+      // Storybook G-Major cartographer's harp cadence (G -> C -> D -> Gmaj9)
+      ...arp('harp', 0.0, 0.048, 0.48, [55, 59, 62, 67], 0.70, 0.84),
+      ...arp('harp', 0.28, 0.048, 0.48, [60, 64, 67, 72], 0.74, 0.88),
+      ...arp('harp', 0.56, 0.048, 0.52, [62, 66, 69, 74], 0.78, 0.92),
+      ...arp('harp', 0.80, 0.044, 0.95, [55, 59, 62, 66, 69, 71, 74, 79], 0.78, 0.96),
+      // Sweet Concert Flute storybook ascent
+      note('flute', 0.04, 0.22, 74, 0.76),
+      note('flute', 0.30, 0.22, 76, 0.80),
+      note('flute', 0.58, 0.20, 78, 0.84),
+      note('flute', 0.82, 0.82, 79, 0.92),
+      // Sparkling Celesta & Glockenspiel badge stamp
+      ...arp('celesta', 0.80, 0.07, 0.88, [79, 83, 86, 91], 0.80, 0.96),
+      note('glock', 1.02, 0.65, 91, 0.78),
+      ...chord('strings', 0.80, 0.92, [55, 59, 62, 67], 0.68)
+    ]
+  },
+  {
+    id: 'portal_chime',
+    label: 'Starloom Portal Shimmer',
+    durationSec: 0.68,
+    duckDepth: 1.0,
+    duckHoldMs: 0,
+    events: [
+      // Airy MapleStory-inspired crystalline Harp + Celesta portal whoosh shimmer (zero BGM ducking)
+      ...arp('harp', 0.0, 0.036, 0.52, [69, 74, 78, 81, 86], 0.66, 0.88),
+      ...arp('celesta', 0.04, 0.048, 0.54, [81, 86, 90, 93], 0.72, 0.92)
+    ]
   }
 ];
 
@@ -429,13 +504,82 @@ function buildStingMidi(sting) {
   return Buffer.concat([header, ...midiTracks]);
 }
 
+function generateSfxHallIrWav(outPath, durationSec = 1.45) {
+  const sr = 44100;
+  const numSamples = Math.floor(sr * durationSec);
+  const left = new Float32Array(numSamples);
+  const right = new Float32Array(numSamples);
+  const early = [
+    [0.01, 0.44, 0.25],
+    [0.017, 0.22, 0.40],
+    [0.025, 0.30, 0.21],
+    [0.036, 0.19, 0.26]
+  ];
+  for (const [sec, lA, rA] of early) {
+    const idx = Math.floor(sec * sr);
+    if (idx < numSamples) {
+      left[idx] += lA;
+      right[idx] += rA;
+    }
+  }
+  let sL = 246813;
+  let sR = 753191;
+  const randL = () => {
+    sL = (Math.imul(sL, 1664525) + 1013904223) >>> 0;
+    return (sL / 0x100000000) * 2 - 1;
+  };
+  const randR = () => {
+    sR = (Math.imul(sR, 1664525) + 1013904223) >>> 0;
+    return (sR / 0x100000000) * 2 - 1;
+  };
+  let lpL = 0;
+  let lpR = 0;
+  const pre = Math.floor(0.018 * sr);
+  for (let i = pre; i < numSamples; i++) {
+    const t = (i - pre) / sr;
+    const decay = Math.exp(-t * 3.5) * 0.48 + Math.exp(-t * 7.2) * 0.52;
+    const alpha = clamp(0.45 - t * 0.18, 0.14, 0.45);
+    lpL += alpha * (randL() - lpL);
+    lpR += alpha * (randR() - lpR);
+    left[i] += lpL * decay * 0.26;
+    right[i] += lpR * decay * 0.26;
+  }
+  let sumSq = 0;
+  for (let i = 0; i < numSamples; i++) sumSq += left[i] * left[i] + right[i] * right[i];
+  const scale = 0.7 / Math.max(0.001, Math.sqrt(sumSq));
+  const dataBytes = numSamples * 8;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(3, 20);
+  buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24);
+  buf.writeUInt32LE(sr * 8, 28);
+  buf.writeUInt16LE(8, 32);
+  buf.writeUInt16LE(32, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataBytes, 40);
+  let off = 44;
+  for (let i = 0; i < numSamples; i++) {
+    buf.writeFloatLE(left[i] * scale, off);
+    buf.writeFloatLE(right[i] * scale, off + 4);
+    off += 8;
+  }
+  writeFileSync(outPath, buf);
+}
+
 function main() {
   if (!existsSync(SOUNDFONT_PATH)) {
     throw new Error(`SoundFont not found at ${SOUNDFONT_PATH}`);
   }
   mkdirSync(OUT_DIR, { recursive: true });
   const workDir = mkdtempSync(join(tmpdir(), 'lutik-sfx-'));
-  console.log(`Rendering ${STINGS.length} studio orchestral SFX stings with ${SOUNDFONT_PATH}...`);
+  const irWavPath = join(workDir, 'sfx_hall_ir.wav');
+  generateSfxHallIrWav(irWavPath, 1.45);
+  console.log(`Rendering ${STINGS.length} studio orchestral SFX stings with ${SOUNDFONT_PATH} + Hall Convolution...`);
 
   const manifestEntries = [];
   let totalBytes = 0;
@@ -444,6 +588,7 @@ function main() {
     for (const sting of STINGS) {
       const midiPath = join(workDir, `${sting.id}.mid`);
       const rawWavPath = join(workDir, `${sting.id}_raw.wav`);
+      const hallWavPath = join(workDir, `${sting.id}_hall.wav`);
       const outMp3Path = join(OUT_DIR, `${sting.id}.mp3`);
 
       writeFileSync(midiPath, buildStingMidi(sting));
@@ -459,37 +604,58 @@ function main() {
           '-r',
           '44100',
           '-g',
-          '0.85',
+          '0.82',
           '-R',
           '1',
           '-C',
           '1',
           '-o',
-          'synth.reverb.room-size=0.72',
+          'synth.reverb.room-size=0.45',
           '-o',
-          'synth.reverb.damp=0.38',
+          'synth.reverb.damp=0.46',
           '-o',
-          'synth.reverb.width=0.92',
+          'synth.reverb.width=0.85',
           '-o',
-          'synth.reverb.level=0.52',
+          'synth.reverb.level=0.18',
           '-o',
-          'synth.chorus.level=0.55',
+          'synth.chorus.level=0.35',
           SOUNDFONT_PATH,
           midiPath
         ],
         { stdio: ['ignore', 'ignore', 'pipe'] }
       );
 
+      // Parallel studio concert-hall convolution reverb for lush orchestral fanfare blooms
+      execFileSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-i',
+          rawWavPath,
+          '-i',
+          irWavPath,
+          '-filter_complex',
+          '[0:a]asplit=2[dry][toir];[toir][1:a]afir=dry=0:wet=10[wet];[dry]volume=0.88[d1];[wet]highpass=f=150,lowpass=f=8200,volume=0.34[w1];[d1][w1]amix=inputs=2:duration=first:normalize=0',
+          '-c:a',
+          'pcm_f32le',
+          hallWavPath
+        ],
+        { stdio: ['ignore', 'ignore', 'pipe'] }
+      );
+
       // Clean orchestral brilliance EQ + linear peak normalization (preserves crisp harp/timpani transients!)
       const warmEq =
-        'highpass=f=35,equalizer=f=180:width_type=o:width=1.4:g=1.4,equalizer=f=4200:width_type=o:width=1.6:g=2.2';
+        'highpass=f=35,equalizer=f=160:width_type=o:width=1.4:g=1.4,equalizer=f=4400:width_type=o:width=1.6:g=2.0,stereotools=mlev=0.98:slev=1.08';
       const trimFilter = `atrim=0:${sting.durationSec.toFixed(3)},${warmEq}`;
 
       // Measure raw peak so every sting sits cleanly at -1.2 dBFS with zero compression pumping
       let maxDb = -6;
       const probeRes = spawnSync(
         'ffmpeg',
-        ['-hide_banner', '-i', rawWavPath, '-af', `${trimFilter},volumedetect`, '-f', 'null', '-'],
+        ['-hide_banner', '-i', hallWavPath, '-af', `${trimFilter},volumedetect`, '-f', 'null', '-'],
         { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] }
       );
       const peakMatch = (probeRes.stderr ?? '').match(/max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
@@ -504,7 +670,7 @@ function main() {
         'alimiter=limit=0.91:attack=2:release=35:level=disabled'
       ].join(',');
 
-      // Standard 44.1 kHz 40 kbps joint-stereo MP3: zero AudioContext resampling, sparkling highs, ~60 KB total
+      // High-clarity 44.1 kHz 96 kbps stereo MP3 (LAME q=0) for sparkling celesta/harp/cymbal transients (~280 KB total)
       execFileSync(
         'ffmpeg',
         [
@@ -513,13 +679,15 @@ function main() {
           '-loglevel',
           'error',
           '-i',
-          rawWavPath,
+          hallWavPath,
           '-af',
           filterChain,
           '-c:a',
           'libmp3lame',
           '-b:a',
-          '40k',
+          '96k',
+          '-compression_level',
+          '0',
           '-ar',
           '44100',
           '-ac',
@@ -549,9 +717,9 @@ function main() {
       'Lutik Studio Orchestral SFX Fanfares & Boss Cues',
       `All ${STINGS.length} orchestral fanfare, boss, defeat & crafting sting compositions are original works created for Lutik.`,
       '',
-      'Orchestral instrument samples rendered via FluidSynth using the FluidR3_GM SoundFont:',
-      '  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen',
-      '  Released under the MIT License.',
+      'Orchestral instrument samples rendered via FluidSynth with studio concert-hall convolution reverb:',
+      '  MuseScore_General_HQ SoundFont — Copyright (c) 2018-2021 S. Christian Collins (MIT License / CC0 / PD)',
+      '  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen (MIT License)',
       ''
     ].join('\n'),
     'utf8'
@@ -573,7 +741,10 @@ export type SfxStingId =
   | 'defeat'
   | 'boss_spawn'
   | 'boss_victory'
-  | 'forge_success';
+  | 'forge_success'
+  | 'raid_victory'
+  | 'diary_complete'
+  | 'portal_chime';
 
 export interface SfxStingEntry {
   url: string;

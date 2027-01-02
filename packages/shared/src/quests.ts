@@ -7226,6 +7226,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'intermediate',
     length: 'short',
     regionLabel: 'Heartland Valleys • Era 1 Finale',
+    nextQuestId: 'quest_e2_ch1_broken_seal',
     questPoints: 3,
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
@@ -7287,6 +7288,1517 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['3 Quest Points & 2,650 Hero XP', '4× Starlight Stone & 1× Warding Charm', '900 Gold & Era 2 Frontier Handoff']
     },
     completionSummary: 'You unmasked Vesper’s trail south to Anchor #2 and completed the Era 1 Heartland Saga—onward to Frontier & Crypts!'
+  },
+
+  // === Era 2 Starloom Main Storyline — Act 2: The Broken Crypt Seal (Ch. 1–5, Lv.20–38) ===
+  quest_e2_ch1_broken_seal: {
+    id: 'quest_e2_ch1_broken_seal',
+    order: 3.44,
+    name: 'Frontier Ch. 1: The Broken Crypt Seal',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch2_vespers_whisper',
+    questPoints: 2,
+    startNpcId: 'npc_dren',
+    startNpcName: 'Scout Captain Dren',
+    startZoneId: 'goblin_outpost',
+    startLocationHint: 'Goblin Outpost — North Palisade Watch',
+    startHint: 'Speak with Scout Captain Dren in Goblin Outpost (Lv. 20+) to pick up Vesper’s southern trail.',
+    shortSummary:
+      'Follow Vesper’s cracked Crypt Seal south into Goblin Outpost, break the Ironfang vanguard blocking the road, and report to Marshal Vance inside Frontier Bastion.',
+    requirements: { minLevel: 20 },
+    acceptDialogue: {
+      greeting:
+        'You came straight down from Valenhold, eh? A soft-spoken scholar in a pale starlight cloak rode right past our palisade two nights back—and hours later Warlord Krag’s Ironfang clans surged out of the timberlands! Help me punch through 6 Goblin Footmen choking the east road, then get inside Frontier Bastion and warn Marshal Vance!',
+      acceptLabel: 'Accept: Frontier Ch. 1 — The Broken Crypt Seal',
+      acceptedReply: 'Clear 6 Goblin Footmen here at the Outpost, then take the east road into Frontier Bastion Command Hall to brief Marshal Vance!'
+    },
+    stages: [
+      {
+        id: 'clear_outpost_footmen',
+        journalEntry: 'Scout Captain Dren confirmed Vesper passed through Goblin Outpost two nights ago. I need to defeat 6 Goblin Footmen blocking the eastern garrison road.',
+        objectiveLabel: 'Defeat 6 Goblin Footmen in Goblin Outpost',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'goblin_cutthroat', count: 6, targetName: 'Goblin Footmen' }
+      },
+      {
+        id: 'enter_frontier_bastion',
+        journalEntry: 'The eastern road is clear! I should march east into Frontier Bastion to rally with the southern garrison.',
+        objectiveLabel: 'Travel east to Frontier Bastion',
+        objective: { kind: 'visit_zone', zoneId: 'frontier_outpost', zoneName: 'Frontier Bastion' }
+      },
+      {
+        id: 'brief_vance_vesper',
+        journalEntry: 'I reached Frontier Bastion! I should enter the Bastion Command Hall & Vault and brief Marshal Vance on Vesper and Anchor #2.',
+        objectiveLabel: 'Report to Marshal Vance inside Bastion Command Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: '[Story] Warn Marshal Vance about Vesper & the Starloom Anchor',
+          npcReply: 'So the Pale Cartographer who rattled Valenhold’s Belfry is the very envoy who handed Warlord Krag our patrol charts! Archivist Mira outside just pulled a violet-wax dispatch off a captured Ironfang courier—go speak with her at once!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 950,
+      xp: 8500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'health_potion', quantity: 5 }
+      ],
+      summaryLines: ['2 Quest Points & 8,500 Hero XP', '3× Starlight Stone, 5× Crimson Potion & 950 Gold']
+    },
+    completionSummary: 'You tracked Vesper’s passage past Goblin Outpost and alerted Marshal Vance inside Frontier Bastion!'
+  },
+
+  quest_e2_ch2_vespers_whisper: {
+    id: 'quest_e2_ch2_vespers_whisper',
+    order: 3.48,
+    name: 'Frontier Ch. 2: Vesper’s Whisper',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch3_warfront_breach',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_archivist',
+    startNpcName: 'Archivist Mira',
+    startZoneId: 'frontier_outpost',
+    startLocationHint: 'Frontier Bastion — Central Square',
+    startHint: 'Speak with Archivist Mira in Frontier Bastion (Lv. 24+) after Frontier Ch. 1.',
+    shortSummary:
+      'Trace Vesper’s violet-wax dispatch into Ironfang Timberlands with Tracker Halen, inspect mithril veins drained by Ironfang Sappers, and uncover the breach of Anchor #2.',
+    requirements: { minLevel: 24, completedQuests: ['quest_e2_ch1_broken_seal'] },
+    acceptDialogue: {
+      greeting:
+        'Aldous taught me to recognize First Guild ink anywhere—and this captured dispatch carries Vesper’s exact violet seal! He promised Warlord Krag the mithril bluffs of Ironfang Timberlands in exchange for blasting the ancient foundation pillars beneath our valley. Meet Tracker Halen south in the Timberlands, inspect the ore veins, and stop the Sappers!',
+      acceptLabel: 'Accept: Frontier Ch. 2 — Vesper’s Whisper',
+      acceptedReply: 'Head south into Ironfang Timberlands and meet Tracker Halen along the river trail!'
+    },
+    stages: [
+      {
+        id: 'meet_halen_timberlands',
+        journalEntry: 'Archivist Mira decoded Vesper’s Ironfang dispatch. I should meet Tracker Halen south in Ironfang Timberlands.',
+        objectiveLabel: 'Speak with Tracker Halen in Ironfang Timberlands',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tracker_halen',
+          buttonLabel: '[Story] Show Halen Mira’s decoded violet-wax dispatch',
+          npcReply: 'I knew those sapper blasts weren’t ordinary mining! Every bluff in these woods has been humming with purple static since midnight. Sample 4 ore veins and knock out 6 Ironfang Sappers before they collapse the whole ridge!'
+        }
+      },
+      {
+        id: 'sample_timberland_veins',
+        journalEntry: 'Tracker Halen noticed violet static humming through the rocks. I should mine 4 ore veins to gather ley-resonance samples.',
+        objectiveLabel: 'Mine 4 Ore Veins in the Frontier',
+        objective: { kind: 'mine_ore', count: 4, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'stop_ironfang_sappers',
+        journalEntry: 'The ore samples carry the same cold violet pulse as the Fractured Belfry! Next, I must defeat 6 Ironfang Sappers in Ironfang Timberlands.',
+        objectiveLabel: 'Defeat 6 Ironfang Sappers in Ironfang Timberlands',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ironfang_sapper', count: 6, targetName: 'Ironfang Sappers' }
+      },
+      {
+        id: 'report_mira_anchor2',
+        journalEntry: 'I halted the Ironfang Sappers and recovered scorched ley-ore samples. I should return to Archivist Mira in Frontier Bastion.',
+        objectiveLabel: 'Return to Archivist Mira in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_archivist',
+          buttonLabel: '[Story] Deliver the violet-charged ore samples to Mira',
+          npcReply: 'Just as I feared—Vesper used Krag’s sappers to crack Anchor #2: the Crypt Seals! Worse, Overlord Vragh is marching siege engines right down the Ironfang Warfront to pin Marshal Vance down while Vesper slips into the crypts. Report to Vance right away!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1150,
+      xp: 10500,
+      skillXp: { mining: 450 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 10,500 Hero XP', '+450 Mining XP', '3× Starlight Stone, 1× Warding Charm & 1,150 Gold']
+    },
+    completionSummary: 'You exposed Vesper’s pact with the Ironfang Sappers and confirmed the fracture of Anchor #2!'
+  },
+
+  quest_e2_ch3_warfront_breach: {
+    id: 'quest_e2_ch3_warfront_breach',
+    order: 3.52,
+    name: 'Frontier Ch. 3: The Ironfang Gambit',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch4_anchor_of_bones',
+    questPoints: 3,
+    startNpcId: 'npc_marshal_vance',
+    startNpcName: 'Marshal Vance',
+    startZoneId: 'frontier_outpost_barracks',
+    startLocationHint: 'Frontier Bastion — Command Hall & Vault',
+    startHint: 'Speak with Marshal Vance inside Bastion Command Hall (Lv. 27+) after Frontier Ch. 2.',
+    shortSummary:
+      'Break Vesper’s diversionary siege by rallying with Sergeant Torv, storming the 6-zone Ironfang Warfront Party Quest to topple Overlord Vragh, and opening the road to Bonechill Barrows.',
+    requirements: { minLevel: 27, completedQuests: ['quest_e2_ch2_vespers_whisper'] },
+    acceptDialogue: {
+      greeting:
+        'Vesper played us cleanly—while he slips toward the ancient tombs, Overlord Vragh’s siege columns are hammering our western line! We break the distraction right here. Coordinate with Sergeant Torv on the square, storm the 6-chamber Ironfang Warfront PQ, and bring me Vragh’s banner!',
+      acceptLabel: 'Accept: Frontier Ch. 3 — The Ironfang Gambit',
+      acceptedReply: 'Step outside and check in with Sergeant Torv to launch the Ironfang Warfront assault!'
+    },
+    stages: [
+      {
+        id: 'brief_torv_assault',
+        journalEntry: 'Marshal Vance ordered a counter-assault on Overlord Vragh’s siege line. I should speak with Sergeant Torv in Frontier Bastion Square.',
+        objectiveLabel: 'Speak with Sergeant Torv in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_pq_guide',
+          buttonLabel: '[Story] Plan the Ironfang Warfront breakthrough with Torv',
+          npcReply: 'Six fortified chambers straight into Overlord Vragh’s command keep—one way forward, no retreat! Rally a party or test your 2nd Job mettle, clear the Ironfang Warfront PQ, and shatter Krag’s siege wall!'
+        }
+      },
+      {
+        id: 'clear_warfront_story',
+        journalEntry: 'Sergeant Torv opened the staging gate! I must storm the 6-zone Ironfang Warfront Party Quest and defeat Overlord Vragh.',
+        objectiveLabel: 'Complete the Ironfang Warfront Party Quest (Lv. 26–36)',
+        objective: { kind: 'complete_pq', pqId: 'ironfang_warfront', count: 1, targetName: 'Ironfang Warfront PQ' }
+      },
+      {
+        id: 'report_vance_breakthrough',
+        journalEntry: 'Overlord Vragh’s siege line is shattered! I should report back to Marshal Vance inside Bastion Command Hall.',
+        objectiveLabel: 'Return to Marshal Vance inside Bastion Command Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: '[Story] Report Overlord Vragh’s defeat to Marshal Vance',
+          npcReply: 'Magnificent work, champion! With Vragh routed, the Bastion stands firm—now race west into Bonechill Barrows and assist Gravewarden Orla before Vesper unravels Anchor #2 completely!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 1450,
+      xp: 13500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 13,500 Hero XP', '4× Starlight Stone, 1× 60% Weapon Scroll & 1,450 Gold']
+    },
+    completionSummary: 'You crushed Overlord Vragh’s diversionary siege across the Ironfang Warfront and opened the advance into Bonechill Barrows!'
+  },
+
+  quest_e2_ch4_anchor_of_bones: {
+    id: 'quest_e2_ch4_anchor_of_bones',
+    order: 3.58,
+    name: 'Frontier Ch. 4: Anchor of Bones',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch5_founders_cipher',
+    questPoints: 3,
+    startNpcId: 'npc_gravewarden_orla',
+    startNpcName: 'Gravewarden Orla',
+    startZoneId: 'bonechill_barrows',
+    startLocationHint: 'Bonechill Barrows — Vigil Cairn',
+    startHint: 'Speak with Gravewarden Orla in Bonechill Barrows (Lv. 32+) after Frontier Ch. 3.',
+    shortSummary:
+      'Enter mist-shrouded Bonechill Barrows with Gravewarden Orla, banish the Wraiths and Crypt Necromancers awakened by Vesper’s rituals, and seize a clue pointing to Warlord Krag’s citadel.',
+    requirements: { minLevel: 32, completedQuests: ['quest_e2_ch3_warfront_breach'] },
+    acceptDialogue: {
+      greeting:
+        'Thank the lanterns you broke through! The pale-cloaked stranger stood right beside our barrow monolith an hour ago—whispering a chord that cracked the Crypt Seals and roused Archlich Malakor’s coven below! Help me banish 6 Bonechill Wraiths and 6 Crypt Necromancers before the second Anchor-Pin snaps clean in two!',
+      acceptLabel: 'Accept: Frontier Ch. 4 — Anchor of Bones',
+      acceptedReply: 'Clear 6 Bonechill Wraiths and 6 Crypt Necromancers across the barrows and catacombs, then hurry back to my vigil cairn!'
+    },
+    stages: [
+      {
+        id: 'banish_barrow_wraiths',
+        journalEntry: 'Vesper’s ritual cracked the Crypt Seals in Bonechill Barrows! I need to banish 6 Bonechill Wraiths haunting the tombs.',
+        objectiveLabel: 'Defeat 6 Bonechill Wraiths in Bonechill Barrows',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'crypt_wraith', count: 6, targetName: 'Bonechill Wraiths' }
+      },
+      {
+        id: 'silence_crypt_necromancers',
+        journalEntry: 'The wraiths are thinning, but Crypt Necromancers are still feeding violet energy into the broken seal. I must defeat 6 Crypt Necromancers.',
+        objectiveLabel: 'Defeat 6 Crypt Necromancers in Bonechill Barrows or Sunken Catacombs',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'bone_necromancer', count: 6, targetName: 'Crypt Necromancers' }
+      },
+      {
+        id: 'report_orla_cipher_trail',
+        journalEntry: 'The necromantic ritual is broken and I found a violet ribbon leading south toward Ironfang Fortress! I should report back to Gravewarden Orla.',
+        objectiveLabel: 'Return to Gravewarden Orla in Bonechill Barrows',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_gravewarden_orla',
+          buttonLabel: '[Story] Report the broken ritual & violet ribbon to Orla',
+          npcReply: 'The Anchor-Pin is holding—barely! Vesper already fled west toward the Ashen border, leaving a gilded half-cipher locked inside Warlord Krag’s inner citadel! March south to Ironfang Fortress and meet Siege-Breaker Garrik before Krag burns it!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 1650,
+      xp: 15500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 15,500 Hero XP', '4× Starlight Stone, 1× Warding Charm & 1,650 Gold']
+    },
+    completionSummary: 'You broke Vesper’s necromantic ritual in Bonechill Barrows and traced the Founders’ Half-Cipher to Ironfang Fortress!'
+  },
+
+  quest_e2_ch5_founders_cipher: {
+    id: 'quest_e2_ch5_founders_cipher',
+    order: 3.62,
+    name: 'Frontier Ch. 5: The Founders’ Half-Cipher',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Finale',
+    questPoints: 3,
+    startNpcId: 'npc_siegebreaker_garrik',
+    startNpcName: 'Siege-Breaker Garrik',
+    startZoneId: 'ironfang_fortress',
+    startLocationHint: 'Ironfang Fortress — Siege Staging Ridge',
+    startHint: 'Speak with Siege-Breaker Garrik in Ironfang Fortress (Lv. 36+) to conclude the Era 2 Frontier Saga.',
+    shortSummary:
+      'Storm Warlord Krag’s inner elite guard inside Ironfang Fortress to reclaim the Founders’ Half-Cipher, decode all seven Anchor-Pins with Archivist Mira, and carry word west to Vanguard Marshal Kaelen in Ashen Ruins.',
+    requirements: { minLevel: 36, completedQuests: ['quest_e2_ch4_anchor_of_bones'] },
+    acceptDialogue: {
+      greeting:
+        'Orla’s runner beat you here by five minutes! Warlord Krag’s armored Crypt Legionnaires are guarding the war-chest where Vesper stashed a bronze Founders’ Half-Cipher before slipping west! Break 6 Crypt Legionnaires right here in Ironfang Fortress, grab that cipher, and race it back to Archivist Mira!',
+      acceptLabel: 'Accept: Frontier Ch. 5 — The Founders’ Half-Cipher',
+      acceptedReply: 'Cut through 6 Crypt Legionnaires inside Ironfang Fortress, then take the Founders’ Half-Cipher to Archivist Mira in Frontier Bastion!'
+    },
+    stages: [
+      {
+        id: 'break_fortress_legionnaires',
+        journalEntry: 'Siege-Breaker Garrik pinpointed the cipher vault inside Ironfang Fortress. I must defeat 6 Crypt Legionnaires guarding the keep.',
+        objectiveLabel: 'Defeat 6 Crypt Legionnaires in Ironfang Fortress',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'dread_legionnaire', count: 6, targetName: 'Crypt Legionnaires' }
+      },
+      {
+        id: 'decode_cipher_mira',
+        journalEntry: 'I recovered the bronze Founders’ Half-Cipher from Ironfang Fortress! I should bring it to Archivist Mira in Frontier Bastion to decode Vesper’s next destination.',
+        objectiveLabel: 'Deliver the Founders’ Half-Cipher to Archivist Mira in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_archivist',
+          buttonLabel: '[Story] Decode the Founders’ Half-Cipher with Archivist Mira',
+          npcReply: 'By the First Guilds—it maps all seven Anchor-Pins of the Starloom! Anchor #2 is steady now, but Vesper’s next target is Anchor #3: the Ash Crucible in Ashen Borderlands! Take this cipher west past Sunken Catacombs to Vanguard Marshal Kaelen in Ashen Ruins!'
+        }
+      },
+      {
+        id: 'handoff_kaelen_ashen',
+        journalEntry: 'Archivist Mira decoded all seven Anchor-Pins—Vesper is marching for Anchor #3 in Ashen Borderlands! I must carry the Half-Cipher west through Sunken Catacombs to Vanguard Marshal Kaelen in Ashen Ruins.',
+        objectiveLabel: 'Report to Vanguard Marshal Kaelen in Ashen Ruins',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: '[Story] Deliver the Founders’ Half-Cipher to Marshal Kaelen',
+          npcReply: 'Hah—look how far we’ve both come since Briarwood Thicket, Steward! You saved the Heartland, held Frontier Bastion, and brought us the map of the Starloom. Rest your blade—the war for Anchor #3 in Ashen Borderlands begins!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2100,
+      xp: 19000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'safe_charm', quantity: 1 },
+        { templateId: 'scroll_60_armor', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 19,000 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '2,100 Gold & Era 3 Ashen Handoff']
+    },
+    completionSummary: 'You recovered the Founders’ Half-Cipher, stabilized Anchor #2, and completed the Era 2 Frontier Saga—onward to Ashen Borderlands!',
+    nextQuestId: 'quest_e3_ch1_ashwatch_rally'
+  },
+
+  // ============================================================================
+  // ACT 3 STARLOOM MAIN STORYLINE (5 CHAPTERS, Lv.41–58 — ASHEN BORDERLANDS)
+  // ============================================================================
+  quest_e3_ch1_ashwatch_rally: {
+    id: 'quest_e3_ch1_ashwatch_rally',
+    order: 4.01,
+    name: 'Ashen Ch. 1: The Ashwatch Rally',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    questPoints: 3,
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Northern Vanguard Staging',
+    startHint: 'Speak with Vanguard Marshal Kaelen in Ashen Ruins (Lv. 41+) to begin the Act 3 Starloom campaign.',
+    shortSummary:
+      'Break the Ashen Axe-Raider skirmishers pressing the shattered aqueduct, reach the fortified Ashwatch Vanguard Camp to the north, and brief Scout Torva and Archivist Selina on the Third Anchor.',
+    requirements: { minLevel: 41 },
+    acceptDialogue: {
+      greeting:
+        'Vesper’s Choir moved faster than we feared, Steward! Ashen Axe-Raiders are hammering our eastern causeway while smoke pours off the First Foundry south of camp. Clear 6 Ashen Axe-Raiders in Ashen Ruins, push north through the gate into Ashwatch Vanguard Camp, and brief Scout Torva!',
+      acceptLabel: 'Accept: Ashen Ch. 1 — The Ashwatch Rally',
+      acceptedReply: 'Break 6 Ashen Axe-Raiders here in Ashen Ruins, then march north into Ashwatch Vanguard Camp and report to Scout Torva!'
+    },
+    stages: [
+      {
+        id: 'clear_ashen_raiders',
+        journalEntry: 'Marshal Kaelen ordered an immediate sweep of the Ashen Ruins perimeter. I must defeat 6 Ashen Axe-Raiders.',
+        objectiveLabel: 'Defeat 6 Ashen Axe-Raiders in Ashen Ruins',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ashen_raider', count: 6, targetName: 'Ashen Axe-Raiders' }
+      },
+      {
+        id: 'enter_vanguard_camp',
+        journalEntry: 'The aqueduct approach is clear! I should march north through the stone gate into Ashwatch Vanguard Camp.',
+        objectiveLabel: 'Enter Ashwatch Vanguard Camp north of Ashen Ruins',
+        objective: { kind: 'visit_zone', zoneId: 'vanguard_camp', zoneName: 'Ashwatch Vanguard Camp' }
+      },
+      {
+        id: 'brief_torva_selina',
+        journalEntry: 'I have reached Ashwatch Vanguard Camp. Now I must report Marshal Kaelen’s dispatch to Scout Torva in the plaza.',
+        objectiveLabel: 'Brief Scout Torva in Ashwatch Vanguard Camp',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_scout_torva',
+          buttonLabel: '[Story] Deliver Marshal Kaelen’s Anchor #3 Dispatch',
+          npcReply: 'Good timing, hero! Archivist Selina just decrypted a tablet from the First Foundry inside Command Hall—step inside and hear what Vesper is building beneath the Citadel!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2200,
+      xp: 22000,
+      items: [
+        { templateId: 'vanguard_sentinel_helm', quantity: 1 },
+        { templateId: 'ashwatch_war_stew', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 22,000 Hero XP', 'Ashwatch Sentinel Visor & 2× Ashwatch War-Stew', '2,200 Gold & Unlocks Ashen Ch. 2']
+    },
+    completionSummary: 'You broke the aqueduct raiders and rallied Ashwatch Vanguard Camp for the campaign against Anchor #3!',
+    nextQuestId: 'quest_e3_ch2_foundry_blueprints'
+  },
+
+  quest_e3_ch2_foundry_blueprints: {
+    id: 'quest_e3_ch2_foundry_blueprints',
+    order: 4.02,
+    name: 'Ashen Ch. 2: The First Foundry Blueprints',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    questPoints: 3,
+    startNpcId: 'npc_vanguard_archivist',
+    startNpcName: 'Archivist Selina',
+    startZoneId: 'vanguard_command_hall',
+    startLocationHint: 'Ashwatch Command Hall & Vault',
+    startHint: 'Speak with Archivist Selina inside Ashwatch Command Hall (Lv. 45+) after completing Ashen Ch. 1.',
+    shortSummary:
+      'Consult Crucible Engineer Dain in Cinder Flats, salvage the First Foundry Anchor Schematics from Foundry Crucible Automatons along Foundry Viaduct, and deliver them to Forgemaster Brek.',
+    requirements: { minLevel: 45, completedQuests: ['quest_e3_ch1_ashwatch_rally'] },
+    acceptDialogue: {
+      greeting:
+        'Our charred Founders’ tablet confirms it: Anchor #3 isn’t a bell or a cairn—it’s the primordial Crucible Engine beneath Ashen Citadel! Meet Crucible Engineer Dain in Cinder Flats, recover Anchor Schematics from 6 Foundry Automatons on Foundry Viaduct, and rush them to Forgemaster Brek!',
+      acceptLabel: 'Accept: Ashen Ch. 2 — The First Foundry Blueprints',
+      acceptedReply: 'Consult Crucible Engineer Dain in Cinder Flats, defeat 6 Foundry Automatons on Foundry Viaduct, then report to Forgemaster Brek!'
+    },
+    stages: [
+      {
+        id: 'consult_engineer_dain',
+        journalEntry: 'Archivist Selina sent me west through Ashen Ruins into Cinder Flats to meet Crucible Engineer Dain.',
+        objectiveLabel: 'Speak with Crucible Engineer Dain in Cinder Flats',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_engineer_dain',
+          buttonLabel: '[Story] Ask Dain about the First Foundry Anchor Schematics',
+          npcReply: 'The Choir hijacked the First Foundry’s brass guardians! Push east onto Foundry Viaduct and dismantle 6 Foundry Crucible Automatons—their core plates carry the exact schematic!'
+        }
+      },
+      {
+        id: 'dismantle_foundry_automatons',
+        journalEntry: 'Engineer Dain revealed that Foundry Crucible Automatons hold the Anchor #3 core blueprints. I must defeat 6 on Foundry Viaduct.',
+        objectiveLabel: 'Defeat 6 Foundry Crucible Automatons on Foundry Viaduct',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'foundry_automaton', count: 6, targetName: 'Foundry Crucible Automatons' }
+      },
+      {
+        id: 'deliver_schematics_brek',
+        journalEntry: 'I salvaged the First Foundry core plates! I should carry them to Forgemaster Brek inside Vanguard Crucible Foundry.',
+        objectiveLabel: 'Deliver the Foundry Schematics to Forgemaster Brek',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_smith',
+          buttonLabel: '[Story] Hand over the First Foundry Blueprints',
+          npcReply: 'By the hammer—look at these venting conduits! Vesper’s Choir is pumping raw trench-heat straight into the Citadel Anchor from Slag Siege Trenches. We need to cut those braziers before they blow!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2600,
+      xp: 28000,
+      items: [
+        { templateId: 'foundry_artificer_visor', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 4 }
+      ],
+      summaryLines: ['3 Quest Points & 28,000 Hero XP', 'Foundry Artificer Goggles & 4× Starlight Stone', '2,600 Gold & Unlocks Ashen Ch. 3']
+    },
+    completionSummary: 'You recovered the First Foundry Anchor Schematics and exposed the Choir’s thermal siphon in Slag Siege Trenches!',
+    nextQuestId: 'quest_e3_ch3_trench_sabotage'
+  },
+
+  quest_e3_ch3_trench_sabotage: {
+    id: 'quest_e3_ch3_trench_sabotage',
+    order: 4.03,
+    name: 'Ashen Ch. 3: Sabotage in the Slag Trenches',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    questPoints: 3,
+    startNpcId: 'npc_vanguard_smith',
+    startNpcName: 'Forgemaster Brek',
+    startZoneId: 'vanguard_foundry',
+    startLocationHint: 'Vanguard Crucible Foundry',
+    startHint: 'Speak with Forgemaster Brek inside Vanguard Crucible Foundry (Lv. 50+) after completing Ashen Ch. 2.',
+    shortSummary:
+      'March east from Ashwatch Camp into Slag Siege Trenches, coordinate with Trench Warden Varek, crush the Choir Emberblades and Siege Bombardiers feeding the ritual braziers, and cut the siphon.',
+    requirements: { minLevel: 50, completedQuests: ['quest_e3_ch2_foundry_blueprints'] },
+    acceptDialogue: {
+      greeting:
+        'I’ve forged quenching spikes that’ll snap those Choir ritual conduits clean in half! Carry them east into Slag Siege Trenches to Trench Warden Varek, smash 6 Choir Emberblades and 5 Ashen Siege Bombardiers, and collapse their trench siphon!',
+      acceptLabel: 'Accept: Ashen Ch. 3 — Sabotage in the Slag Trenches',
+      acceptedReply: 'Report to Trench Warden Varek in Slag Siege Trenches, clear 6 Choir Emberblades & 5 Siege Bombardiers, then return to Varek!'
+    },
+    stages: [
+      {
+        id: 'meet_warden_varek',
+        journalEntry: 'Forgemaster Brek sent me east to Slag Siege Trenches with quenching spikes for Trench Warden Varek.',
+        objectiveLabel: 'Report to Trench Warden Varek in Slag Siege Trenches',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_varek',
+          buttonLabel: '[Story] Deliver Brek’s Quenching Spikes to Varek',
+          npcReply: 'Just in time! The Choir’s Emberblade zealots are guarding the east ritual trench—cut down 6 Choir Emberblades first so our sappers can advance!'
+        }
+      },
+      {
+        id: 'slay_choir_emberblades',
+        journalEntry: 'Trench Warden Varek needs the Choir Emberblade zealots cleared off the siphon braziers.',
+        objectiveLabel: 'Defeat 6 Choir Emberblade Zealots in Slag Siege Trenches',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'choir_emberblade', count: 6, targetName: 'Choir Emberblade Zealots' }
+      },
+      {
+        id: 'slay_siege_bombardiers',
+        journalEntry: 'The Emberblades are broken—now I must silence 5 Ashen Siege Bombardiers shelling the Vanguard line.',
+        objectiveLabel: 'Defeat 5 Ashen Siege Bombardiers in Slag Siege Trenches',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'siege_bombardier', count: 5, targetName: 'Ashen Siege Bombardiers' }
+      },
+      {
+        id: 'confirm_siphon_cut',
+        journalEntry: 'Both the zealots and artillery batteries are silenced! I should report back to Trench Warden Varek.',
+        objectiveLabel: 'Report back to Trench Warden Varek',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_varek',
+          buttonLabel: '[Story] Report the Trench Siphon Shattered',
+          npcReply: 'The violet glow is dying across the whole trench! Marshal Kaelen just sounded the advance horn—head back to Kaelen in Ashen Ruins for the assault on Ashen Citadel!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 3100,
+      xp: 34000,
+      items: [
+        { templateId: 'slag_juggernaut_gauntlets', quantity: 1 },
+        { templateId: 'ashwatch_ward_flask', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 34,000 Hero XP', 'Slag-Iron Crush Gauntlets & 2× Thermal Ward Flask', '3,100 Gold & Unlocks Ashen Ch. 4']
+    },
+    completionSummary: 'You shattered the Choir’s thermal siphon in Slag Siege Trenches and cleared the road to Ashen Citadel!',
+    nextQuestId: 'quest_e3_ch4_emberforged_crucible'
+  },
+
+  quest_e3_ch4_emberforged_crucible: {
+    id: 'quest_e3_ch4_emberforged_crucible',
+    order: 4.04,
+    name: 'Ashen Ch. 4: The Emberforged Crucible',
+    category: 'story',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Ashen Borderlands • Era 3 Story',
+    questPoints: 4,
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Northern Vanguard Staging',
+    startHint: 'Speak with Vanguard Marshal Kaelen in Ashen Ruins (Lv. 54+) after completing Ashen Ch. 3.',
+    shortSummary:
+      'Coordinate the Citadel assault with Raid Herald Valen in Ashwatch Camp, break through the Choir Citadel Inquisitors and Obsidian Vanguards in Ashen Citadel, and link up with Siege Captain Rourke at the Raid Gate.',
+    requirements: { minLevel: 54, completedQuests: ['quest_e3_ch3_trench_sabotage'] },
+    acceptDialogue: {
+      greeting:
+        'Varek’s signal flare lit up the sky! With the trenches cut, Vesper has retreated inside Ashen Citadel’s obsidian vault and awakened Ignis-Forged Sovereign Malakor to guard the Third Anchor. Rally with Raid Herald Valen in Ashwatch Camp, break the Citadel’s Choir Inquisitors and Obsidian Vanguards, and reach Siege Captain Rourke!',
+      acceptLabel: 'Accept: Ashen Ch. 4 — The Emberforged Crucible',
+      acceptedReply: 'Check in with Raid Herald Valen in Ashwatch Camp, break 5 Citadel Inquisitors & 5 Obsidian Vanguards in Ashen Citadel, then report to Siege Captain Rourke!'
+    },
+    stages: [
+      {
+        id: 'rally_raid_herald',
+        journalEntry: 'Marshal Kaelen wants me to review the Citadel breach plan with Raid Herald Valen in Ashwatch Vanguard Camp.',
+        objectiveLabel: 'Speak with Raid Herald Valen in Ashwatch Vanguard Camp',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_raid_herald_valen',
+          buttonLabel: '[Story] Review the Ashen Citadel Breach Plan',
+          npcReply: 'Our scouts found the inner sanctum seal—an 8-player Guild Raid force can crack Malakor’s throne, but first we must clear the outer Citadel keep of Choir Inquisitors and Obsidian Vanguards!'
+        }
+      },
+      {
+        id: 'clear_citadel_inquisitors',
+        journalEntry: 'I must silence 5 Choir Citadel Inquisitors chanting inside the Sealed Ash Reliquary beneath Ashen Citadel.',
+        objectiveLabel: 'Defeat 5 Choir Citadel Inquisitors in Sealed Ash Reliquary (Ashen Citadel)',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'citadel_inquisitor', count: 5, targetName: 'Choir Citadel Inquisitors' }
+      },
+      {
+        id: 'clear_obsidian_vanguards',
+        journalEntry: 'With the Inquisitors down, 5 Obsidian Honor Vanguards block the approach to Siege Captain Rourke.',
+        objectiveLabel: 'Defeat 5 Obsidian Honor Vanguards in Ashen Citadel',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'obsidian_vanguard', count: 5, targetName: 'Obsidian Honor Vanguards' }
+      },
+      {
+        id: 'link_captain_rourke',
+        journalEntry: 'The outer keep is broken! I must report to Siege Captain Rourke beside the Ashen Citadel Raid Gate.',
+        objectiveLabel: 'Report to Siege Captain Rourke in Ashen Citadel',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_citadel_raid_herald',
+          buttonLabel: '[Story] Signal the Ashen Citadel Raid Gate Open',
+          npcReply: 'The Obsidian Gate is unbarred, hero! Malakor’s crucible roars below—assemble your allies or guildmates and prepare for the final battle for Anchor #3!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 4,
+      gold: 3800,
+      xp: 42000,
+      items: [
+        { templateId: 'citadel_siegelord_amulet', quantity: 1 },
+        { templateId: 'citadel_raid_elixir', quantity: 2 }
+      ],
+      summaryLines: ['4 Quest Points & 42,000 Hero XP', 'Citadel Siege-Lord Medallion & 2× Citadel Raid Elixir', '3,800 Gold & Unlocks Ashen Ch. 5 Finale']
+    },
+    completionSummary: 'You broke the outer defenses of Ashen Citadel and unbarred the Obsidian Gate to the Third Anchor!',
+    nextQuestId: 'quest_e3_ch5_third_anchor'
+  },
+
+  quest_e3_ch5_third_anchor: {
+    id: 'quest_e3_ch5_third_anchor',
+    order: 4.05,
+    name: 'Ashen Ch. 5: Shard of the Third Anchor',
+    category: 'story',
+    difficulty: 'master',
+    length: 'long',
+    regionLabel: 'Ashen Borderlands • Era 3 Finale',
+    questPoints: 5,
+    startNpcId: 'npc_citadel_raid_herald',
+    startNpcName: 'Siege Captain Rourke',
+    startZoneId: 'ashen_citadel',
+    startLocationHint: 'Ashen Citadel — Obsidian Raid Gate',
+    startHint: 'Speak with Siege Captain Rourke in Ashen Citadel (Lv. 57+) after completing Ashen Ch. 4.',
+    shortSummary:
+      'Enter the 8-Player Ashen Citadel Guild Raid to topple Ignis-Forged Sovereign Malakor, stabilize Anchor #3 with Marshal Kaelen, and carry the Starloom Compass east into Sunscorched Dunes to Nomad Sage Zahra.',
+    requirements: { minLevel: 57, completedQuests: ['quest_e3_ch4_emberforged_crucible'] },
+    acceptDialogue: {
+      greeting:
+        'This is it, Steward! Ignis-Forged Sovereign Malakor is overloading the Third Starloom Anchor inside the Citadel vault while Vesper escapes east toward the Sunscorched Desert. Clear the 8-Player Ashen Citadel Raid, deliver the Stabilized Anchor Shard to Marshal Kaelen, and pursue Vesper east to Nomad Sage Zahra!',
+      acceptLabel: 'Accept: Ashen Ch. 5 — Shard of the Third Anchor',
+      acceptedReply: 'Clear the 8-Player Ashen Citadel Guild Raid, report to Marshal Kaelen, then march east into Sunscorched Dunes to meet Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'clear_ashen_citadel_raid',
+        journalEntry: 'Siege Captain Rourke unbarred the raid vault. I must rally my guild or party and clear the Ashen Citadel Raid!',
+        objectiveLabel: 'Clear the Ashen Citadel Raid (8-Player Guild Raid)',
+        objective: { kind: 'complete_pq', pqId: 'ashen_citadel_raid', count: 1, targetName: 'Ashen Citadel Raid' }
+      },
+      {
+        id: 'deliver_anchor_kaelen',
+        journalEntry: 'Ignis-Forged Sovereign Malakor has fallen and Anchor #3 is steady! I must report our victory to Marshal Kaelen in Ashen Ruins.',
+        objectiveLabel: 'Report to Vanguard Marshal Kaelen in Ashen Ruins',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: '[Story] Deliver the Stabilized Third Anchor Report',
+          npcReply: 'You did it, Steward—Anchor #3 sings clear across the entire borderlands! Vesper’s trail heads straight east through the Citadel gate into the Sunscorched Desert. Ride east and find Nomad Sage Zahra at the Oasis!'
+        }
+      },
+      {
+        id: 'handoff_zahra_desert',
+        journalEntry: 'Marshal Kaelen confirmed Vesper fled east toward Anchor #4. I must travel through Ashen Citadel’s eastern gate into Sunscorched Dunes and meet Nomad Sage Zahra.',
+        objectiveLabel: 'Speak with Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Story] Warn Nomad Sage Zahra of Vesper’s Flight',
+          npcReply: 'The desert winds carried word of your victory at Ashen Citadel, Steward. Rest beneath the oasis palms—the Sunscorched Dunes hold Anchor #4, and your journey toward 3rd Job Awakening begins here!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 5,
+      gold: 5200,
+      xp: 56000,
+      items: [
+        { templateId: 'ashen_citadel_raid_core', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 6 },
+        { templateId: 'safe_charm', quantity: 2 }
+      ],
+      summaryLines: ['5 Quest Points & 56,000 Hero XP', '1× Heart of the Ignis Sovereign, 6× Starlight Stone & 2× Warding Charm', '5,200 Gold & Era 4 Sunscorched Desert Handoff']
+    },
+    completionSummary: 'You conquered the Ashen Citadel Raid, stabilized Anchor #3, and completed Act 3 of the Starloom Saga—onward to Era 4 Sunscorched Desert!',
+    nextQuestId: 'quest_sands_of_compass'
+  },
+
+  // ============================================================================
+  // 15 ERA 3 REGIONAL, MICRO-LAIR, SKILLING & RAID SIDE QUESTS (23+ TOTAL ERA 3!)
+  // ============================================================================
+  quest_e3_ruins_aqueduct_sweep: {
+    id: 'quest_e3_ruins_aqueduct_sweep',
+    order: 4.11,
+    name: 'Hounds of the Shattered Aqueduct',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashen Ruins • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins',
+    startHint: 'Speak with Vanguard Marshal Kaelen in Ashen Ruins (Lv. 41+).',
+    shortSummary: 'Cull the Cinderjaw Ash-Hounds and Orc Marauders harassing Ashwatch supply runners crossing Ashen Ruins.',
+    requirements: { minLevel: 41 },
+    acceptDialogue: {
+      greeting: 'Supply carts from Sunken Catacombs keep getting jumped by Cinderjaw Ash-Hounds along the aqueduct! Put down 6 Cinderjaw Ash-Hounds and 5 Orc Marauders in Ashen Ruins and report back.',
+      acceptLabel: 'Accept: Hounds of the Shattered Aqueduct',
+      acceptedReply: 'Clear 6 Cinderjaw Ash-Hounds and 5 Orc Marauders in Ashen Ruins, then return to Marshal Kaelen.'
+    },
+    stages: [
+      {
+        id: 'cull_cinder_hounds',
+        journalEntry: 'Marshal Kaelen needs the supply road cleared of 6 Cinderjaw Ash-Hounds.',
+        objectiveLabel: 'Defeat 6 Cinderjaw Ash-Hounds in Ashen Ruins',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'cinder_hound', count: 6, targetName: 'Cinderjaw Ash-Hounds' }
+      },
+      {
+        id: 'cull_orc_marauders',
+        journalEntry: 'Now I should drive off 5 Orc Marauders ambushing the aqueduct arches.',
+        objectiveLabel: 'Defeat 5 Orc Marauders in Ashen Ruins',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'orc_marauder', count: 5, targetName: 'Orc Marauders' }
+      },
+      {
+        id: 'return_kaelen_sweep',
+        journalEntry: 'The aqueduct lane is safe again. I should report back to Marshal Kaelen.',
+        objectiveLabel: 'Report to Vanguard Marshal Kaelen',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: 'Report the Aqueduct Supply Road Clear',
+          npcReply: 'Clean work! Our caravans can roll straight from Frontier Bastion to Ashwatch now—take these Vanguard greaves.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1650,
+      xp: 16500,
+      items: [{ templateId: 'vanguard_sentinel_greaves', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 16,500 Hero XP', 'Ashwatch Sentinel Greaves & 1,650 Gold']
+    },
+    completionSummary: 'You cleared the Ashwatch supply road through Ashen Ruins.'
+  },
+
+  quest_e3_ashwatch_rampart_drill: {
+    id: 'quest_e3_ashwatch_rampart_drill',
+    order: 4.12,
+    name: 'Ashwatch Parapet Sprint',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashwatch Vanguard Camp • Era 3',
+    questPoints: 1,
+    startNpcId: 'npc_vanguard_scout_torva',
+    startNpcName: 'Scout Torva',
+    startZoneId: 'vanguard_camp',
+    startLocationHint: 'Ashwatch Vanguard Camp',
+    startHint: 'Speak with Scout Torva in Ashwatch Vanguard Camp (Lv. 42+).',
+    shortSummary: 'Run a complete lap of the 3-post Ashwatch Rampart Wayfaring Circuit to prove your agility under fire.',
+    requirements: { minLevel: 42 },
+    acceptDialogue: {
+      greeting: 'If you can’t vault a siege barricade at full tilt, Malakor’s mortar shells will eat you alive! Run one full lap of our 3-post Ashwatch Rampart Circuit right here in camp and report back to me.',
+      acceptLabel: 'Accept: Ashwatch Parapet Sprint',
+      acceptedReply: 'Complete 1 full lap of the Ashwatch Rampart Wayfaring Circuit, then return to Scout Torva!'
+    },
+    stages: [
+      {
+        id: 'run_ashwatch_lap',
+        journalEntry: 'Scout Torva challenged me to finish 1 lap of the 3-post Ashwatch Rampart Circuit.',
+        objectiveLabel: 'Complete 1 Ashwatch Rampart Wayfaring Lap',
+        objective: { kind: 'wayfaring_lap', zoneId: 'vanguard_camp', count: 1, targetName: 'Ashwatch Rampart Circuit' }
+      },
+      {
+        id: 'return_torva_drill',
+        journalEntry: 'I finished the Ashwatch Rampart lap! I should report back to Scout Torva.',
+        objectiveLabel: 'Report to Scout Torva in Ashwatch Vanguard Camp',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_scout_torva',
+          buttonLabel: 'Report Rampart Circuit Complete',
+          npcReply: 'Fastest parapet time all week! Take these Wayfarer Marks and a Foundry Overclock Serum.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 1400,
+      xp: 14500,
+      items: [
+        { templateId: 'wayfarer_mark', quantity: 4 },
+        { templateId: 'foundry_haste_serum', quantity: 2 }
+      ],
+      summaryLines: ['1 Quest Point & 14,500 Hero XP', '4× Wayfarer Mark & 2× Foundry Overclock Serum', '1,400 Gold']
+    },
+    completionSummary: 'You conquered the Ashwatch Rampart Wayfaring Circuit.'
+  },
+
+  quest_e3_cinder_vault_delve: {
+    id: 'quest_e3_cinder_vault_delve',
+    order: 4.13,
+    name: 'Secrets of the Sunken Cinder Vault',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashen Ruins • Hidden Lair',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_scout_torva',
+    startNpcName: 'Scout Torva',
+    startZoneId: 'vanguard_camp',
+    startLocationHint: 'Ashwatch Vanguard Camp',
+    startHint: 'Speak with Scout Torva in Ashwatch Vanguard Camp (Lv. 44+).',
+    shortSummary: 'Uncover the hidden Sunken Cinder Vault beneath Ashen Ruins and defeat the Choir Cinder-Pyromancers stashing munitions inside.',
+    requirements: { minLevel: 44 },
+    acceptDialogue: {
+      greeting: 'My outriders spotted Choir pyromancers slipping through a collapsed drain on the southwest side of Ashen Ruins—a hidden Sunken Cinder Vault! Find that entrance, clear 6 Choir Cinder-Pyromancers, and report back.',
+      acceptLabel: 'Accept: Secrets of the Sunken Cinder Vault',
+      acceptedReply: 'Uncover Sunken Cinder Vault in SW Ashen Ruins, defeat 6 Choir Cinder-Pyromancers, and return to Scout Torva!'
+    },
+    stages: [
+      {
+        id: 'enter_cinder_vault',
+        journalEntry: 'Scout Torva spotted a hidden lair entrance in southwest Ashen Ruins called Sunken Cinder Vault.',
+        objectiveLabel: 'Uncover the Sunken Cinder Vault hidden lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_cinder_vault', zoneName: 'Sunken Cinder Vault' }
+      },
+      {
+        id: 'clear_vault_pyromancers',
+        journalEntry: 'Inside Sunken Cinder Vault, Choir Cinder-Pyromancers are fueling caches. I must defeat 6.',
+        objectiveLabel: 'Defeat 6 Choir Cinder-Pyromancers',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'cinder_pyromancer', count: 6, targetName: 'Choir Cinder-Pyromancers' }
+      },
+      {
+        id: 'return_torva_vault',
+        journalEntry: 'The Cinder Vault pyromancers are cleared! I should report back to Scout Torva.',
+        objectiveLabel: 'Report back to Scout Torva',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_scout_torva',
+          buttonLabel: 'Report Sunken Cinder Vault Cleared',
+          npcReply: 'One less Choir ambush nest behind our lines! Take this Cinderstep Stalker Hood for your trouble.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1850,
+      xp: 19500,
+      items: [{ templateId: 'cinderstep_hood', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 19,500 Hero XP', 'Cinderstep Stalker Hood & 1,850 Gold']
+    },
+    completionSummary: 'You uncovered and cleared the hidden Sunken Cinder Vault beneath Ashen Ruins.'
+  },
+
+  quest_e3_mirella_raid_rations: {
+    id: 'quest_e3_mirella_raid_rations',
+    order: 4.14,
+    name: 'Hot Kettles for the Vanguard',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashwatch Canteen • Era 3 Skilling',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_chef',
+    startNpcName: 'Ash-Chef Mirella',
+    startZoneId: 'vanguard_mess_hall',
+    startLocationHint: 'Ashwatch Canteen & Provisions',
+    startHint: 'Speak with Ash-Chef Mirella inside Ashwatch Canteen (Lv. 44+).',
+    shortSummary: 'Forage fresh Emberroot in the borderlands and help Ash-Chef Mirella stock Ashwatch Canteen with warm raid rations.',
+    requirements: { minLevel: 44 },
+    acceptDialogue: {
+      greeting: 'Eight hungry raiders burn through three kettles of stew in ten minutes flat! Forage 5 fresh Emberroot clusters out in the borderlands and cook 3 dishes at any hearth or my Tier 3 Canteen Kitchen, then check back in.',
+      acceptLabel: 'Accept: Hot Kettles for the Vanguard',
+      acceptedReply: 'Forage 5 Emberroot, cook 3 dishes, and report back to Ash-Chef Mirella!'
+    },
+    stages: [
+      {
+        id: 'forage_emberroot_mirella',
+        journalEntry: 'Ash-Chef Mirella needs 5 fresh Emberroot clusters for her Ashwatch War-Stew.',
+        objectiveLabel: 'Forage 5 Emberroot patches',
+        objective: { kind: 'gather_herb', count: 5, targetName: 'Emberroot or Herbs' }
+      },
+      {
+        id: 'cook_rations_mirella',
+        journalEntry: 'Now I should cook 3 dishes at Ashwatch Canteen or any Hearth.',
+        objectiveLabel: 'Cook 3 dishes at a Kitchen or Hearth',
+        objective: { kind: 'cook_recipe', count: 3, targetName: 'Cooked Rations' }
+      },
+      {
+        id: 'return_mirella_rations',
+        journalEntry: 'The herbs and hot rations are ready—time to return to Ash-Chef Mirella.',
+        objectiveLabel: 'Report to Ash-Chef Mirella in Ashwatch Canteen',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_chef',
+          buttonLabel: 'Deliver the Vanguard Rations Report',
+          npcReply: 'Smells like victory already! Take a stack of my Sovereign Raid Feast platters for your guild!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1750,
+      xp: 18500,
+      items: [
+        { templateId: 'ashwatch_war_stew', quantity: 3 },
+        { templateId: 'sovereign_raid_feast', quantity: 2 }
+      ],
+      summaryLines: ['2 Quest Points & 18,500 Hero XP', '3× Ashwatch War-Stew & 2× Sovereign Raid Feast', '1,750 Gold']
+    },
+    completionSummary: 'You helped Ash-Chef Mirella stock Ashwatch Canteen for the Citadel campaign.'
+  },
+
+  quest_e3_cinder_spring_survey: {
+    id: 'quest_e3_cinder_spring_survey',
+    order: 4.15,
+    name: 'Mineral Springs & Ash Stalkers',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Cinder Flats • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_engineer_dain',
+    startNpcName: 'Crucible Engineer Dain',
+    startZoneId: 'cinder_flats',
+    startLocationHint: 'Cinder Flats — Survey Camp',
+    startHint: 'Speak with Crucible Engineer Dain in Cinder Flats (Lv. 45+).',
+    shortSummary: 'Drive back the Ash-Veil Stalkers and Molten Slag Golems crowding the Cinder Flats mineral hot springs.',
+    requirements: { minLevel: 45 },
+    acceptDialogue: {
+      greeting: 'My thermal gauges beside the hot springs keep getting smashed by Ash-Veil Stalkers and lumbering Molten Slag Golems! Clear 6 Ash-Veil Stalkers and 5 Molten Slag Golems here in Cinder Flats so I can finish my survey.',
+      acceptLabel: 'Accept: Mineral Springs & Ash Stalkers',
+      acceptedReply: 'Defeat 6 Ash-Veil Stalkers and 5 Molten Slag Golems in Cinder Flats, then return to Crucible Engineer Dain!'
+    },
+    stages: [
+      {
+        id: 'clear_ash_stalkers',
+        journalEntry: 'Crucible Engineer Dain needs 6 Ash-Veil Stalkers cleared from Cinder Flats.',
+        objectiveLabel: 'Defeat 6 Ash-Veil Stalkers in Cinder Flats',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ash_stalker', count: 6, targetName: 'Ash-Veil Stalkers' }
+      },
+      {
+        id: 'clear_slag_golems',
+        journalEntry: 'Now I must smash 5 Molten Slag Golems blocking the hot-spring gauges.',
+        objectiveLabel: 'Defeat 5 Molten Slag Golems in Cinder Flats',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'slag_golem', count: 5, targetName: 'Molten Slag Golems' }
+      },
+      {
+        id: 'return_dain_survey',
+        journalEntry: 'Both the stalkers and golems are down. I should report back to Crucible Engineer Dain.',
+        objectiveLabel: 'Report to Crucible Engineer Dain',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_engineer_dain',
+          buttonLabel: 'Report the Cinder Flats Springs Clear',
+          npcReply: 'My gauges are holding steady again—and look what I fished out of the coolant sump: a pristine Cinderstep Jerkin!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1950,
+      xp: 20500,
+      items: [{ templateId: 'cinderstep_jerkin', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 20,500 Hero XP', 'Cinderstep Stalker Jerkin & 1,950 Gold']
+    },
+    completionSummary: 'You secured the Cinder Flats mineral hot springs for Crucible Engineer Dain.'
+  },
+
+  quest_e3_healer_tessa_ember_balm: {
+    id: 'quest_e3_healer_tessa_ember_balm',
+    order: 4.16,
+    name: 'Salves Against the Cinder-Burn',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Ashwatch Vanguard Camp • Era 3 Herblore',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_healer',
+    startNpcName: 'Vanguard Healer Tessa',
+    startZoneId: 'vanguard_camp',
+    startLocationHint: 'Ashwatch Vanguard Camp Plaza',
+    startHint: 'Speak with Vanguard Healer Tessa in Ashwatch Vanguard Camp (Lv. 46+).',
+    shortSummary: 'Brew 3 Herblore flasks at the Ashwatch Field Cauldron and supply Vanguard Healer Tessa’s triage tent.',
+    requirements: { minLevel: 46 },
+    acceptDialogue: {
+      greeting: 'Our triage crates are nearly dry after yesterday’s viaduct skirmish! Brew 3 Herblore potions or ward flasks at our Ashwatch Field Cauldron and return to me—I’ll share my thermal ward formula in thanks.',
+      acceptLabel: 'Accept: Salves Against the Cinder-Burn',
+      acceptedReply: 'Brew 3 Herblore potions or flasks at any Cauldron, then return to Vanguard Healer Tessa!'
+    },
+    stages: [
+      {
+        id: 'brew_tessa_flasks',
+        journalEntry: 'Vanguard Healer Tessa needs me to brew 3 Herblore potions or flasks.',
+        objectiveLabel: 'Brew 3 Herblore potions or flasks',
+        objective: { kind: 'brew_elixir', count: 3, targetName: 'Herblore Brews' }
+      },
+      {
+        id: 'return_tessa_balm',
+        journalEntry: 'I finished brewing the flasks—time to report back to Vanguard Healer Tessa.',
+        objectiveLabel: 'Report to Vanguard Healer Tessa',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_healer',
+          buttonLabel: 'Deliver the Triage Brews Report',
+          npcReply: 'Bless you, hero! Take these Thermal Ward Flasks and a Cinderforge Imbue Rune for the battles ahead.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1850,
+      xp: 19500,
+      items: [
+        { templateId: 'ashwatch_ward_flask', quantity: 3 },
+        { templateId: 'cinderforge_imbue_rune', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 19,500 Hero XP', '3× Thermal Ward Flask & 1× Cinderforge Imbue Rune', '1,850 Gold']
+    },
+    completionSummary: 'You restocked Vanguard Healer Tessa’s Ashwatch triage station.'
+  },
+
+  quest_e3_brek_crucible_steel: {
+    id: 'quest_e3_brek_crucible_steel',
+    order: 4.17,
+    name: 'Mithril for the Crucible',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Vanguard Crucible Foundry • Era 3 Smithing',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_smith',
+    startNpcName: 'Forgemaster Brek',
+    startZoneId: 'vanguard_foundry',
+    startLocationHint: 'Vanguard Crucible Foundry',
+    startHint: 'Speak with Forgemaster Brek inside Vanguard Crucible Foundry (Lv. 47+).',
+    shortSummary: 'Mine 6 ore veins across the Ashen Borderlands and smelt or forge 3 items at Brek’s Tier 3 Crucible Foundry.',
+    requirements: { minLevel: 47 },
+    acceptDialogue: {
+      greeting: 'Every spearhead we hammer out of volcanic mithril saves a Vanguard soldier’s life! Mine 6 ore seams across Cinder Flats or Foundry Viaduct, smelt or forge 3 items right here at my Crucible Foundry, and show me your handiwork.',
+      acceptLabel: 'Accept: Mithril for the Crucible',
+      acceptedReply: 'Mine 6 ore seams, smelt or forge 3 items at the Foundry, then report back to Forgemaster Brek!'
+    },
+    stages: [
+      {
+        id: 'mine_borderlands_ore',
+        journalEntry: 'Forgemaster Brek asked me to mine 6 ore veins across the Ashen Borderlands.',
+        objectiveLabel: 'Mine 6 ore veins',
+        objective: { kind: 'mine_ore', count: 6, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'forge_crucible_bars',
+        journalEntry: 'Now I should smelt or forge 3 bars or gear pieces at Brek’s Crucible Foundry.',
+        objectiveLabel: 'Smelt or forge 3 Smithing items',
+        objective: { kind: 'smith_recipe', count: 3, targetName: 'Smithed Items' }
+      },
+      {
+        id: 'return_brek_steel',
+        journalEntry: 'The volcanic ore is forged—time to show Forgemaster Brek.',
+        objectiveLabel: 'Report to Forgemaster Brek',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_smith',
+          buttonLabel: 'Show Brek Your Forged Stock',
+          npcReply: 'Fine grain and zero slag bubbles! Take these Foundry Artificer Tongs-Gloves—you’ve earned a spot at my anvil anytime.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2100,
+      xp: 22000,
+      items: [
+        { templateId: 'foundry_artificer_gloves', quantity: 1 },
+        { templateId: 'mithril_bar', quantity: 4 }
+      ],
+      summaryLines: ['2 Quest Points & 22,000 Hero XP', 'Foundry Artificer Tongs-Gloves & 4× Mithril Bar', '2,100 Gold']
+    },
+    completionSummary: 'You proved your smithing mettle at Forgemaster Brek’s Vanguard Crucible Foundry.'
+  },
+
+  quest_e3_selina_foundry_codex: {
+    id: 'quest_e3_selina_foundry_codex',
+    order: 4.18,
+    name: 'Hymns of the Smelter Choir',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Ashwatch Command Hall • Era 3 Lore',
+    questPoints: 2,
+    startNpcId: 'npc_vanguard_archivist',
+    startNpcName: 'Archivist Selina',
+    startZoneId: 'vanguard_command_hall',
+    startLocationHint: 'Ashwatch Command Hall & Vault',
+    startHint: 'Speak with Archivist Selina inside Ashwatch Command Hall (Lv. 48+).',
+    shortSummary: 'Intercept the Choir Smelter Priests chanting along Foundry Viaduct and recover their ritual codex for Archivist Selina.',
+    requirements: { minLevel: 48 },
+    acceptDialogue: {
+      greeting: 'The Choir Smelter Priests along Foundry Viaduct carry brass hymn-plates explaining how they twist Starloom ley-lines into fire. Defeat 6 Choir Smelter Priests on Foundry Viaduct and bring your findings back to me.',
+      acceptLabel: 'Accept: Hymns of the Smelter Choir',
+      acceptedReply: 'Defeat 6 Choir Smelter Priests on Foundry Viaduct, then report back to Archivist Selina!'
+    },
+    stages: [
+      {
+        id: 'slay_smelter_cultists',
+        journalEntry: 'Archivist Selina needs me to defeat 6 Choir Smelter Priests on Foundry Viaduct.',
+        objectiveLabel: 'Defeat 6 Choir Smelter Priests on Foundry Viaduct',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'smelter_cultist', count: 6, targetName: 'Choir Smelter Priests' }
+      },
+      {
+        id: 'return_selina_codex',
+        journalEntry: 'I recovered the Choir’s brass hymn-plates! I should bring them to Archivist Selina.',
+        objectiveLabel: 'Return to Archivist Selina in Ashwatch Command Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_archivist',
+          buttonLabel: 'Deliver the Smelter Choir Hymn-Plates',
+          npcReply: 'Extraordinary—their counter-harmony reveals the exact weaknesses of the Citadel’s guardians! Take this Emberweaver Signet from our vault.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2250,
+      xp: 23500,
+      items: [{ templateId: 'choir_emberweaver_ring', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 23,500 Hero XP', 'Choir Emberweaver Signet & 2,250 Gold']
+    },
+    completionSummary: 'You recovered the Choir Smelter hymn-plates for Archivist Selina.'
+  },
+
+  quest_e3_slag_kiln_breach: {
+    id: 'quest_e3_slag_kiln_breach',
+    order: 4.19,
+    name: 'Into the Subterranean Slag Kiln',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Foundry Viaduct • Hidden Lair',
+    questPoints: 2,
+    startNpcId: 'npc_engineer_dain',
+    startNpcName: 'Crucible Engineer Dain',
+    startZoneId: 'cinder_flats',
+    startLocationHint: 'Cinder Flats — Survey Camp',
+    startHint: 'Speak with Crucible Engineer Dain in Cinder Flats (Lv. 50+).',
+    shortSummary: 'Uncover the hidden Subterranean Slag Kiln beneath Foundry Viaduct and wreck the Foundry Automatons and Smelter Priests operating its furnace.',
+    requirements: { minLevel: 50 },
+    acceptDialogue: {
+      greeting: 'My coolant readings show an illegal furnace blazing right beneath the southeastern piers of Foundry Viaduct—the Subterranean Slag Kiln! Find that breach, defeat 5 Foundry Automatons and 5 Choir Smelter Priests, and shut it down!',
+      acceptLabel: 'Accept: Into the Subterranean Slag Kiln',
+      acceptedReply: 'Uncover Subterranean Slag Kiln off Foundry Viaduct, defeat 5 Foundry Automatons & 5 Smelter Priests, then report to Dain!'
+    },
+    stages: [
+      {
+        id: 'enter_slag_kiln',
+        journalEntry: 'Crucible Engineer Dain pinpointed a hidden furnace lair in southeast Foundry Viaduct: Subterranean Slag Kiln.',
+        objectiveLabel: 'Uncover the Subterranean Slag Kiln hidden lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_slag_kiln', zoneName: 'Subterranean Slag Kiln' }
+      },
+      {
+        id: 'clear_kiln_automatons',
+        journalEntry: 'Inside the Slag Kiln, I must dismantle 5 Foundry Crucible Automatons.',
+        objectiveLabel: 'Defeat 5 Foundry Crucible Automatons',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'foundry_automaton', count: 5, targetName: 'Foundry Crucible Automatons' }
+      },
+      {
+        id: 'clear_kiln_priests',
+        journalEntry: 'Now I must clear 5 Choir Smelter Priests stoking the kiln.',
+        objectiveLabel: 'Defeat 5 Choir Smelter Priests',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'smelter_cultist', count: 5, targetName: 'Choir Smelter Priests' }
+      },
+      {
+        id: 'return_dain_kiln',
+        journalEntry: 'The Subterranean Slag Kiln is cold! I should report back to Crucible Engineer Dain.',
+        objectiveLabel: 'Report to Crucible Engineer Dain',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_engineer_dain',
+          buttonLabel: 'Report the Slag Kiln Shut Down',
+          npcReply: 'Pressure just dropped forty percent across the whole gorge! Take this Slag-Iron Juggernaut Greathelm I salvaged.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2550,
+      xp: 26500,
+      items: [{ templateId: 'slag_juggernaut_helm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 26,500 Hero XP', 'Slag-Iron Juggernaut Greathelm & 2,550 Gold']
+    },
+    completionSummary: 'You uncovered and shut down the Subterranean Slag Kiln beneath Foundry Viaduct.'
+  },
+
+  quest_e3_viaduct_wyrm_hunt: {
+    id: 'quest_e3_viaduct_wyrm_hunt',
+    order: 4.2,
+    name: 'Wings Over the Basalt Gorge',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Foundry Viaduct • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_warden_varek',
+    startNpcName: 'Trench Warden Varek',
+    startZoneId: 'slag_trenches',
+    startLocationHint: 'Slag Siege Trenches',
+    startHint: 'Speak with Trench Warden Varek in Slag Siege Trenches (Lv. 51+).',
+    shortSummary: 'Thin out the Basalt Magma Wyrmlings nesting along the cliffs of Foundry Viaduct and Slag Siege Trenches.',
+    requirements: { minLevel: 51 },
+    acceptDialogue: {
+      greeting: 'Basalt Magma Wyrmlings keep swooping out of the gorge to roast our courier wagons! Bring down 6 Basalt Magma Wyrmlings along Foundry Viaduct or Slag Siege Trenches and report back.',
+      acceptLabel: 'Accept: Wings Over the Basalt Gorge',
+      acceptedReply: 'Defeat 6 Basalt Magma Wyrmlings, then report back to Trench Warden Varek!'
+    },
+    stages: [
+      {
+        id: 'hunt_basalt_wyrmlings',
+        journalEntry: 'Trench Warden Varek asked me to hunt 6 Basalt Magma Wyrmlings.',
+        objectiveLabel: 'Defeat 6 Basalt Magma Wyrmlings',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'basalt_wyrmling', count: 6, targetName: 'Basalt Magma Wyrmlings' }
+      },
+      {
+        id: 'return_varek_wyrms',
+        journalEntry: 'Six Basalt Magma Wyrmlings are down. I should report back to Trench Warden Varek.',
+        objectiveLabel: 'Report to Trench Warden Varek',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_varek',
+          buttonLabel: 'Report the Basalt Gorge Skies Clear',
+          npcReply: 'Our signal couriers can breathe again! Take these Cinderstep Prowler Boots and Starlight Stones.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2450,
+      xp: 25500,
+      items: [
+        { templateId: 'cinderstep_boots', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 25,500 Hero XP', 'Cinderstep Prowler Boots & 3× Starlight Stone', '2,450 Gold']
+    },
+    completionSummary: 'You cleared the Basalt Magma Wyrmlings menacing the viaduct couriers.'
+  },
+
+  quest_e3_trench_artillery_check: {
+    id: 'quest_e3_trench_artillery_check',
+    order: 4.21,
+    name: 'Breaking the Trench Colossi',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Slag Siege Trenches • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_warden_varek',
+    startNpcName: 'Trench Warden Varek',
+    startZoneId: 'slag_trenches',
+    startLocationHint: 'Slag Siege Trenches',
+    startHint: 'Speak with Trench Warden Varek in Slag Siege Trenches (Lv. 53+).',
+    shortSummary: 'Shatter the Slag-Trench Colossi anchoring the Choir’s heavy shield-wall in Slag Siege Trenches.',
+    requirements: { minLevel: 53 },
+    acceptDialogue: {
+      greeting: 'Every time we try to push south toward Ashen Citadel, towering Slag-Trench Colossi slam their iron shields together and stall the line! Topple 6 Slag-Trench Colossi in Slag Siege Trenches so our vanguard can punch through.',
+      acceptLabel: 'Accept: Breaking the Trench Colossi',
+      acceptedReply: 'Defeat 6 Slag-Trench Colossi in Slag Siege Trenches, then return to Trench Warden Varek!'
+    },
+    stages: [
+      {
+        id: 'topple_trench_colossi',
+        journalEntry: 'Trench Warden Varek needs 6 Slag-Trench Colossi broken in Slag Siege Trenches.',
+        objectiveLabel: 'Defeat 6 Slag-Trench Colossi in Slag Siege Trenches',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'trench_colossus', count: 6, targetName: 'Slag-Trench Colossi' }
+      },
+      {
+        id: 'return_varek_colossi',
+        journalEntry: 'The Choir shield-wall is broken! Time to report back to Trench Warden Varek.',
+        objectiveLabel: 'Report to Trench Warden Varek',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_varek',
+          buttonLabel: 'Report the Trench Colossi Toppled',
+          npcReply: 'You cracked their strongest wall wide open! Take this Slag-Iron Juggernaut Cuirass with the Vanguard’s gratitude.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2800,
+      xp: 29500,
+      items: [{ templateId: 'slag_juggernaut_cuirass', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 29,500 Hero XP', 'Slag-Iron Juggernaut Cuirass & 2,800 Gold']
+    },
+    completionSummary: 'You shattered the Choir’s Slag-Trench Colossi shield-wall.'
+  },
+
+  quest_e3_ash_reliquary_seals: {
+    id: 'quest_e3_ash_reliquary_seals',
+    order: 4.22,
+    name: 'Wraiths of the Sealed Ash Reliquary',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Ashen Citadel • Hidden Lair',
+    questPoints: 3,
+    startNpcId: 'npc_vanguard_archivist',
+    startNpcName: 'Archivist Selina',
+    startZoneId: 'vanguard_command_hall',
+    startLocationHint: 'Ashwatch Command Hall & Vault',
+    startHint: 'Speak with Archivist Selina inside Ashwatch Command Hall (Lv. 55+).',
+    shortSummary: 'Uncover the Sealed Ash Reliquary hidden inside northwest Ashen Citadel and lay 6 Ash-Reliquary Wraiths to rest.',
+    requirements: { minLevel: 55 },
+    acceptDialogue: {
+      greeting: 'Beneath the northwestern wing of Ashen Citadel lies a Sealed Ash Reliquary where First-Foundry spirits were trapped when the Choir twisted Anchor #3. Uncover that hidden lair, calm 6 Ash-Reliquary Wraiths, and return to me.',
+      acceptLabel: 'Accept: Wraiths of the Sealed Ash Reliquary',
+      acceptedReply: 'Uncover Sealed Ash Reliquary in NW Ashen Citadel, defeat 6 Ash-Reliquary Wraiths, then return to Archivist Selina!'
+    },
+    stages: [
+      {
+        id: 'enter_ash_reliquary',
+        journalEntry: 'Archivist Selina located a hidden lair in northwest Ashen Citadel: Sealed Ash Reliquary.',
+        objectiveLabel: 'Uncover the Sealed Ash Reliquary hidden lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_ash_reliquary', zoneName: 'Sealed Ash Reliquary' }
+      },
+      {
+        id: 'clear_reliquary_wraiths',
+        journalEntry: 'Inside the Sealed Ash Reliquary, I must lay 6 Ash-Reliquary Wraiths to rest.',
+        objectiveLabel: 'Defeat 6 Ash-Reliquary Wraiths',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ash_reliquary_wraith', count: 6, targetName: 'Ash-Reliquary Wraiths' }
+      },
+      {
+        id: 'return_selina_reliquary',
+        journalEntry: 'The reliquary spirits are free! I should report back to Archivist Selina.',
+        objectiveLabel: 'Report to Archivist Selina in Ashwatch Command Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_archivist',
+          buttonLabel: 'Report the Ash Reliquary Cleansed',
+          npcReply: 'May the First Foundry founders rest at last. Take this Choir Emberweaver Circlet and Obsidian Imbue Rune.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 3150,
+      xp: 33500,
+      items: [
+        { templateId: 'choir_emberweaver_crown', quantity: 1 },
+        { templateId: 'obsidian_raid_imbue_rune', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 33,500 Hero XP', 'Choir Emberweaver Circlet & Obsidian Sovereign Imbue Rune', '3,150 Gold']
+    },
+    completionSummary: 'You uncovered and cleansed the Sealed Ash Reliquary beneath Ashen Citadel.'
+  },
+
+  quest_e3_citadel_honor_guard: {
+    id: 'quest_e3_citadel_honor_guard',
+    order: 4.23,
+    name: 'Keepers of the Obsidian Gate',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Ashen Citadel • Era 3',
+    questPoints: 2,
+    startNpcId: 'npc_citadel_raid_herald',
+    startNpcName: 'Siege Captain Rourke',
+    startZoneId: 'ashen_citadel',
+    startLocationHint: 'Ashen Citadel — Obsidian Raid Gate',
+    startHint: 'Speak with Siege Captain Rourke in Ashen Citadel (Lv. 56+).',
+    shortSummary: 'Break the Dread Knights and Iron Golems patrolling Ashen Citadel’s inner causeway.',
+    requirements: { minLevel: 56 },
+    acceptDialogue: {
+      greeting: 'Reinforcements trying to reach our Raid Gate keep running headlong into Crypt Dreadblades and Ashen Golems! Clear 5 Crypt Dreadblades and 5 Ashen Golems right here in Ashen Citadel so our raid staging stays clear.',
+      acceptLabel: 'Accept: Keepers of the Obsidian Gate',
+      acceptedReply: 'Defeat 5 Crypt Dreadblades and 5 Ashen Golems in Ashen Citadel, then report to Siege Captain Rourke!'
+    },
+    stages: [
+      {
+        id: 'clear_dread_knights_citadel',
+        journalEntry: 'Siege Captain Rourke needs 5 Crypt Dreadblades cleared from Ashen Citadel.',
+        objectiveLabel: 'Defeat 5 Crypt Dreadblades in Ashen Citadel',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'dread_knight', count: 5, targetName: 'Crypt Dreadblades' }
+      },
+      {
+        id: 'clear_iron_golems_citadel',
+        journalEntry: 'Now I must defeat 5 Ashen Golems guarding the central dais.',
+        objectiveLabel: 'Defeat 5 Ashen Golems in Ashen Citadel',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'iron_golem', count: 5, targetName: 'Ashen Golems' }
+      },
+      {
+        id: 'return_rourke_guard',
+        journalEntry: 'The Citadel causeway is secure! I should report back to Siege Captain Rourke.',
+        objectiveLabel: 'Report to Siege Captain Rourke',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_citadel_raid_herald',
+          buttonLabel: 'Report the Obsidian Gate Staging Clear',
+          npcReply: 'Every guild squad marching south owes you one! Take this Citadel Siege-Lord Barbute.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3300,
+      xp: 35000,
+      items: [{ templateId: 'citadel_siegelord_helm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 35,000 Hero XP', 'Citadel Siege-Lord Barbute & 3,300 Gold']
+    },
+    completionSummary: 'You secured the raid staging causeway inside Ashen Citadel.'
+  },
+
+  quest_e3_raid_herald_mustering: {
+    id: 'quest_e3_raid_herald_mustering',
+    order: 4.24,
+    name: 'Muster of Eight: The Ashen Citadel Raid',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'long',
+    regionLabel: 'Ashwatch Vanguard Camp • 8-Player Guild Raid',
+    questPoints: 3,
+    startNpcId: 'npc_raid_herald_valen',
+    startNpcName: 'Raid Herald Valen',
+    startZoneId: 'vanguard_camp',
+    startLocationHint: 'Ashwatch Vanguard Camp — Raid Staging Plaza',
+    startHint: 'Speak with Raid Herald Valen in Ashwatch Vanguard Camp (Lv. 55+).',
+    shortSummary: 'Lead or join an 8-player Guild Raid (or brave solo/party challenge) through all 6 chambers of the Ashen Citadel Raid.',
+    requirements: { minLevel: 55 },
+    acceptDialogue: {
+      greeting: 'For the first time in Lutik’s history, our war-horns can rally up to EIGHT guildmates and party allies into a single raid wing! Enter the Ashen Citadel Raid, topple Crucible Warden Kael-Vorn and Ignis Sovereign Malakor, and report back to me for a Raid Captain’s cache!',
+      acceptLabel: 'Accept: Muster of Eight — Ashen Citadel Raid',
+      acceptedReply: 'Clear the 8-Player Ashen Citadel Raid, then report back to Raid Herald Valen!'
+    },
+    stages: [
+      {
+        id: 'complete_citadel_raid_muster',
+        journalEntry: 'Raid Herald Valen challenged me to clear the 8-Player Ashen Citadel Guild Raid.',
+        objectiveLabel: 'Clear the Ashen Citadel Raid',
+        objective: { kind: 'complete_pq', pqId: 'ashen_citadel_raid', count: 1, targetName: 'Ashen Citadel Raid' }
+      },
+      {
+        id: 'return_valen_muster',
+        journalEntry: 'The Ashen Citadel Raid is cleared! I should report back to Raid Herald Valen.',
+        objectiveLabel: 'Report to Raid Herald Valen in Ashwatch Vanguard Camp',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_raid_herald_valen',
+          buttonLabel: 'Claim the Raid Captain’s Cache',
+          npcReply: 'Bards in Valenhold will sing of this raid for ten eras! Take this Emberforged Sovereign Signet and Warding Charms!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 4200,
+      xp: 44000,
+      items: [
+        { templateId: 'emberforged_sovereign_signet', quantity: 1 },
+        { templateId: 'safe_charm', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 44,000 Hero XP', 'Emberforged Sovereign Signet & 2× Warding Charm', '4,200 Gold']
+    },
+    completionSummary: 'You led the charge through Lutik’s first 8-Player Guild Raid: Ashen Citadel Raid!'
+  },
+
+  quest_e3_sovereign_core_legacy: {
+    id: 'quest_e3_sovereign_core_legacy',
+    order: 4.25,
+    name: 'Masterwork of the Ignis Sovereign',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Vanguard Crucible Foundry • Raid Masterwork',
+    questPoints: 3,
+    startNpcId: 'npc_vanguard_smith',
+    startNpcName: 'Forgemaster Brek',
+    startZoneId: 'vanguard_foundry',
+    startLocationHint: 'Vanguard Crucible Foundry',
+    startHint: 'Speak with Forgemaster Brek inside Vanguard Crucible Foundry (Lv. 58+).',
+    shortSummary: 'Bring down Ignis-Forged Sovereign Malakor inside the Ashen Citadel Raid and learn Brek’s Raid Masterwork forging rites.',
+    requirements: { minLevel: 58 },
+    acceptDialogue: {
+      greeting: 'You’ve heard rumors of the Heart of the Ignis Sovereign—a blazing raid core hot enough to temper Sovereign Ashblades and Emberforged Warplate! Defeat Ignis-Forged Sovereign Malakor inside the Ashen Citadel Raid and return to my forge.',
+      acceptLabel: 'Accept: Masterwork of the Ignis Sovereign',
+      acceptedReply: 'Defeat Ignis-Forged Sovereign Malakor inside the Ashen Citadel Raid, then report back to Forgemaster Brek!'
+    },
+    stages: [
+      {
+        id: 'slay_ignis_sovereign',
+        journalEntry: 'Forgemaster Brek wants proof that Ignis-Forged Sovereign Malakor has fallen in the Ashen Citadel Raid.',
+        objectiveLabel: 'Defeat Ignis-Forged Sovereign Malakor in Ashen Citadel Raid',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'raid_ignis_sovereign', count: 1, targetName: 'Ignis-Forged Sovereign Malakor' }
+      },
+      {
+        id: 'return_brek_legacy',
+        journalEntry: 'Ignis-Forged Sovereign Malakor is defeated! I should return to Forgemaster Brek.',
+        objectiveLabel: 'Report to Forgemaster Brek in Vanguard Crucible Foundry',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vanguard_smith',
+          buttonLabel: 'Report Malakor’s Fall to Forgemaster Brek',
+          npcReply: 'Now THAT is a true masterwork core! Take this Emberforged Sovereign Mantle and Starlight Bullion—my Tier 3 Foundry is yours!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 4600,
+      xp: 48000,
+      items: [
+        { templateId: 'emberforged_sovereign_mantle', quantity: 1 },
+        { templateId: 'starlight_bar', quantity: 4 }
+      ],
+      summaryLines: ['3 Quest Points & 48,000 Hero XP', 'Emberforged Sovereign Mantle & 4× Starlight Bullion', '4,600 Gold']
+    },
+    completionSummary: 'You felled Ignis-Forged Sovereign Malakor and unlocked the Era 3 Raid Masterwork legacy!'
   }
 };
 

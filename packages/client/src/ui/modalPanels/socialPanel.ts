@@ -102,6 +102,7 @@ import {
   MAX_INVENTORY_SIZE,
   MAX_MARKET_LISTINGS_PER_PLAYER,
   MAX_PARTY_SIZE,
+  MAX_RAID_PLAYERS,
   MAX_RIFT_TIER,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
@@ -119,8 +120,10 @@ import {
   QUEST_DEFINITIONS,
   QUEST_LIST,
   QUEST_UNLOCK_METADATA,
+  RAID_LIST,
   RARITY_ORDER,
   RARITY_TABLE,
+  isRaidWeeklyCoreClaimed,
   RIFT_MIN_LEVEL,
   RIFT_TIERS,
   RUNECRAFTING_RECIPES,
@@ -258,9 +261,26 @@ import {
   type SkillsTabMode
 } from '../modalShared';
 
-let partyModalTab: 'party' | 'lfg' = 'party';
+let partyModalTab: 'party' | 'raids' | 'lfg' = 'party';
 type LfgActivityKey = 'pq' | 'rift' | 'trial' | 'world_boss' | 'open_world';
 let lfgActivityFilter: 'all' | LfgActivityKey = 'all';
+
+function parsePartyModalTab(raw: string | undefined): 'party' | 'raids' | 'lfg' {
+  if (raw === 'raids') return 'raids';
+  if (raw === 'lfg') return 'lfg';
+  return 'party';
+}
+
+function formatRaidResetCountdown(nextResetMs: number, nowMs: number): string {
+  const diffMs = Math.max(0, nextResetMs - nowMs);
+  const totalMin = Math.ceil(diffMs / 60_000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  return `${Math.max(1, mins)}m`;
+}
 
 const LFG_ACTIVITY_META: Array<{ id: LfgActivityKey; label: string }> = [
   { id: 'pq', label: 'Party Quests' },
@@ -271,7 +291,18 @@ const LFG_ACTIVITY_META: Array<{ id: LfgActivityKey; label: string }> = [
 ];
 
 export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
-  const { player, parties, pendingPartyInvites, nearbyPlayers } = ctx;
+  const {
+    player,
+    parties,
+    raidLobbies,
+    activeRaidLobby,
+    raidWeekKey,
+    raidNextResetMs,
+    guild,
+    serverNow,
+    pendingPartyInvites,
+    nearbyPlayers
+  } = ctx;
   const myParty = parties.find((p) => p.id === player.partyId) ?? null;
   const isLeader = Boolean(myParty && myParty.leaderId === player.id);
   const lfgParties = parties
@@ -283,11 +314,311 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
       <button type="button" role="tab" class="talents-tab-btn${partyModalTab === 'party' ? ' active' : ''}" data-party-tab="party">
         Party &amp; Dungeons
       </button>
+      <button type="button" role="tab" class="talents-tab-btn${partyModalTab === 'raids' ? ' active' : ''}" data-party-tab="raids">
+        8P Raids (${raidLobbies.length})${activeRaidLobby ? ' •' : ''}
+      </button>
       <button type="button" role="tab" class="talents-tab-btn${partyModalTab === 'lfg' ? ' active' : ''}" data-party-tab="lfg">
         Party Finder (${lfgParties.length})
       </button>
     </div>
   `;
+
+  if (partyModalTab === 'raids') {
+    const resetLabel = formatRaidResetCountdown(raidNextResetMs, serverNow);
+    const activeLobbyHtml = activeRaidLobby
+      ? (() => {
+          const isRaidLeader = activeRaidLobby.leaderId === player.id;
+          const myMember = activeRaidLobby.members.find((m) => m.playerId === player.id);
+          const myReady = Boolean(myMember?.ready);
+          const allReady = activeRaidLobby.members.length <= 1 || activeRaidLobby.members.every((m) => m.ready);
+          const readyCount = activeRaidLobby.members.filter((m) => m.ready).length;
+          const slotsHtml = Array.from({ length: activeRaidLobby.maxPlayers }, (_, idx) => {
+            const m = activeRaidLobby.members[idx];
+            if (!m) {
+              return `
+                <div class="social-row" style="opacity:0.55; border-style:dashed;">
+                  <div class="item-stats-line">Slot ${idx + 1} — Open Raider Slot</div>
+                  <span class="item-rarity-pill">Waiting</span>
+                </div>`;
+            }
+            const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : CLASS_DEFS[m.classId].name;
+            const guildBadge = m.guildTag ? `[${esc(m.guildTag)}] ` : '';
+            const partyBadge = m.partyId ? ' • In Party' : '';
+            const kickBtn =
+              isRaidLeader && m.playerId !== player.id
+                ? `<button type="button" class="btn-danger btn-xs" data-raid-kick="${m.playerId}">Kick</button>`
+                : '';
+            return `
+              <div class="social-row" style="border-color:${m.ready ? 'rgba(74,222,128,0.45)' : 'rgba(251,191,36,0.35)'};">
+                <div>
+                  <strong>${m.playerId === activeRaidLobby.leaderId ? '★ ' : ''}${guildBadge}${esc(m.name)}</strong>
+                  <div class="item-stats-line">Lv.${m.level} ${esc(subName)}${partyBadge}</div>
+                </div>
+                <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+                  <span class="item-rarity-pill" style="color:${m.weeklyCoreClaimed ? 'var(--ink-muted)' : '#fde047'};">
+                    ${m.weeklyCoreClaimed ? 'Practice' : 'Core Ready'}
+                  </span>
+                  <span class="item-rarity-pill" style="color:${m.ready ? '#4ade80' : '#fbbf24'};">
+                    ${m.ready ? '✓ Ready' : 'Not Ready'}
+                  </span>
+                  ${kickBtn}
+                </div>
+              </div>`;
+          }).join('');
+
+          return `
+            <div class="pq-card is-featured-pq" style="border-color:rgba(253,224,71,0.55);">
+              <div class="pq-card-head">
+                <div>
+                  <strong style="color:var(--gold-bright);">Active Raid Lobby: ${esc(activeRaidLobby.raidName)}</strong>
+                  ${activeRaidLobby.note ? `<div class="item-stats-line">“${esc(activeRaidLobby.note)}”</div>` : ''}
+                </div>
+                <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+                  <span class="item-rarity-pill" style="color:${activeRaidLobby.guildOnly ? '#c084fc' : '#38bdf8'};">
+                    ${activeRaidLobby.guildOnly ? `[${esc(activeRaidLobby.guildTag ?? 'Guild')}] Guild Only` : 'Cross-Party Open'}
+                  </span>
+                  <span class="item-rarity-pill" style="color:#4ade80;">
+                    ${activeRaidLobby.members.length}/${activeRaidLobby.maxPlayers} Raiders • ${readyCount} Ready
+                  </span>
+                </div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">${slotsHtml}</div>
+              <div class="item-actions" style="margin-top:10px; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="${myReady ? 'btn-secondary' : 'btn-primary'}" style="min-height:40px; padding:0 14px;" id="btn-raid-toggle-ready" data-next-ready="${myReady ? '0' : '1'}">
+                  ${myReady ? 'Mark Not Ready' : '✓ Mark Ready'}
+                </button>
+                ${
+                  isRaidLeader
+                    ? `<button type="button" class="btn-primary" style="min-height:40px; padding:0 16px;" id="btn-raid-launch" ${allReady ? '' : 'disabled'}>
+                         ${allReady ? `Launch Raid (${activeRaidLobby.members.length}/${activeRaidLobby.maxPlayers})` : 'Waiting for All Raiders Ready'}
+                       </button>`
+                    : `<span class="item-rarity-pill">Waiting for ${esc(activeRaidLobby.leaderName)} to launch...</span>`
+                }
+                <button type="button" class="btn-danger btn-xs" style="min-height:40px; padding:0 12px;" id="btn-raid-leave">Leave Lobby</button>
+              </div>
+            </div>`;
+        })()
+      : (() => {
+          const raidOptionsHtml = RAID_LIST.map(
+            (r) => `<option value="${r.id}">${esc(r.name)} (Lv.${r.minLevel}+ • 1–${r.maxPlayers ?? MAX_RAID_PLAYERS}P)</option>`
+          ).join('');
+          const firstRaid = RAID_LIST[0];
+          const canHostFirst = Boolean(firstRaid && player.level >= firstRaid.minLevel);
+          return `
+            <div class="pq-card" style="border-color:rgba(251,191,36,0.38);">
+              <div class="pq-card-head">
+                <strong style="color:var(--gold-bright);">Form an 8-Player Cross-Party or Guild Raid Lobby</strong>
+                <span class="item-rarity-pill">Up to ${MAX_RAID_PLAYERS} Heroes</span>
+              </div>
+              <div class="item-stats-line">
+                Recruit solo heroes, multiple 4-player parties, or your entire Guild into one synchronized 8-player Ready-Check roster!
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+                <select id="raid-create-select" class="input-field" style="min-height:38px;">${raidOptionsHtml}</select>
+                <input id="raid-create-note" class="input-field" type="text" maxlength="80" placeholder="Optional lobby note (e.g. Fresh weekly clear, all classes welcome!)" />
+                <div class="item-actions" style="margin:0; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn-primary" style="min-height:40px; padding:0 14px;" id="btn-raid-create-public" ${canHostFirst ? '' : 'disabled'}>
+                    ${canHostFirst ? 'Form Cross-Party Lobby (1–8P)' : `Requires Lv.${firstRaid?.minLevel ?? 55}`}
+                  </button>
+                  <button type="button" class="btn-secondary" style="min-height:40px; padding:0 14px;" id="btn-raid-create-guild" ${canHostFirst && guild ? '' : 'disabled'}>
+                    ${guild ? `Form [${esc(guild.tag)}] Guild-Only Lobby` : 'Join a Guild for Guild-Only'}
+                  </button>
+                </div>
+              </div>
+            </div>`;
+        })();
+
+    const openLobbiesHtml =
+      raidLobbies.length === 0
+        ? `<div class="pq-card" style="color:var(--ink-muted); font-size:0.78rem;">No open 8-Player Raid Lobbies listed right now. Form a Cross-Party or Guild-Only Lobby above so heroes across all parties can 1-tap join!</div>`
+        : raidLobbies
+            .map((lobby) => {
+              const isMine = activeRaidLobby?.id === lobby.id;
+              const isFull = lobby.members.length >= lobby.maxPlayers;
+              const tooLow = !isMine && player.level < lobby.minLevel;
+              const readyCount = lobby.members.filter((m) => m.ready).length;
+              const rosterPills = lobby.members
+                .map((m) => {
+                  const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : CLASS_DEFS[m.classId].name;
+                  return `<span class="item-rarity-pill" style="border-color:${m.ready ? 'rgba(74,222,128,0.4)' : 'rgba(255,255,255,0.14)'};">${m.playerId === lobby.leaderId ? '★ ' : ''}${m.guildTag ? `[${esc(m.guildTag)}] ` : ''}${esc(m.name)} Lv.${m.level} ${esc(subName)}</span>`;
+                })
+                .join('');
+              return `
+                <div class="pq-card" style="border-color:${isMine ? 'var(--gold-bright)' : 'rgba(255,215,130,0.22)'};">
+                  <div class="pq-card-head">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <strong>${esc(lobby.raidName)}</strong>
+                      <span class="item-rarity-pill" style="color:${lobby.guildOnly ? '#c084fc' : '#38bdf8'};">
+                        ${lobby.guildOnly ? `[${esc(lobby.guildTag ?? 'Guild')}] Guild Only` : 'Cross-Party'}
+                      </span>
+                    </div>
+                    <span class="item-rarity-pill" style="color:${isFull ? '#f87171' : '#4ade80'};">
+                      ${lobby.members.length}/${lobby.maxPlayers} • ${readyCount} Ready • Lv.${lobby.minLevel}+
+                    </span>
+                  </div>
+                  ${lobby.note ? `<div class="item-stats-line" style="color:var(--ink-main);">“${esc(lobby.note)}”</div>` : ''}
+                  <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${rosterPills}</div>
+                  <div class="item-actions" style="margin-top:8px;">
+                    ${
+                      isMine
+                        ? `<span class="item-rarity-pill" style="color:var(--gold-bright);">Your Current Raid Lobby</span>`
+                        : `<button type="button" class="btn-primary btn-xs" style="min-height:36px; padding:0 14px;" data-raid-join="${lobby.id}" ${isFull || tooLow ? 'disabled' : ''}>
+                             ${isFull ? 'Lobby Full (8/8)' : tooLow ? `Requires Lv.${lobby.minLevel}+` : 'Join Raid Lobby'}
+                           </button>`
+                    }
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+    const raidCatalogHtml = RAID_LIST.map((raid) => {
+      const clears = player.pqClearsById?.[raid.id] ?? 0;
+      const weeklyClaimed = isRaidWeeklyCoreClaimed(player.raidWeeklyClears, raid.id, serverNow);
+      const locked = player.level < raid.minLevel;
+      const coreTpl = raid.raidMasterworkCoreTemplateId ? ITEM_TEMPLATES[raid.raidMasterworkCoreTemplateId] : undefined;
+      const milestonesHtml = (raid.milestones ?? [])
+        .map((m) => {
+          const tpl = ITEM_TEMPLATES[m.templateId];
+          const rarity: Rarity = tpl?.defaultRarity ?? 'epic';
+          const r = RARITY_TABLE[rarity];
+          const claimed = player.pqMilestoneClaims?.[m.id] ?? 0;
+          const available = getAvailablePqMilestoneClaims(m, clears, claimed);
+          const isRepeatable = Boolean(m.repeatableEvery && m.repeatableEvery > 0);
+          const nextTarget =
+            m.repeatableEvery && claimed > 0
+              ? m.requiredClears + claimed * m.repeatableEvery
+              : m.requiredClears;
+          const pct = Math.min(100, Math.round((clears / Math.max(1, nextTarget)) * 100));
+          const btnHtml =
+            available > 0
+              ? `<button type="button" class="btn-primary btn-xs pq-claim-btn" data-pq-claim-pq="${raid.id}" data-pq-claim-milestone="${m.id}">Claim${available > 1 ? ` (${available})` : ''}</button>`
+              : claimed > 0 && !isRepeatable
+                ? `<span class="pq-milestone-done">Claimed ✓</span>`
+                : `<span class="pq-milestone-need">${clears}/${nextTarget} Clears</span>`;
+          return `
+            <div class="pq-milestone-row${available > 0 ? ' is-claimable' : ''}" style="border-color:${available > 0 ? r.color : 'rgba(255,255,255,0.08)'};">
+              ${renderItemIconTile(m.templateId, rarity, { compact: true, viewerClassId: player.classId })}
+              <div class="pq-milestone-info">
+                <div class="pq-milestone-title-row">
+                  <strong style="color:${r.color};">${esc(tpl?.name ?? m.title)}</strong>
+                  <span class="pq-milestone-req">${m.requiredClears} Clears${isRepeatable ? ` (+${m.repeatableEvery})` : ''}</span>
+                </div>
+                <div class="pq-milestone-sub">${esc(m.note)}</div>
+                <div class="pq-milestone-bar"><span style="width:${pct}%; background:${r.color};"></span></div>
+              </div>
+              <div class="pq-milestone-action">${btnHtml}</div>
+            </div>`;
+        })
+        .join('');
+
+      return `
+        <div class="pq-card is-featured-pq">
+          <div class="pq-card-head">
+            <strong>${esc(raid.name)}</strong>
+            <span class="pq-card-pills">
+              <span class="item-rarity-pill" style="color:${weeklyClaimed ? 'var(--ink-muted)' : '#4ade80'}; border-color:${weeklyClaimed ? 'rgba(255,255,255,0.16)' : 'rgba(74,222,128,0.45)'};">
+                ${weeklyClaimed ? 'Weekly Core Claimed • Practice Open' : 'Weekly Core Ready ✓'}
+              </span>
+              <span class="item-rarity-pill">${esc(raid.recommendedLevelRange ?? `Lv.${raid.minLevel}+`)} • ${raid.stages.length} Chambers</span>
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(raid.description)}</div>
+          <div class="item-stats-line" style="color:var(--gold-bright);">
+            Weekly Bonus (${esc(raidWeekKey)}): Guaranteed ${esc(coreTpl?.name ?? 'Raid Core')} + ${raid.weeklyBonusTokens ?? 8} Bonus Raid Tokens • Base Clear: +${raid.rewardXp.toLocaleString()} XP • +${raid.rewardGold.toLocaleString()}g • +${raid.rewardTokens} Tokens
+          </div>
+          ${
+            milestonesHtml
+              ? `<div class="pq-milestone-track">
+                   <div class="pq-milestone-head">
+                     <span>Raid Milestone Trophies</span>
+                     <span class="pq-clears-pill">Your Raid Clears: <strong>${clears}</strong></span>
+                   </div>
+                   <div class="pq-milestone-list">${milestonesHtml}</div>
+                 </div>`
+              : ''
+          }
+          <div class="item-actions" style="margin-top:8px;">
+            <button type="button" class="btn-secondary btn-xs" style="min-height:36px;" data-enter-pq="${raid.id}" ${locked ? 'disabled' : ''}>
+              ${locked ? `Requires Lv.${raid.minLevel}` : 'Quick Enter Solo / Same-Zone Guild'}
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${partyTabBarHtml}
+      <div class="pq-card" style="border-color:rgba(56,189,248,0.35);">
+        <div class="pq-card-head">
+          <strong style="color:#7dd3fc;">Weekly Raid Reset Schedule (${esc(raidWeekKey)})</strong>
+          <span class="item-rarity-pill" style="color:#fde047;">Resets Mon 00:00 UTC • in ${esc(resetLabel)}</span>
+        </div>
+        <div class="item-stats-line">
+          Your first clear of each Raid every ISO UTC week guarantees its Masterwork Raid Core + Bonus Tokens. You can keep re-running Raids all week for practice, base loot, guild contribution, and clear milestones!
+        </div>
+      </div>
+      ${activeLobbyHtml}
+      <div>
+        <div class="quick-slots-head" style="margin-bottom:6px;">
+          <h3 class="section-heading" style="margin:0;">Open Realm Raid Lobbies (${raidLobbies.length})</h3>
+          <button type="button" class="btn-secondary btn-xs" id="btn-raid-refresh">Refresh</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">${openLobbiesHtml}</div>
+      </div>
+      <div>
+        <h3 class="section-heading">8-Player Multi-Party &amp; Guild Raids</h3>
+        <div style="display:flex; flex-direction:column; gap:9px;">${raidCatalogHtml}</div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-party-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        partyModalTab = parsePartyModalTab(btn.dataset.partyTab);
+        if (partyModalTab === 'raids') ctx.send({ type: 'raid_list' });
+        renderPartyAndPq(container, ctx);
+      });
+    });
+    container.querySelector('#btn-raid-refresh')?.addEventListener('click', () => ctx.send({ type: 'raid_list' }));
+    const createLobby = (guildOnly: boolean) => {
+      const sel = container.querySelector<HTMLSelectElement>('#raid-create-select');
+      const noteEl = container.querySelector<HTMLInputElement>('#raid-create-note');
+      const pqId = sel?.value || RAID_LIST[0]?.id || 'ashen_citadel_raid';
+      const note = noteEl?.value.trim() || undefined;
+      ctx.send({ type: 'raid_create', pqId, guildOnly, note });
+    };
+    container.querySelector('#btn-raid-create-public')?.addEventListener('click', () => createLobby(false));
+    container.querySelector('#btn-raid-create-guild')?.addEventListener('click', () => createLobby(true));
+    container.querySelectorAll<HTMLButtonElement>('[data-raid-join]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.send({ type: 'raid_join', lobbyId: btn.dataset.raidJoin! }));
+    });
+    container.querySelector('#btn-raid-toggle-ready')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      ctx.send({ type: 'raid_ready', ready: btn.dataset.nextReady === '1' });
+    });
+    container.querySelector('#btn-raid-leave')?.addEventListener('click', () => ctx.send({ type: 'raid_leave' }));
+    container.querySelectorAll<HTMLButtonElement>('[data-raid-kick]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.send({ type: 'raid_kick', memberId: btn.dataset.raidKick! }));
+    });
+    container.querySelector('#btn-raid-launch')?.addEventListener('click', () => {
+      ctx.send({ type: 'raid_launch' });
+      ctx.onClose();
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-enter-pq]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'pq_enter', pqId: btn.dataset.enterPq! });
+        ctx.onClose();
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-pq-claim-milestone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pqId = btn.dataset.pqClaimPq;
+        const milestoneId = btn.dataset.pqClaimMilestone;
+        if (pqId && milestoneId) {
+          ctx.send({ type: 'pq_claim_milestone', pqId, milestoneId });
+        }
+      });
+    });
+    return;
+  }
 
   if (partyModalTab === 'lfg') {
     const canPost = !myParty || isLeader;
@@ -382,7 +713,8 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
 
     container.querySelectorAll<HTMLButtonElement>('[data-party-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        partyModalTab = btn.dataset.partyTab === 'lfg' ? 'lfg' : 'party';
+        partyModalTab = parsePartyModalTab(btn.dataset.partyTab);
+        if (partyModalTab === 'raids') ctx.send({ type: 'raid_list' });
         renderPartyAndPq(container, ctx);
       });
     });
@@ -676,12 +1008,15 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
         ${milestoneTrackHtml}
         <div class="item-actions">
           ${
-            isMultiPartyLeader && !locked
-              ? `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-rc-pq="${pq.id}" data-rc-label="${esc(pq.name)}">✓ Ready Check &amp; Launch PQ</button>
-                 <button type="button" class="btn-secondary btn-xs" data-enter-pq="${pq.id}">Launch Now</button>`
-              : `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-enter-pq="${pq.id}" ${locked ? 'disabled' : ''}>
-                   ${locked ? `Requires Lv.${pq.minLevel}` : myParty ? 'Launch PQ with Party' : 'Enter Instanced PQ'}
-                 </button>`
+            pq.isRaid
+              ? `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-open-raid-finder="${pq.id}">8P Raid Finder (${raidLobbies.length})</button>
+                 <button type="button" class="btn-secondary btn-xs" data-enter-pq="${pq.id}" ${locked ? 'disabled' : ''}>${locked ? `Requires Lv.${pq.minLevel}` : 'Quick Launch'}</button>`
+              : isMultiPartyLeader && !locked
+                ? `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-rc-pq="${pq.id}" data-rc-label="${esc(pq.name)}">✓ Ready Check &amp; Launch PQ</button>
+                   <button type="button" class="btn-secondary btn-xs" data-enter-pq="${pq.id}">Launch Now</button>`
+                : `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-enter-pq="${pq.id}" ${locked ? 'disabled' : ''}>
+                     ${locked ? `Requires Lv.${pq.minLevel}` : myParty ? 'Launch PQ with Party' : 'Enter Instanced PQ'}
+                   </button>`
           }
         </div>
       </div>`;
@@ -865,7 +1200,15 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
 
   container.querySelectorAll<HTMLButtonElement>('[data-party-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      partyModalTab = btn.dataset.partyTab === 'lfg' ? 'lfg' : 'party';
+      partyModalTab = parsePartyModalTab(btn.dataset.partyTab);
+      if (partyModalTab === 'raids') ctx.send({ type: 'raid_list' });
+      renderPartyAndPq(container, ctx);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-open-raid-finder]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      partyModalTab = 'raids';
+      ctx.send({ type: 'raid_list' });
       renderPartyAndPq(container, ctx);
     });
   });

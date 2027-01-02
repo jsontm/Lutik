@@ -97,7 +97,7 @@ export function getCookingStationTier(nodeId?: string | null, tierId?: string | 
   if (tierId === 'kitchen_t4' || nodeId === 'campfire_starlight_cove' || (nodeId && nodeId.endsWith('_hearth'))) {
     return 4;
   }
-  if (tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern') {
+  if (tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || nodeId === 'kitchen_vanguard_mess') {
     return 3;
   }
   if (tierId === 'campfire_t1' || nodeId === 'tutorial_campfire_1' || nodeId === 'campfire_goblin_outpost') {
@@ -107,7 +107,12 @@ export function getCookingStationTier(nodeId?: string | null, tierId?: string | 
 }
 
 export function isIndoorCookingStation(nodeId?: string | null, tierId?: string | null): boolean {
-  return tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || Boolean(nodeId && nodeId.endsWith('_hearth'));
+  return (
+    tierId === 'kitchen_t3' ||
+    nodeId === 'kitchen_valenhold_tavern' ||
+    nodeId === 'kitchen_vanguard_mess' ||
+    Boolean(nodeId && nodeId.endsWith('_hearth'))
+  );
 }
 
 export function isGrandKitchenNode(nodeId?: string | null): boolean {
@@ -118,6 +123,7 @@ export function isGrandKitchenNode(nodeId?: string | null): boolean {
     nodeId === 'campfire_mirrorlake' ||
     nodeId === 'campfire_starlight_cove' ||
     nodeId === 'kitchen_valenhold_tavern' ||
+    nodeId === 'kitchen_vanguard_mess' ||
     nodeId.endsWith('_hearth')
   );
 }
@@ -632,6 +638,20 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Heals 185 HP + Hearty Vigor (+10 ATK/MAG & +10 HP/2s Regen for 60s).'
   },
   {
+    id: 'cook_ironfang_timber_skillet',
+    outputTemplateId: 'ironfang_timber_skillet',
+    reqLevel: 22,
+    reqStationTier: 2,
+    cookDurationMs: 8400,
+    xp: 140,
+    ingredients: [
+      { templateId: 'savory_ranch_provisions', quantity: 1 },
+      { templateId: 'wild_boar_haunch', quantity: 1 },
+      { templateId: 'birch_log', quantity: 1 }
+    ],
+    summary: 'Heals 180 HP + Bastion Ration (+12 ATK, +12 DEF, +10 HP/2s Regen for 10 min).'
+  },
+  {
     id: 'cook_woodsmans_chowder',
     outputTemplateId: 'woodsmans_fish_chowder',
     reqLevel: 24,
@@ -645,6 +665,20 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'birch_log', quantity: 1 }
     ],
     summary: "Restores 165 HP & 70 MP + Trailblazer's Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest, +15% XP for 10 min)."
+  },
+  {
+    id: 'cook_bastion_honey_flatbread',
+    outputTemplateId: 'bastion_honey_flatbread',
+    reqLevel: 26,
+    reqStationTier: 2,
+    cookDurationMs: 8800,
+    xp: 168,
+    ingredients: [
+      { templateId: 'golden_wheat', quantity: 2 },
+      { templateId: 'golden_honeycomb', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 165 HP & 75 MP + Honeyed Stride (+14% Move Speed, +16% Gather Speed, +12% XP for 10 min).'
   },
   {
     id: 'cook_heartland_banquet',
@@ -662,6 +696,36 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 215 HP & 95 MP + Heartland Feast (+15 ATK/MAG, +12 DEF, +10% Crit, +12 HP/2s, +15% XP for 10 min).'
   },
   {
+    id: 'cook_catacomb_herb_broth',
+    outputTemplateId: 'catacomb_herb_broth',
+    reqLevel: 34,
+    reqStationTier: 3,
+    cookDurationMs: 9200,
+    xp: 210,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 215 HP & 95 MP + Crypt Ward (+18 MAG, +16 DEF, +16 MP/2s Regen for 12 min).'
+  },
+  {
+    id: 'cook_frontier_garrison_roast',
+    outputTemplateId: 'frontier_garrison_roast',
+    reqLevel: 36,
+    reqStationTier: 3,
+    cookDurationMs: 9800,
+    xp: 235,
+    ingredients: [
+      { templateId: 'savory_ranch_provisions', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 },
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 255 HP & 80 MP + Garrison Valor (+18 ATK/MAG, +16 DEF, +8% Crit & +14 HP/2s Regen for 14 min).'
+  },
+  {
     id: 'cook_moonfin_fillet',
     outputTemplateId: 'moonfin_fillet',
     reqLevel: 38,
@@ -673,6 +737,53 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'willow_log', quantity: 1 }
     ],
     summary: 'Restores 160 HP & 60 MP + Keen Instinct (+14% Crit & +14 ATK/MAG for 60s).'
+  },
+  // Era 3 Ashen Borderlands Raid Cooking Recipes (Lv.44, 50, 56)
+  {
+    id: 'cook_ashwatch_war_stew',
+    outputTemplateId: 'ashwatch_war_stew',
+    reqLevel: 44,
+    reqStationTier: 3,
+    cookDurationMs: 9600,
+    xp: 270,
+    ingredients: [
+      { templateId: 'prime_ranch_cut', quantity: 1 },
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 290 HP & 95 MP + Ashwatch Grit (+22 ATK/MAG, +20 DEF, +16 HP/2s Regen for 14 min).'
+  },
+  {
+    id: 'cook_cinder_spring_chowder',
+    outputTemplateId: 'cinder_spring_chowder',
+    reqLevel: 50,
+    reqStationTier: 3,
+    cookDurationMs: 9800,
+    xp: 305,
+    ingredients: [
+      { templateId: 'raw_moonfin', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 },
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'elderwood_log', quantity: 1 }
+    ],
+    summary: 'Restores 280 HP & 140 MP + Thermal Bounty (+20% Gather Speed, +18% Double Harvest, +16% XP for 15 min).'
+  },
+  {
+    id: 'cook_sovereign_raid_feast',
+    outputTemplateId: 'sovereign_raid_feast',
+    reqLevel: 56,
+    reqStationTier: 3,
+    cookDurationMs: 10600,
+    xp: 355,
+    ingredients: [
+      { templateId: 'prime_ranch_cut', quantity: 1 },
+      { templateId: 'raw_moonfin', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 },
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'elderwood_log', quantity: 1 }
+    ],
+    summary: 'Restores 360 HP & 160 MP + Sovereign Raid Feast (+28 ATK/MAG, +24 DEF, +12% Crit, +18 HP/2s Regen for 18 min).'
   },
   {
     id: 'cook_starlight_salmon_stew',
@@ -964,7 +1075,8 @@ export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'blightwood_heartcore',
   'warlord_ironfang_core',
   'archlich_phylactery_core',
-  'ashen_titan_core'
+  'ashen_titan_core',
+  'ashen_citadel_raid_core'
 ]);
 
 export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
@@ -2251,6 +2363,92 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     ],
     summary: "Era 2 Masterwork Lv.38 Warlord's Ironfang Warplate (Warlord Set — Tier 3 Foundry!)."
   },
+  // === Era 3 Ashen Borderlands Artificer & 8-Player Guild Raid Masterwork Smithing ===
+  {
+    id: 'smith_foundry_artificer_apron',
+    category: 'forge',
+    outputTemplateId: 'foundry_artificer_apron',
+    reqLevel: 48,
+    xp: 790,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 2 }
+    ],
+    summary: 'Era 3 Lv.48 First-Foundry Artificer Coat (3pc Skilling & Arcane Forge Set!).'
+  },
+  {
+    id: 'smith_sovereign_ashblade',
+    category: 'forge',
+    outputTemplateId: 'sovereign_ashblade',
+    reqLevel: 56,
+    xp: 1120,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 8 },
+      { templateId: 'cut_diamond', quantity: 3 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'ashen_citadel_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.58 Knight Sovereign Ashblade (Req 97 STR — Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_sovereign_cinderstaff',
+    category: 'forge',
+    outputTemplateId: 'sovereign_cinderstaff',
+    reqLevel: 56,
+    xp: 1120,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'cut_diamond', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 4 },
+      { templateId: 'ashen_citadel_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.58 Wizard Sovereign Cinder-Conduit Staff (Req 97 INT — Arcane Altar!).'
+  },
+  {
+    id: 'smith_sovereign_basalt_bow',
+    category: 'forge',
+    outputTemplateId: 'sovereign_basalt_bow',
+    reqLevel: 56,
+    xp: 1120,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'cut_diamond', quantity: 2 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'ashen_citadel_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.58 Ranger Sovereign Basalt Recurve (Req 97 DEX — Fletching Bench!).'
+  },
+  {
+    id: 'smith_emberforged_sovereign_crown',
+    category: 'forge',
+    outputTemplateId: 'emberforged_sovereign_crown',
+    reqLevel: 57,
+    xp: 1180,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 7 },
+      { templateId: 'cut_diamond', quantity: 2 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'ashen_citadel_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.58 Emberforged Sovereign Crown (4pc Raid Set — Tier 3 Foundry!).'
+  },
+  {
+    id: 'smith_emberforged_sovereign_plate',
+    category: 'forge',
+    outputTemplateId: 'emberforged_sovereign_plate',
+    reqLevel: 58,
+    xp: 1260,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 9 },
+      { templateId: 'cut_diamond', quantity: 3 },
+      { templateId: 'ember_fleece', quantity: 4 },
+      { templateId: 'ashen_citadel_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.58 Emberforged Sovereign Warplate (4pc Raid Set — Tier 3 Foundry!).'
+  },
   {
     id: 'smith_ashen_sovereign_blade',
     category: 'forge',
@@ -2486,6 +2684,7 @@ const FLETCHING_MIGRATED_IDS = new Set<string>([
   'smith_ironfang_siegebow',
   'smith_citadel_recurve',
   'smith_ashen_sovereign_bow',
+  'smith_sovereign_basalt_bow',
   'smith_aurora_greatbow',
   'smith_astral_tidebow',
   'smith_sunsteel_longbow',
@@ -2537,6 +2736,7 @@ const RUNECRAFTING_MIGRATED_IDS = new Set<string>([
   'smith_ironfang_hexstaff',
   'smith_citadel_spellstaff',
   'smith_ashen_sovereign_staff',
+  'smith_sovereign_cinderstaff',
   'smith_glacier_longstaff',
   'smith_astral_tidestaff',
   'smith_sunsteel_staff',
@@ -3395,6 +3595,59 @@ const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
     ],
     summary: 'Lv.14 Universal Wayfarer trail boots (+14 DEF, +75 HP, +8 Speed, +4% Crit).'
   },
+  // Era 2 Frontier & Crypts Crafting Gear (Lv.22, 29, 33, 37)
+  {
+    id: 'craft_frontier_tracker_boots',
+    category: 'leather',
+    outputTemplateId: 'frontier_tracker_boots',
+    reqLevel: 22,
+    xp: 225,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'wayfarer_mark', quantity: 2 }
+    ],
+    summary: 'Lv.22 Universal Frontier patrol boots (+18 DEF, +105 HP, +9 Speed, +5% Crit).'
+  },
+  {
+    id: 'craft_barrow_silk_gloves',
+    category: 'robes',
+    outputTemplateId: 'barrow_silk_gloves',
+    reqLevel: 29,
+    xp: 295,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Lv.29 Universal Barrow-Silk battle gloves (+16 ATK, +20 MAG, +15 DEF, +85 MP, +6% Crit).'
+  },
+  {
+    id: 'craft_ironfang_raider_cloak',
+    category: 'leather',
+    outputTemplateId: 'ironfang_raider_cloak',
+    reqLevel: 33,
+    xp: 340,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 4 },
+      { templateId: 'soft_wool', quantity: 2 },
+      { templateId: 'mithril_bar', quantity: 1 }
+    ],
+    summary: 'Lv.33 Universal Ironfang Raider cloak (+22 ATK, +18 MAG, +22 DEF, +155 HP, +6 Speed, +5% Crit).'
+  },
+  {
+    id: 'craft_catacomb_ruby_circlet',
+    category: 'robes',
+    outputTemplateId: 'catacomb_ruby_circlet',
+    reqLevel: 37,
+    xp: 385,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'rune_essence', quantity: 4 }
+    ],
+    summary: 'Lv.37 Universal Catacomb Ruby circlet (+20 ATK, +26 MAG, +24 DEF, +165 HP, +110 MP, +7% Crit).'
+  },
   {
     id: 'craft_emberfleece_mantle',
     category: 'robes',
@@ -4200,6 +4453,17 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: 'Cleanses debuffs, heals 130 HP, and grants +14 DEF, +10% Crit & +14% Move Speed for 10 min!'
   },
   {
+    id: 'brew_frontier_march_tonic',
+    outputTemplateId: 'frontier_march_tonic',
+    reqLevel: 24,
+    xp: 122,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 }
+    ],
+    summary: 'Brisk Frontier scout brew granting +18% Move Speed & +16% Gather Speed for 10 min.'
+  },
+  {
     id: 'brew_elixir_ironbark',
     outputTemplateId: 'elixir_ironbark',
     reqLevel: 26,
@@ -4209,6 +4473,17 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'sunleaf_herb', quantity: 1 }
     ],
     summary: '+18 DEF & +12 HP/2s Regen for 90s.'
+  },
+  {
+    id: 'brew_ironfang_battle_draught',
+    outputTemplateId: 'ironfang_battle_draught',
+    reqLevel: 28,
+    xp: 145,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 }
+    ],
+    summary: 'Fiery warfront brew granting +16 ATK/MAG & +10% Crit for 10 min.'
   },
   {
     id: 'brew_greater_health_potion',
@@ -4232,6 +4507,30 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: 'Brew 2 Greater Azure Potions (+165 MP instantly).'
   },
   {
+    id: 'brew_barrow_purifier_elixir',
+    outputTemplateId: 'barrow_purifier_elixir',
+    reqLevel: 35,
+    xp: 174,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 }
+    ],
+    summary: 'Restores 165 HP and grants +18 DEF, 160 HP Shield & +12 HP/2s Regen for 10 min.'
+  },
+  {
+    id: 'brew_crypt_sage_infusion',
+    outputTemplateId: 'crypt_sage_infusion',
+    reqLevel: 38,
+    xp: 188,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 2 },
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 }
+    ],
+    summary: 'Restores 125 MP and grants +20 MAG, +18% Combat & Skill XP & +16 MP/2s Regen for 12 min.'
+  },
+  {
     id: 'brew_elixir_scholar',
     outputTemplateId: 'elixir_scholar',
     reqLevel: 42,
@@ -4241,6 +4540,43 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'emberroot', quantity: 1 }
     ],
     summary: '+25% Character & Skill XP for 120s! Stacks with combat Elixirs.'
+  },
+  // Era 3 Ashen Borderlands Raid Herblore Brews (Lv.45, 52, 57)
+  {
+    id: 'brew_ashwatch_ward_flask',
+    outputTemplateId: 'ashwatch_ward_flask',
+    reqLevel: 45,
+    xp: 225,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 }
+    ],
+    summary: 'Heals 210 HP and grants +24 DEF, 220 HP Shield & +14 HP/2s Regen for 12 min.'
+  },
+  {
+    id: 'brew_foundry_haste_serum',
+    outputTemplateId: 'foundry_haste_serum',
+    reqLevel: 52,
+    xp: 255,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'golden_honeycomb', quantity: 1 },
+      { templateId: 'wayfarer_mark', quantity: 1 }
+    ],
+    summary: 'Grants +22% Move Speed, +12% Crit & +20% Gather Speed for 12 min.'
+  },
+  {
+    id: 'brew_citadel_raid_elixir',
+    outputTemplateId: 'citadel_raid_elixir',
+    reqLevel: 57,
+    xp: 295,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'moonpetal_leaf', quantity: 2 },
+      { templateId: 'golden_honeycomb', quantity: 1 }
+    ],
+    summary: '8-Player Raid battle flask: +28 ATK/MAG, +20 DEF, +14% Crit & 260 HP Shield for 15 min!'
   },
   {
     id: 'brew_elixir_swiftfoot',
@@ -4622,6 +4958,68 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'cut_ruby', quantity: 1 }
     ],
     summary: 'Bind a Lv.30 2nd-Job Runic Grimoire (Req 62 INT — +45 MAG, +194 MP, +8% Crit, +12 DEF).'
+  },
+  // Era 2 Frontier & Crypts Gear-Imbue Runes (Lv.26, Lv.32, Lv.37)
+  {
+    id: 'craft_ironfang_fury_imbue',
+    outputTemplateId: 'ironfang_fury_imbue_rune',
+    reqLevel: 26,
+    xp: 245,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Attune an Ironfang Fury Imbue Rune (socket into gear at Lv.26 for +10 ATK, +10 MAG, +5% Crit & +45 HP).'
+  },
+  {
+    id: 'craft_bastion_bulwark_imbue',
+    outputTemplateId: 'bastion_bulwark_imbue_rune',
+    reqLevel: 32,
+    xp: 310,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'mithril_bar', quantity: 1 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Attune a Bastion Bulwark Imbue Rune (socket into gear at Lv.32 for +14 DEF, +90 HP & +4% Speed).'
+  },
+  {
+    id: 'craft_catacomb_soul_imbue',
+    outputTemplateId: 'catacomb_soul_imbue_rune',
+    reqLevel: 37,
+    xp: 365,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 7 },
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Attune a Catacomb Soul Imbue Rune (socket into gear at Lv.37 for +12 ATK, +12 MAG, +6% Crit, +65 MP & +55 HP).'
+  },
+  // Era 3 Ashen Borderlands Raid Gear-Imbue Runes (Lv.46, Lv.55)
+  {
+    id: 'craft_cinderforge_imbue',
+    outputTemplateId: 'cinderforge_imbue_rune',
+    reqLevel: 46,
+    xp: 485,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 8 },
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 }
+    ],
+    summary: 'Attune a Cinderforge Imbue Rune (socket into gear at Lv.46 for +16 ATK, +16 MAG, +7% Crit & +80 HP).'
+  },
+  {
+    id: 'craft_obsidian_raid_imbue',
+    outputTemplateId: 'obsidian_raid_imbue_rune',
+    reqLevel: 55,
+    xp: 620,
+    ingredients: [
+      { templateId: 'pure_rune_essence', quantity: 4 },
+      { templateId: 'emberroot', quantity: 3 },
+      { templateId: 'cut_diamond', quantity: 1 }
+    ],
+    summary: 'Attune an Obsidian Sovereign Imbue Rune (socket into gear at Lv.55 for +20 ATK, +20 MAG, +16 DEF, +8% Crit & +110 HP).'
   }
 ];
 
@@ -6273,6 +6671,49 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     location: 'Whisperwood Edge',
     summary: 'Forest canopy rope-line launching scouts north into the Birch & Elderwood groves.'
   },
+  wayfare_bastion_1: {
+    nodeId: 'wayfare_bastion_1',
+    zoneId: 'frontier_outpost',
+    name: 'Bastion Wall-Run Post I',
+    actionVerb: 'vaulted the Bastion South Parapet',
+    reqLevel: 22,
+    xp: 165,
+    markChance: 0.5,
+    destX: 14,
+    destY: 19,
+    circuitIndex: 1,
+    location: 'Frontier Bastion • Wall-Run Circuit (Circuit 1/3)',
+    summary: 'Start of the Lv.22 Frontier Bastion Wall-Run Circuit — sprint east across the southern stone battlements.'
+  },
+  wayfare_bastion_2: {
+    nodeId: 'wayfare_bastion_2',
+    zoneId: 'frontier_outpost',
+    name: 'Bastion Wall-Run Post II',
+    actionVerb: 'hurdled the Bastion Guard Barricade',
+    reqLevel: 22,
+    xp: 178,
+    markChance: 0.54,
+    destX: 26,
+    destY: 19,
+    circuitIndex: 2,
+    location: 'Frontier Bastion • Wall-Run Circuit (Circuit 2/3)',
+    summary: 'Second post of the Frontier Bastion Wall-Run Circuit — vault east toward the garrison flank.'
+  },
+  wayfare_bastion_3: {
+    nodeId: 'wayfare_bastion_3',
+    zoneId: 'frontier_outpost',
+    name: 'Bastion Wall-Run Post III',
+    actionVerb: 'bounded up the East Battlement Walk',
+    reqLevel: 22,
+    xp: 192,
+    lapBonusXp: 230,
+    markChance: 0.65,
+    destX: 24,
+    destY: 10,
+    circuitIndex: 3,
+    location: 'Frontier Bastion • Wall-Run Circuit (Circuit 3/3)',
+    summary: 'Finish the 3-post Frontier Bastion Wall-Run Circuit in order for +230 Lap Bonus XP & guaranteed Wayfarer Mark!'
+  },
   wayfare_timberlands_river: {
     nodeId: 'wayfare_timberlands_river',
     zoneId: 'ironfang_timberlands',
@@ -6286,6 +6727,19 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     location: 'Ironfang Timberlands',
     summary: 'Felled frontier pine log shortcut vaulting scouts straight across the Ironfang warpath.'
   },
+  wayfare_barrows_chasm: {
+    nodeId: 'wayfare_barrows_chasm',
+    zoneId: 'bonechill_barrows',
+    name: 'Bonechill Cairn Leap',
+    actionVerb: 'leapt across the Bonechill Cairn Terrace',
+    reqLevel: 30,
+    xp: 215,
+    markChance: 0.58,
+    destX: 21,
+    destY: 11,
+    location: 'Bonechill Barrows',
+    summary: 'Agile tomb-ridge vault cutting directly east across the mist-shrouded central barrow terrace.'
+  },
   wayfare_ironpeak_ridge: {
     nodeId: 'wayfare_ironpeak_ridge',
     zoneId: 'ironpeak',
@@ -6298,6 +6752,62 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     destY: 10,
     location: 'Ironpeak Foothills',
     summary: 'Iron piton & rope hoist vaulting miners straight up toward Collapsed Mine Pocket & Mountain Lift.'
+  },
+  wayfare_ashwatch_1: {
+    nodeId: 'wayfare_ashwatch_1',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch Rampart Post I',
+    actionVerb: 'vaulted the Ashwatch Bastion Berm',
+    reqLevel: 42,
+    xp: 255,
+    markChance: 0.6,
+    destX: 15,
+    destY: 20,
+    circuitIndex: 1,
+    location: 'Ashwatch Vanguard Camp • Rampart Circuit (Circuit 1/3)',
+    summary: 'Start of the Lv.42 Ashwatch Rampart Circuit — sprint east along the volcanic stone parapets.'
+  },
+  wayfare_ashwatch_2: {
+    nodeId: 'wayfare_ashwatch_2',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch Rampart Post II',
+    actionVerb: 'hurdled the Siege Supply Barricade',
+    reqLevel: 42,
+    xp: 270,
+    markChance: 0.64,
+    destX: 29,
+    destY: 20,
+    circuitIndex: 2,
+    location: 'Ashwatch Vanguard Camp • Rampart Circuit (Circuit 2/3)',
+    summary: 'Second post of the Ashwatch Rampart Circuit — vault across the east artillery flank.'
+  },
+  wayfare_ashwatch_3: {
+    nodeId: 'wayfare_ashwatch_3',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch Rampart Post III',
+    actionVerb: 'scaled the Ashwatch Watch-Walk',
+    reqLevel: 42,
+    xp: 285,
+    lapBonusXp: 360,
+    markChance: 0.72,
+    destX: 31,
+    destY: 9,
+    circuitIndex: 3,
+    location: 'Ashwatch Vanguard Camp • Rampart Circuit (Circuit 3/3)',
+    summary: 'Finish the 3-post Ashwatch Rampart Circuit in order for +360 Lap Bonus XP & guaranteed Wayfarer Mark!'
+  },
+  wayfare_foundry_gorge: {
+    nodeId: 'wayfare_foundry_gorge',
+    zoneId: 'foundry_approach',
+    name: 'Foundry Magma Gorge Leap',
+    actionVerb: 'leapt across the Foundry Magma Viaduct',
+    reqLevel: 48,
+    xp: 315,
+    markChance: 0.68,
+    destX: 24,
+    destY: 12,
+    location: 'Foundry Viaduct',
+    summary: 'High-stakes grappling line soaring east across the glowing basalt viaduct chasm!'
   },
   wayfare_dunes_glider: {
     nodeId: 'wayfare_dunes_glider',
@@ -6505,6 +7015,27 @@ export const FARM_PLOT_CATALOG: Record<string, FarmPlotDef> = {
     name: 'Frontier Outpost Allotment',
     reqLevel: 24,
     location: 'Frontier Outpost'
+  },
+  farm_timberlands_clearing: {
+    plotId: 'farm_timberlands_clearing',
+    zoneId: 'ironfang_timberlands',
+    name: 'Timberlands Loam Clearing',
+    reqLevel: 28,
+    location: 'Ironfang Timberlands'
+  },
+  farm_vanguard_terrace: {
+    plotId: 'farm_vanguard_terrace',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch Supply Terrace',
+    reqLevel: 42,
+    location: 'Ashwatch Vanguard Camp'
+  },
+  farm_cinder_ashbed: {
+    plotId: 'farm_cinder_ashbed',
+    zoneId: 'cinder_flats',
+    name: 'Cinder Flats Volcanic Ashbed',
+    reqLevel: 46,
+    location: 'Cinder Flats'
   },
   farm_dunes_oasis: {
     plotId: 'farm_dunes_oasis',
@@ -6726,6 +7257,27 @@ export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
     name: 'Frontier Outpost Corral',
     reqLevel: 26,
     location: 'Frontier Outpost'
+  },
+  ranch_goblin_outpost_pen: {
+    penId: 'ranch_goblin_outpost_pen',
+    zoneId: 'goblin_outpost',
+    name: 'Outpost Scout Stables',
+    reqLevel: 28,
+    location: 'Goblin Outpost'
+  },
+  ranch_vanguard_stables: {
+    penId: 'ranch_vanguard_stables',
+    zoneId: 'vanguard_camp',
+    name: 'Ashwatch War-Ram Stables',
+    reqLevel: 44,
+    location: 'Ashwatch Vanguard Camp'
+  },
+  ranch_cinder_paddock: {
+    penId: 'ranch_cinder_paddock',
+    zoneId: 'cinder_flats',
+    name: 'Cinder Flats Highland Paddock',
+    reqLevel: 48,
+    location: 'Cinder Flats'
   },
   ranch_frostpeak_alpaca: {
     penId: 'ranch_frostpeak_alpaca',

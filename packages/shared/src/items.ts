@@ -454,6 +454,189 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  vanguard_sentinel: {
+    id: 'vanguard_sentinel',
+    name: 'Ashwatch Vanguard Sentinel',
+    color: '#facc15',
+    reqLevel: 42,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'accessible',
+    roleTag: 'Era 3 Frontline Guard & Mitigation',
+    howToObtain: 'Ashen Axe-Raiders, Cinderjaw Ash-Hounds & Ashwatch Quests',
+    pieceIds: ['vanguard_sentinel_helm', 'vanguard_sentinel_plate', 'vanguard_sentinel_greaves'],
+    tiers: [
+      { pieces: 2, label: '+24 DEF, +160 Max HP, +14 ATK', stats: { defense: 24, maxHp: 160, attack: 14 } },
+      {
+        pieces: 3,
+        label: '+8% Dmg Reduction, +18% Shield Power, +10 HP Regen/tick',
+        stats: {},
+        damageReductionPct: 0.08,
+        shieldPowerPct: 0.18,
+        passiveHpRegen: 10
+      }
+    ]
+  },
+  cinderstep_stalker: {
+    id: 'cinderstep_stalker',
+    name: 'Cinderstep Stalker',
+    color: '#fb923c',
+    reqLevel: 45,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'High-Mobility Crit & Precision Ranged/Skirmisher',
+    howToObtain: 'Ash-Veil Stalkers, Cinder Hounds & Basalt Wyrmlings in Cinder Flats',
+    pieceIds: ['cinderstep_hood', 'cinderstep_jerkin', 'cinderstep_boots'],
+    tiers: [
+      { pieces: 2, label: '+22 ATK, +8% Crit, +8% Move Speed', stats: { attack: 22, critChance: 8 }, moveSpeedBonus: 0.08 },
+      {
+        pieces: 3,
+        label: '+18% Crit Dmg, +8% Crit Life Leech, -8% Cooldowns',
+        stats: {},
+        critDamageBonus: 0.18,
+        lifeLeechOnCrit: 0.08,
+        cooldownReduction: 0.08
+      }
+    ]
+  },
+  foundry_artificer: {
+    id: 'foundry_artificer',
+    name: 'First-Foundry Artificer',
+    color: '#f59e0b',
+    reqLevel: 48,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'contested',
+    roleTag: 'Era 3 Artisan Mastery, Double Harvest & Arcane Forge',
+    howToObtain: 'Foundry Viaduct Constructs & Brek’s Crucible Foundry Smithing',
+    pieceIds: ['foundry_artificer_visor', 'foundry_artificer_apron', 'foundry_artificer_gloves'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Gather/Craft XP, +16% Double Harvest, +18 ATK/MAG',
+        stats: { attack: 18, magic: 18 },
+        gatherXpBonus: 0.2,
+        doubleGatherChance: 0.16
+      },
+      {
+        pieces: 3,
+        label: '+18% Gather Speed, +12% Move Speed, +150 Max HP',
+        stats: { maxHp: 150 },
+        moveSpeedBonus: 0.12,
+        doubleGatherChance: 0.1
+      }
+    ]
+  },
+  slag_juggernaut: {
+    id: 'slag_juggernaut',
+    name: 'Slag-Iron Juggernaut',
+    color: '#ea580c',
+    reqLevel: 51,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'challenge',
+    roleTag: 'Heavy Siege Cleave & Magma-Plate Bruiser',
+    howToObtain: 'Molten Slag Golems, Foundry Automatons & Slag-Trench Colossi',
+    pieceIds: ['slag_juggernaut_helm', 'slag_juggernaut_cuirass', 'slag_juggernaut_gauntlets'],
+    tiers: [
+      { pieces: 2, label: '+26 ATK, +28 DEF, +220 Max HP', stats: { attack: 26, defense: 28, maxHp: 220 } },
+      {
+        pieces: 3,
+        label: '+10% Dmg Reduction, +0.50t AoE Radius, +16% Crit Dmg',
+        stats: {},
+        damageReductionPct: 0.1,
+        aoeRadiusBonus: 0.5,
+        critDamageBonus: 0.16
+      }
+    ]
+  },
+  choir_emberweaver: {
+    id: 'choir_emberweaver',
+    name: 'Choir Emberweaver Regalia',
+    color: '#c084fc',
+    reqLevel: 53,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'challenge',
+    roleTag: 'Arcane Burst, Spell CDR & Mana Resonance',
+    howToObtain: 'Choir Pyromancers, Smelter Priests, Emberblades & Citadel Inquisitors',
+    pieceIds: ['choir_emberweaver_crown', 'choir_emberweaver_vestments', 'choir_emberweaver_ring'],
+    tiers: [
+      { pieces: 2, label: '+32 MAG, +145 Max MP, +9% Crit', stats: { magic: 32, maxMp: 145, critChance: 9 } },
+      {
+        pieces: 3,
+        label: '-12% Cooldowns, +20% Crit Dmg, +0.50t Spell AoE',
+        stats: {},
+        cooldownReduction: 0.12,
+        critDamageBonus: 0.2,
+        aoeRadiusBonus: 0.5
+      }
+    ]
+  },
+  citadel_siegelord: {
+    id: 'citadel_siegelord',
+    name: 'Citadel Siege-Lord',
+    color: '#fb7185',
+    reqLevel: 56,
+    category: 'combat',
+    sourcePillar: 'pq_dungeon',
+    difficulty: 'challenge',
+    roleTag: 'Siege Leadership, Multi-Role Power & Survivability',
+    howToObtain: 'Ashen Citadel Elites, Ash Reliquary Lair & Crucible Warden Kael-Vorn',
+    pieceIds: ['citadel_siegelord_helm', 'citadel_siegelord_plate', 'citadel_siegelord_amulet'],
+    tiers: [
+      { pieces: 2, label: '+30 ATK/MAG, +26 DEF, +240 Max HP', stats: { attack: 30, magic: 30, defense: 26, maxHp: 240 } },
+      {
+        pieces: 3,
+        label: '+10% Crit, +18% Crit Dmg, +20% Shield & Heal Power',
+        stats: { critChance: 10 },
+        critDamageBonus: 0.18,
+        shieldPowerPct: 0.2,
+        healPowerPct: 0.2
+      }
+    ]
+  },
+  emberforged_sovereign: {
+    id: 'emberforged_sovereign',
+    name: 'Emberforged Sovereign (Raid Masterwork)',
+    color: '#f43f5e',
+    reqLevel: 58,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'masterwork',
+    roleTag: '8-Player Ashen Citadel Raid Apex Regalia',
+    howToObtain: '8-Player Ashen Citadel Guild Raid (Ignis Sovereign Malakor) & Raid Core Masterwork Forging',
+    pieceIds: [
+      'emberforged_sovereign_crown',
+      'emberforged_sovereign_plate',
+      'emberforged_sovereign_mantle',
+      'emberforged_sovereign_signet'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+36 ATK/MAG, +32 DEF, +290 Max HP, +120 Max MP',
+        stats: { attack: 36, magic: 36, defense: 32, maxHp: 290, maxMp: 120 }
+      },
+      {
+        pieces: 3,
+        label: '+12% Crit, +22% Crit Dmg, +10% Dmg Reduction, +10% Crit Leech',
+        stats: { critChance: 12 },
+        critDamageBonus: 0.22,
+        damageReductionPct: 0.1,
+        lifeLeechOnCrit: 0.1
+      },
+      {
+        pieces: 4,
+        label: '+42 ATK/MAG, -12% Cooldowns, +0.60t AoE Radius & +12% Move Speed',
+        stats: { attack: 42, magic: 42 },
+        cooldownReduction: 0.12,
+        aoeRadiusBonus: 0.6,
+        moveSpeedBonus: 0.12
+      }
+    ]
+  },
   sunscorched_nomad: {
     id: 'sunscorched_nomad',
     name: 'Sunscorched Nomad',
@@ -6416,8 +6599,60 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 20,
     baseStats: { defense: 18, maxHp: 120, attack: 16, magic: 16, critChance: 5, speed: 5 },
     icon: 'cape',
-    description: 'Heraldic garrison mantle awarded for completing the Frontier Bastion & Timberlands Achievement Diary.',
+    description: 'Heraldic garrison mantle awarded for completing the Frontier Bastion Achievement Diary.',
     sellValue: 380,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  goblin_outpost_diary_cape: {
+    id: 'goblin_outpost_diary_cape',
+    name: 'Goblin Outpost Raider Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 22,
+    baseStats: { defense: 19, maxHp: 125, attack: 18, magic: 16, critChance: 5, speed: 6 },
+    icon: 'cape',
+    description: 'Battle-stitched frontier scout cloak awarded for completing the Goblin Outpost Achievement Diary.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  timberlands_diary_cape: {
+    id: 'timberlands_diary_cape',
+    name: 'Ironfang Timberlands Ranger Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 24,
+    baseStats: { defense: 20, maxHp: 135, attack: 18, magic: 18, critChance: 6, speed: 6 },
+    icon: 'cape',
+    description: 'Pine-dyed woodsman mantle awarded for completing the Ironfang Timberlands Achievement Diary.',
+    sellValue: 440,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  bonechill_barrows_diary_cape: {
+    id: 'bonechill_barrows_diary_cape',
+    name: 'Bonechill Barrows Vigil Shroud',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 31,
+    baseStats: { defense: 24, maxHp: 155, attack: 21, magic: 23, critChance: 6, speed: 5 },
+    icon: 'cape',
+    description: 'Mist-woven vigil cloak blessed with barrow runes for completing the Bonechill Barrows Achievement Diary.',
+    sellValue: 520,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  ironfang_fortress_diary_cape: {
+    id: 'ironfang_fortress_diary_cape',
+    name: 'Ironfang Sovereign Siege Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 35,
+    baseStats: { defense: 27, maxHp: 175, attack: 25, magic: 25, critChance: 7, speed: 6 },
+    icon: 'cape',
+    description: 'Cinder-trimmed fortress banner worn by conquerors who complete the Ironfang Fortress Achievement Diary.',
+    sellValue: 610,
     stackable: false,
     defaultRarity: 'epic'
   },
@@ -7236,6 +7471,866 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'rune',
     description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.16) for +8 ATK, +8 MAG, +8 DEF & +55 Max HP.',
     sellValue: 135,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  // === Era 2 Frontier & Crypts Skilling Parity (Lv.21–40) ===
+  // 4 Era 2 Cooking Buff Meals (Lv.22, 26, 34, 36)
+  ironfang_timber_skillet: {
+    id: 'ironfang_timber_skillet',
+    name: 'Ironfang Timber Skillet',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Hearty Frontier camp skillet seared over birch coals. Heals 180 HP + Bastion Ration (+12 ATK, +12 DEF, +10 HP/2s Regen for 10 min).',
+    sellValue: 74,
+    stackable: true,
+    healHp: 180,
+    foodBuff: {
+      id: 'ironfang_skillet_buff',
+      name: 'Bastion Ration',
+      durationMs: 10 * 60 * 1000,
+      attackBonus: 12,
+      defenseBonus: 12,
+      hpRegenPerTick: 10
+    },
+    defaultRarity: 'uncommon'
+  },
+  bastion_honey_flatbread: {
+    id: 'bastion_honey_flatbread',
+    name: 'Bastion Honeyed Flatbread',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Warm frontier flatbread brushed with wildflower honeycomb. Restores 165 HP & 75 MP + Honeyed Stride (+14% Move Speed, +16% Gather Speed, +12% XP for 10 min).',
+    sellValue: 96,
+    stackable: true,
+    healHp: 165,
+    healMp: 75,
+    foodBuff: {
+      id: 'bastion_honey_buff',
+      name: 'Honeyed Stride',
+      durationMs: 10 * 60 * 1000,
+      moveSpeedBonus: 0.14,
+      gatherSpeedBonus: 0.16,
+      xpBonusPct: 0.12
+    },
+    defaultRarity: 'rare'
+  },
+  catacomb_herb_broth: {
+    id: 'catacomb_herb_broth',
+    name: 'Catacomb Ember-Herb Broth',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Steaming Emberroot & Moonpetal kettle broth brewed to ward off crypt chill. Restores 215 HP & 95 MP + Crypt Ward (+18 MAG, +16 DEF, +16 MP/2s Regen for 12 min).',
+    sellValue: 132,
+    stackable: true,
+    healHp: 215,
+    healMp: 95,
+    foodBuff: {
+      id: 'catacomb_broth_buff',
+      name: 'Crypt Ward',
+      durationMs: 12 * 60 * 1000,
+      magicBonus: 18,
+      defenseBonus: 16,
+      mpRegenPerTick: 16
+    },
+    defaultRarity: 'rare'
+  },
+  frontier_garrison_roast: {
+    id: 'frontier_garrison_roast',
+    name: 'Frontier Garrison War-Roast',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Grand Iron Mug roast platter served before Ironfang Fortress raids. Restores 255 HP & 80 MP + Garrison Valor (+18 ATK/MAG, +16 DEF, +8% Crit & +14 HP/2s Regen for 14 min).',
+    sellValue: 158,
+    stackable: true,
+    healHp: 255,
+    healMp: 80,
+    foodBuff: {
+      id: 'garrison_roast_buff',
+      name: 'Garrison Valor',
+      durationMs: 14 * 60 * 1000,
+      attackBonus: 18,
+      magicBonus: 18,
+      defenseBonus: 16,
+      critBonus: 8,
+      hpRegenPerTick: 14
+    },
+    defaultRarity: 'epic'
+  },
+  // 4 Era 2 Herblore Brews (Lv.24, 28, 35, 38)
+  frontier_march_tonic: {
+    id: 'frontier_march_tonic',
+    name: 'Frontier March Tonic',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Brisk Moonpetal & Sweetroot scout infusion. Grants +18% Move Speed & +16% Gather Speed for 10 min.',
+    sellValue: 82,
+    stackable: true,
+    foodBuff: {
+      id: 'frontier_march_buff',
+      name: 'Frontier March',
+      durationMs: 10 * 60 * 1000,
+      moveSpeedBonus: 0.18,
+      gatherSpeedBonus: 0.16
+    },
+    defaultRarity: 'uncommon'
+  },
+  ironfang_battle_draught: {
+    id: 'ironfang_battle_draught',
+    name: 'Ironfang Battle Draught',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Fiery Emberroot & Honeycomb combat decoction. Grants +16 ATK/MAG & +10% Crit for 10 min.',
+    sellValue: 108,
+    stackable: true,
+    foodBuff: {
+      id: 'ironfang_battle_buff',
+      name: 'Ironfang Fury',
+      durationMs: 10 * 60 * 1000,
+      attackBonus: 16,
+      magicBonus: 16,
+      critBonus: 10
+    },
+    defaultRarity: 'rare'
+  },
+  barrow_purifier_elixir: {
+    id: 'barrow_purifier_elixir',
+    name: 'Barrow Purifier Elixir',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Consecrated Emberroot & Moonpetal ward draught. Heals 165 HP and grants +18 DEF, 160 HP Shield & +12 HP/2s Regen for 10 min.',
+    sellValue: 144,
+    stackable: true,
+    healHp: 165,
+    foodBuff: {
+      id: 'barrow_purifier_buff',
+      name: 'Barrow Purity Ward',
+      durationMs: 10 * 60 * 1000,
+      defenseBonus: 18,
+      shieldHp: 160,
+      hpRegenPerTick: 12
+    },
+    defaultRarity: 'rare'
+  },
+  crypt_sage_infusion: {
+    id: 'crypt_sage_infusion',
+    name: 'Crypt Sage Infusion',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Luminous scholar phial distilled for Sunken Catacombs delves. Restores 125 MP and grants +20 MAG, +18% Combat & Skill XP & +16 MP/2s Regen for 12 min.',
+    sellValue: 165,
+    stackable: true,
+    healMp: 125,
+    foodBuff: {
+      id: 'crypt_sage_buff',
+      name: 'Crypt Sage Focus',
+      durationMs: 12 * 60 * 1000,
+      magicBonus: 20,
+      xpBonusPct: 0.18,
+      mpRegenPerTick: 16
+    },
+    defaultRarity: 'epic'
+  },
+  // 4 Era 2 Crafting Leather / Silk / Gem Armor Pieces (Lv.22, 29, 33, 37)
+  frontier_tracker_boots: {
+    id: 'frontier_tracker_boots',
+    name: 'Frontier Tracker Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 22,
+    baseStats: { defense: 18, maxHp: 105, speed: 9, critChance: 5 },
+    icon: 'boots',
+    description: 'Wolf-pelt lined Frontier patrol boots built for swift skirmishes across the Ironfang Timberlands.',
+    sellValue: 215,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  barrow_silk_gloves: {
+    id: 'barrow_silk_gloves',
+    name: 'Barrow-Silk Channeling Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 29,
+    baseStats: { attack: 16, magic: 20, defense: 15, maxMp: 85, critChance: 6 },
+    icon: 'gloves',
+    description: 'Finely woven silk-and-flax war gloves threaded with ruby dust for crisp spell and blade control.',
+    sellValue: 275,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  ironfang_raider_cloak: {
+    id: 'ironfang_raider_cloak',
+    name: 'Ironfang Raider Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 33,
+    baseStats: { attack: 22, magic: 18, defense: 22, maxHp: 155, speed: 6, critChance: 5 },
+    icon: 'cape',
+    description: 'Reinforced direwolf-hide mantle prized by Frontier Bastion outriders and dungeon delvers.',
+    sellValue: 330,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  catacomb_ruby_circlet: {
+    id: 'catacomb_ruby_circlet',
+    name: 'Catacomb Ruby Circlet',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 37,
+    baseStats: { attack: 20, magic: 26, defense: 24, maxHp: 165, maxMp: 110, critChance: 7 },
+    icon: 'helm',
+    description: 'Mithril-filigree circlet inset with a cut ruby to steady focus in the darkest depths of the Sunken Catacombs.',
+    sellValue: 395,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // 3 Era 2 Runecrafting Gear-Imbue Runes (Lv.26, 32, 37)
+  ironfang_fury_imbue_rune: {
+    id: 'ironfang_fury_imbue_rune',
+    name: 'Ironfang Fury Imbue Rune',
+    kind: 'material',
+    minLevel: 26,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at a Forge (Enchanting Lv.26) for +10 ATK, +10 MAG, +5% Crit & +45 Max HP.',
+    sellValue: 185,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  bastion_bulwark_imbue_rune: {
+    id: 'bastion_bulwark_imbue_rune',
+    name: 'Bastion Bulwark Imbue Rune',
+    kind: 'material',
+    minLevel: 32,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at a Forge (Enchanting Lv.32) for +14 DEF, +90 Max HP & +4% Speed.',
+    sellValue: 235,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  catacomb_soul_imbue_rune: {
+    id: 'catacomb_soul_imbue_rune',
+    name: 'Catacomb Soul Imbue Rune',
+    kind: 'material',
+    minLevel: 37,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at a Forge (Enchanting Lv.37) for +12 ATK, +12 MAG, +6% Crit, +65 Max MP & +55 Max HP.',
+    sellValue: 290,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  // === Era 3 Ashen Borderlands: 7 New Gear Sets, Raid Weapons, Raid Boss Core, Diary Capes & Raid Consumables ===
+  ashen_citadel_raid_core: {
+    id: 'ashen_citadel_raid_core',
+    name: 'Heart of the Ignis Sovereign',
+    kind: 'material',
+    minLevel: 55,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Incandescent 8-Player Raid Masterwork Core ripped from Ignis-Forged Sovereign Malakor. Forges Emberforged Sovereign Regalia & Sovereign Raid Weapons at a Tier 3 Master Foundry.',
+    sellValue: 1200,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  // Set 1: Ashwatch Vanguard Sentinel (Lv.42, 3pc)
+  vanguard_sentinel_helm: {
+    id: 'vanguard_sentinel_helm',
+    name: 'Ashwatch Sentinel Visor',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 42,
+    baseStats: { attack: 16, defense: 28, maxHp: 175 },
+    icon: 'helm',
+    description: 'Steel-crested Ashwatch helm forged for Vanguard patrols holding the ruined aqueducts.',
+    sellValue: 380,
+    stackable: false,
+    setId: 'vanguard_sentinel',
+    defaultRarity: 'rare'
+  },
+  vanguard_sentinel_plate: {
+    id: 'vanguard_sentinel_plate',
+    name: 'Ashwatch Sentinel Breastplate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 42,
+    baseStats: { attack: 18, defense: 38, maxHp: 240 },
+    icon: 'armor',
+    description: 'Riveted Vanguard breastplate lined with volcanic wool to turn orc axes and cinder blasts.',
+    sellValue: 440,
+    stackable: false,
+    setId: 'vanguard_sentinel',
+    defaultRarity: 'rare'
+  },
+  vanguard_sentinel_greaves: {
+    id: 'vanguard_sentinel_greaves',
+    name: 'Ashwatch Sentinel Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 42,
+    baseStats: { defense: 24, maxHp: 145, speed: 6 },
+    icon: 'boots',
+    description: 'Ash-proofed steel-shod boots favored by Marshal Kaelen’s forward line.',
+    sellValue: 350,
+    stackable: false,
+    setId: 'vanguard_sentinel',
+    defaultRarity: 'rare'
+  },
+  // Set 2: Cinderstep Stalker (Lv.45, 3pc)
+  cinderstep_hood: {
+    id: 'cinderstep_hood',
+    name: 'Cinderstep Stalker Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 45,
+    baseStats: { attack: 24, defense: 20, maxHp: 145, critChance: 6, speed: 5 },
+    icon: 'helm',
+    description: 'Ash-dyed ranger cowl stitched for silent ambushes across Cinder Flats.',
+    sellValue: 420,
+    stackable: false,
+    setId: 'cinderstep_stalker',
+    defaultRarity: 'rare'
+  },
+  cinderstep_jerkin: {
+    id: 'cinderstep_jerkin',
+    name: 'Cinderstep Stalker Jerkin',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 45,
+    baseStats: { attack: 28, defense: 26, maxHp: 195, critChance: 7, speed: 6 },
+    icon: 'armor',
+    description: 'Supple ember-treated leather coat built for rapid volleys and swift evasions.',
+    sellValue: 485,
+    stackable: false,
+    setId: 'cinderstep_stalker',
+    defaultRarity: 'rare'
+  },
+  cinderstep_boots: {
+    id: 'cinderstep_boots',
+    name: 'Cinderstep Prowler Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 45,
+    baseStats: { attack: 18, defense: 18, maxHp: 135, speed: 10, critChance: 5 },
+    icon: 'boots',
+    description: 'Heat-soled stalker boots that sprint cleanly across scorched ash plains.',
+    sellValue: 410,
+    stackable: false,
+    setId: 'cinderstep_stalker',
+    defaultRarity: 'rare'
+  },
+  // Set 3: First-Foundry Artificer (Lv.48, 3pc Skilling/Crafting)
+  foundry_artificer_visor: {
+    id: 'foundry_artificer_visor',
+    name: 'Foundry Artificer Goggles',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 48,
+    baseStats: { attack: 22, magic: 26, defense: 22, maxHp: 165, maxMp: 95, critChance: 5 },
+    icon: 'helm',
+    description: 'Brass-rimmed First-Foundry inspection visor tuned to spot Mithril and Starlight veins.',
+    sellValue: 470,
+    stackable: false,
+    setId: 'foundry_artificer',
+    defaultRarity: 'rare'
+  },
+  foundry_artificer_apron: {
+    id: 'foundry_artificer_apron',
+    name: 'Foundry Artificer Coat',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 48,
+    baseStats: { attack: 24, magic: 28, defense: 30, maxHp: 215, maxMp: 110 },
+    icon: 'armor',
+    description: 'Ember-fleece artisan coat worn by master smiths and engineers along Foundry Viaduct.',
+    sellValue: 530,
+    stackable: false,
+    setId: 'foundry_artificer',
+    defaultRarity: 'rare'
+  },
+  foundry_artificer_gloves: {
+    id: 'foundry_artificer_gloves',
+    name: 'Foundry Artificer Tongs-Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 48,
+    baseStats: { attack: 22, magic: 24, defense: 20, maxHp: 145, critChance: 6 },
+    icon: 'gloves',
+    description: 'Insulated mithril-threaded gauntlets granting steady hands at forge and battlefront alike.',
+    sellValue: 455,
+    stackable: false,
+    setId: 'foundry_artificer',
+    defaultRarity: 'rare'
+  },
+  // Set 4: Slag-Iron Juggernaut (Lv.51, 3pc)
+  slag_juggernaut_helm: {
+    id: 'slag_juggernaut_helm',
+    name: 'Slag-Iron Juggernaut Greathelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 51,
+    baseStats: { attack: 26, defense: 38, maxHp: 240, critChance: 5 },
+    icon: 'helm',
+    description: 'Heavy basalt-cast greathelm forged to weather mortar barrages in Slag Siege Trenches.',
+    sellValue: 540,
+    stackable: false,
+    setId: 'slag_juggernaut',
+    defaultRarity: 'rare'
+  },
+  slag_juggernaut_cuirass: {
+    id: 'slag_juggernaut_cuirass',
+    name: 'Slag-Iron Juggernaut Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 51,
+    baseStats: { attack: 30, defense: 48, maxHp: 320, critChance: 5 },
+    icon: 'armor',
+    description: 'Slab-forged siege plate glowing faintly with tempered volcanic veins.',
+    sellValue: 620,
+    stackable: false,
+    setId: 'slag_juggernaut',
+    defaultRarity: 'epic'
+  },
+  slag_juggernaut_gauntlets: {
+    id: 'slag_juggernaut_gauntlets',
+    name: 'Slag-Iron Crush Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 51,
+    baseStats: { attack: 28, defense: 30, maxHp: 195, critChance: 6 },
+    icon: 'gloves',
+    description: 'Spiked foundry crushers designed to shatter obsidian tower-shields.',
+    sellValue: 510,
+    stackable: false,
+    setId: 'slag_juggernaut',
+    defaultRarity: 'rare'
+  },
+  // Set 5: Choir Emberweaver Regalia (Lv.53, 3pc)
+  choir_emberweaver_crown: {
+    id: 'choir_emberweaver_crown',
+    name: 'Choir Emberweaver Circlet',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 53,
+    baseStats: { magic: 36, defense: 24, maxHp: 185, maxMp: 140, critChance: 7 },
+    icon: 'helm',
+    description: 'Violet-ember Choir diadem channeling resonant leyline surges.',
+    sellValue: 590,
+    stackable: false,
+    setId: 'choir_emberweaver',
+    defaultRarity: 'epic'
+  },
+  choir_emberweaver_vestments: {
+    id: 'choir_emberweaver_vestments',
+    name: 'Choir Emberweaver Vestments',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 53,
+    baseStats: { magic: 44, defense: 30, maxHp: 235, maxMp: 185, critChance: 8 },
+    icon: 'armor',
+    description: 'Ashen-silk caster robes inlaid with Choir ritual sigils.',
+    sellValue: 670,
+    stackable: false,
+    setId: 'choir_emberweaver',
+    defaultRarity: 'epic'
+  },
+  choir_emberweaver_ring: {
+    id: 'choir_emberweaver_ring',
+    name: 'Choir Emberweaver Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 53,
+    baseStats: { magic: 32, defense: 18, maxMp: 130, critChance: 7, speed: 5 },
+    icon: 'ring',
+    description: 'Humming ember-cut band worn by high spellcasters of the Ashen Choir.',
+    sellValue: 560,
+    stackable: false,
+    setId: 'choir_emberweaver',
+    defaultRarity: 'rare'
+  },
+  // Set 6: Citadel Siege-Lord (Lv.56, 3pc)
+  citadel_siegelord_helm: {
+    id: 'citadel_siegelord_helm',
+    name: 'Citadel Siege-Lord Barbute',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 56,
+    baseStats: { attack: 34, magic: 34, defense: 40, maxHp: 280, maxMp: 110, critChance: 7 },
+    icon: 'helm',
+    description: 'Obsidian-trimmed siege helm forged for captains breaching Ashen Citadel’s inner keep.',
+    sellValue: 720,
+    stackable: false,
+    setId: 'citadel_siegelord',
+    defaultRarity: 'epic'
+  },
+  citadel_siegelord_plate: {
+    id: 'citadel_siegelord_plate',
+    name: 'Citadel Siege-Lord Warplate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 56,
+    baseStats: { attack: 38, magic: 38, defense: 50, maxHp: 355, maxMp: 130, critChance: 7 },
+    icon: 'armor',
+    description: 'Heavy obsidian-and-mithril command armor balanced for every Era 3 class.',
+    sellValue: 810,
+    stackable: false,
+    setId: 'citadel_siegelord',
+    defaultRarity: 'epic'
+  },
+  citadel_siegelord_amulet: {
+    id: 'citadel_siegelord_amulet',
+    name: 'Citadel Siege-Lord Medallion',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 56,
+    baseStats: { attack: 34, magic: 34, defense: 28, maxHp: 235, maxMp: 120, critChance: 8 },
+    icon: 'amulet',
+    description: 'Vanguard command medallion blessed against the Third Anchor’s volcanic shockwaves.',
+    sellValue: 695,
+    stackable: false,
+    setId: 'citadel_siegelord',
+    defaultRarity: 'epic'
+  },
+  // Set 7: Emberforged Sovereign (Lv.58, 4pc — 8-Player Guild Raid Apex Masterwork!)
+  emberforged_sovereign_crown: {
+    id: 'emberforged_sovereign_crown',
+    name: 'Emberforged Sovereign Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 58,
+    baseStats: { attack: 42, magic: 42, defense: 44, maxHp: 330, maxMp: 150, critChance: 9 },
+    icon: 'helm',
+    description: 'Raid Masterwork diadem hammered from Ignis Sovereign Malakor’s shattered crest.',
+    sellValue: 1050,
+    stackable: false,
+    setId: 'emberforged_sovereign',
+    defaultRarity: 'epic'
+  },
+  emberforged_sovereign_plate: {
+    id: 'emberforged_sovereign_plate',
+    name: 'Emberforged Sovereign Warplate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 58,
+    baseStats: { attack: 48, magic: 48, defense: 58, maxHp: 425, maxMp: 175, critChance: 9 },
+    icon: 'armor',
+    description: 'Pinnacle Era 3 Raid cuirass pulsing with harnessed First-Foundry fire.',
+    sellValue: 1240,
+    stackable: false,
+    setId: 'emberforged_sovereign',
+    defaultRarity: 'epic'
+  },
+  emberforged_sovereign_mantle: {
+    id: 'emberforged_sovereign_mantle',
+    name: 'Emberforged Sovereign Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 58,
+    baseStats: { attack: 40, magic: 40, defense: 40, maxHp: 310, maxMp: 140, critChance: 8, speed: 8 },
+    icon: 'cape',
+    description: 'Cinder-woven raid cloak trailing sparks of victory over Ashen Citadel.',
+    sellValue: 1100,
+    stackable: false,
+    setId: 'emberforged_sovereign',
+    defaultRarity: 'epic'
+  },
+  emberforged_sovereign_signet: {
+    id: 'emberforged_sovereign_signet',
+    name: 'Emberforged Sovereign Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 58,
+    baseStats: { attack: 42, magic: 42, defense: 32, maxHp: 280, maxMp: 155, critChance: 10, speed: 7 },
+    icon: 'ring',
+    description: 'Masterwork raid signet forged with the Heart of the Ignis Sovereign.',
+    sellValue: 1080,
+    stackable: false,
+    setId: 'emberforged_sovereign',
+    defaultRarity: 'epic'
+  },
+  // 3 Signature 8-Player Raid Weapons (Lv.58)
+  sovereign_ashblade: {
+    id: 'sovereign_ashblade',
+    name: 'Sovereign Ashblade',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 2,
+    minLevel: 58,
+    baseStats: { attack: 96, defense: 26, maxHp: 260, critChance: 12 },
+    icon: 'sword',
+    description: '8-Player Ashen Citadel Raid greatsword tempered in Ignis Sovereign magma.',
+    sellValue: 1380,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sovereign_cinderstaff: {
+    id: 'sovereign_cinderstaff',
+    name: 'Sovereign Cinder-Conduit Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 58,
+    baseStats: { magic: 104, defense: 18, maxMp: 245, critChance: 13 },
+    icon: 'staff',
+    description: '8-Player Ashen Citadel Raid focus channeler crowned with an obsidian anchor shard.',
+    sellValue: 1380,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sovereign_basalt_bow: {
+    id: 'sovereign_basalt_bow',
+    name: 'Sovereign Basalt Recurve',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 58,
+    baseStats: { attack: 94, speed: 14, maxHp: 185, critChance: 16 },
+    icon: 'bow',
+    description: '8-Player Ashen Citadel Raid warbow strung with ember-forged starlight sinew.',
+    sellValue: 1380,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // 5 New Era 3 Zone Diary Epic Capes (completing 6/6 Era 3 Zone Diaries alongside citadel_diary_cape!)
+  ashen_ruins_diary_cape: {
+    id: 'ashen_ruins_diary_cape',
+    name: 'Ashen Ruins Vanguard Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 42,
+    baseStats: { attack: 26, magic: 26, defense: 28, maxHp: 215, critChance: 6, speed: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Ashen Ruins Zone Diary. Honors Marshal Kaelen’s vanguard line.',
+    sellValue: 640,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  vanguard_camp_diary_cape: {
+    id: 'vanguard_camp_diary_cape',
+    name: 'Ashwatch Garrison Standard Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 44,
+    baseStats: { attack: 28, magic: 28, defense: 30, maxHp: 235, maxMp: 95, speed: 7 },
+    icon: 'cape',
+    description: 'Awarded for completing the Ashwatch Vanguard Camp Zone Diary. Emblazoned with the First Foundry crest.',
+    sellValue: 690,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  cinder_flats_diary_cape: {
+    id: 'cinder_flats_diary_cape',
+    name: 'Cinder Flats Thermal Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 46,
+    baseStats: { attack: 30, magic: 30, defense: 30, maxHp: 250, critChance: 7, speed: 6 },
+    icon: 'cape',
+    description: 'Awarded for completing the Cinder Flats Zone Diary. Woven from volcanic wool and mineral-spring reeds.',
+    sellValue: 740,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  foundry_approach_diary_cape: {
+    id: 'foundry_approach_diary_cape',
+    name: 'Foundry Viaduct Master Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 49,
+    baseStats: { attack: 33, magic: 33, defense: 34, maxHp: 275, maxMp: 110, critChance: 7 },
+    icon: 'cape',
+    description: 'Awarded for completing the Foundry Viaduct Zone Diary. Sparks softly like a quenched mithril ingot.',
+    sellValue: 810,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  slag_trenches_diary_cape: {
+    id: 'slag_trenches_diary_cape',
+    name: 'Slag Siegebreaker Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 52,
+    baseStats: { attack: 36, magic: 36, defense: 38, maxHp: 305, critChance: 8, speed: 6 },
+    icon: 'cape',
+    description: 'Awarded for completing the Slag Siege Trenches Zone Diary. Singed by Choir mortar fire and unbroken.',
+    sellValue: 890,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // Era 3 Raid Meals, Herblore Brews & Gear-Imbue Runes (Lv.44–57)
+  ashwatch_war_stew: {
+    id: 'ashwatch_war_stew',
+    name: 'Ashwatch Garrison War-Stew',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Spiced Prime Cut & Emberroot ration kettle from Ashwatch Canteen. Heals 290 HP & 95 MP + Ashwatch Grit (+22 ATK/MAG, +20 DEF, +16 HP/2s Regen for 14 min).',
+    sellValue: 185,
+    stackable: true,
+    healHp: 290,
+    healMp: 95,
+    foodBuff: {
+      id: 'ashwatch_stew_buff',
+      name: 'Ashwatch Grit',
+      durationMs: 14 * 60 * 1000,
+      attackBonus: 22,
+      magicBonus: 22,
+      defenseBonus: 20,
+      hpRegenPerTick: 16
+    },
+    defaultRarity: 'rare'
+  },
+  cinder_spring_chowder: {
+    id: 'cinder_spring_chowder',
+    name: 'Cinder Hot-Spring Chowder',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Mineral-steamed Moonfin & Honeycomb chowder. Restores 280 HP & 140 MP + Thermal Bounty (+20% Gather Speed, +18% Double Harvest, +16% XP for 15 min).',
+    sellValue: 215,
+    stackable: true,
+    healHp: 280,
+    healMp: 140,
+    foodBuff: {
+      id: 'cinder_chowder_buff',
+      name: 'Thermal Bounty',
+      durationMs: 15 * 60 * 1000,
+      gatherSpeedBonus: 0.2,
+      doubleHarvestChance: 0.18,
+      xpBonusPct: 0.16
+    },
+    defaultRarity: 'epic'
+  },
+  sovereign_raid_feast: {
+    id: 'sovereign_raid_feast',
+    name: 'Sovereign Raid Banquet Platter',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Grand 8-Player Raid feast prepared at Ashwatch Canteen. Restores 360 HP & 160 MP + Sovereign Raid Feast (+28 ATK/MAG, +24 DEF, +12% Crit, +18 HP/2s Regen for 18 min).',
+    sellValue: 295,
+    stackable: true,
+    healHp: 360,
+    healMp: 160,
+    foodBuff: {
+      id: 'sovereign_feast_buff',
+      name: 'Sovereign Raid Feast',
+      durationMs: 18 * 60 * 1000,
+      attackBonus: 28,
+      magicBonus: 28,
+      defenseBonus: 24,
+      critBonus: 12,
+      hpRegenPerTick: 18
+    },
+    defaultRarity: 'epic'
+  },
+  ashwatch_ward_flask: {
+    id: 'ashwatch_ward_flask',
+    name: 'Ashwatch Thermal Ward Flask',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Cinder-tempered defensive tonic. Restores 210 HP and grants +24 DEF, 220 HP Shield & +14 HP/2s Regen for 12 min.',
+    sellValue: 190,
+    stackable: true,
+    healHp: 210,
+    foodBuff: {
+      id: 'ashwatch_ward_buff',
+      name: 'Thermal Ward',
+      durationMs: 12 * 60 * 1000,
+      defenseBonus: 24,
+      shieldHp: 220,
+      hpRegenPerTick: 14
+    },
+    defaultRarity: 'rare'
+  },
+  foundry_haste_serum: {
+    id: 'foundry_haste_serum',
+    name: 'Foundry Overclock Serum',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Alchemical stimulant used by Ashwatch raiders. Grants +22% Move Speed, +12% Crit & +20% Gather Speed for 12 min.',
+    sellValue: 225,
+    stackable: true,
+    foodBuff: {
+      id: 'foundry_haste_buff',
+      name: 'Foundry Overclock',
+      durationMs: 12 * 60 * 1000,
+      moveSpeedBonus: 0.22,
+      critBonus: 12,
+      gatherSpeedBonus: 0.2
+    },
+    defaultRarity: 'rare'
+  },
+  citadel_raid_elixir: {
+    id: 'citadel_raid_elixir',
+    name: 'Ashen Citadel Raid Elixir',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Pinnacle Era 3 Guild Raid battle flask. Grants +28 ATK/MAG, +20 DEF, +14% Crit & 260 HP Shield for 15 min!',
+    sellValue: 285,
+    stackable: true,
+    foodBuff: {
+      id: 'citadel_raid_elixir_buff',
+      name: 'Citadel Raid Might',
+      durationMs: 15 * 60 * 1000,
+      attackBonus: 28,
+      magicBonus: 28,
+      defenseBonus: 20,
+      critBonus: 14,
+      shieldHp: 260
+    },
+    defaultRarity: 'epic'
+  },
+  cinderforge_imbue_rune: {
+    id: 'cinderforge_imbue_rune',
+    name: 'Cinderforge Imbue Rune',
+    kind: 'material',
+    minLevel: 46,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at a Forge (Enchanting Lv.46) for +16 ATK, +16 MAG, +7% Crit & +80 Max HP.',
+    sellValue: 380,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  obsidian_raid_imbue_rune: {
+    id: 'obsidian_raid_imbue_rune',
+    name: 'Obsidian Sovereign Imbue Rune',
+    kind: 'material',
+    minLevel: 55,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at a Forge (Enchanting Lv.55) for +20 ATK, +20 MAG, +16 DEF, +8% Crit & +110 Max HP.',
+    sellValue: 520,
     stackable: true,
     defaultRarity: 'epic'
   },
@@ -9814,6 +10909,46 @@ export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
     color: '#a855f7',
     stats: { attack: 8, magic: 8, defense: 8, maxHp: 55 },
     summary: '+8 ATK, +8 MAG, +8 DEF, +55 HP'
+  },
+  ironfang_fury_imbue_rune: {
+    templateId: 'ironfang_fury_imbue_rune',
+    name: 'Ironfang Fury Imbue',
+    reqRunecraftingLevel: 26,
+    color: '#f97316',
+    stats: { attack: 10, magic: 10, critChance: 5, maxHp: 45 },
+    summary: '+10 ATK, +10 MAG, +5% Crit, +45 HP'
+  },
+  bastion_bulwark_imbue_rune: {
+    templateId: 'bastion_bulwark_imbue_rune',
+    name: 'Bastion Bulwark Imbue',
+    reqRunecraftingLevel: 32,
+    color: '#38bdf8',
+    stats: { defense: 14, maxHp: 90, speed: 4 },
+    summary: '+14 DEF, +90 HP, +4% Speed'
+  },
+  catacomb_soul_imbue_rune: {
+    templateId: 'catacomb_soul_imbue_rune',
+    name: 'Catacomb Soul Imbue',
+    reqRunecraftingLevel: 37,
+    color: '#a855f7',
+    stats: { attack: 12, magic: 12, critChance: 6, maxMp: 65, maxHp: 55 },
+    summary: '+12 ATK, +12 MAG, +6% Crit, +65 MP, +55 HP'
+  },
+  cinderforge_imbue_rune: {
+    templateId: 'cinderforge_imbue_rune',
+    name: 'Cinderforge Imbue',
+    reqRunecraftingLevel: 46,
+    color: '#fb923c',
+    stats: { attack: 16, magic: 16, critChance: 7, maxHp: 80 },
+    summary: '+16 ATK, +16 MAG, +7% Crit, +80 HP'
+  },
+  obsidian_raid_imbue_rune: {
+    templateId: 'obsidian_raid_imbue_rune',
+    name: 'Obsidian Sovereign Imbue',
+    reqRunecraftingLevel: 55,
+    color: '#f43f5e',
+    stats: { attack: 20, magic: 20, defense: 16, critChance: 8, maxHp: 110 },
+    summary: '+20 ATK, +20 MAG, +16 DEF, +8% Crit, +110 HP'
   }
 };
 

@@ -3,9 +3,9 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Pool, type PoolConfig } from 'pg';
 import {
+  buildCharacterSlotSummary,
   createNewPlayer,
   generateId,
-  getZoneBlueprintById,
   MAX_CHARACTER_SLOTS,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
@@ -112,29 +112,10 @@ export function toAccountProfile(rec: AccountRecord, isModerator = false): Accou
 }
 
 export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSummary {
-  const zoneMeta = getZoneBlueprintById(rec.state.zoneId);
-  return {
+  return buildCharacterSlotSummary(rec.state, rec.slotIndex, rec.updatedAt, {
     id: rec.id,
-    slotIndex: rec.slotIndex,
-    name: rec.name,
-    classId: rec.state.classId,
-    jobTier: rec.state.subClass ? 2 : (rec.state.jobTier ?? 0),
-    subClass: rec.state.subClass ?? null,
-    level: rec.state.level,
-    zoneId: rec.state.zoneId,
-    zoneName: zoneMeta?.map.name ?? 'Valenhold Haven',
-    gold: rec.state.gold,
-    weaponUpgrade: rec.state.equipment.weapon?.upgradeLevel ?? 0,
-    equipped: {
-      weapon: rec.state.equipment.weapon?.templateId,
-      offhand: rec.state.equipment.offhand?.templateId,
-      armor: rec.state.equipment.armor?.templateId,
-      helm: rec.state.equipment.helm?.templateId,
-      boots: rec.state.equipment.boots?.templateId,
-      ring: rec.state.equipment.ring?.templateId
-    },
-    updatedAt: rec.updatedAt
-  };
+    name: rec.name
+  });
 }
 
 function cleanStateForSave(player: PlayerState): PlayerState {

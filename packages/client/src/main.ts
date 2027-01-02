@@ -18,7 +18,9 @@ import {
   getConsumableQuantity,
   getEffectiveBasicAttack,
   getEffectiveMainSpell,
+  getIsoUtcWeekKey,
   getMonsterAggroBadge,
+  getNextIsoUtcWeekResetMs,
   getNextTutorialQuest,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -53,6 +55,7 @@ import {
   MOUNT_DEFS,
   MOVEMENT_PULL_MIN_RATIO,
   normalizeCombatFeelTuning,
+  PET_DEFS,
   PLAYER_REPORT_REASONS,
   QUEST_DEFINITIONS,
   skillXpForNext,
@@ -104,6 +107,7 @@ import {
   type PortalState,
   type PublicPlayer,
   type QuestCompleteEvent,
+  type RaidLobbyState,
   type ResourceNodeState,
   type ScrollResult,
   type ServerMessage,
@@ -195,6 +199,7 @@ import {
   clearBankMultiSelection,
   DEFAULT_KEYBINDS,
   dismissEquipTooltip,
+  focusWorldMapCurrentZone,
   focusWorldMapZone,
   getModalTitle,
   isEquipTooltipOpen,
@@ -216,6 +221,15 @@ import {
   type SkillsTabMode
 } from './ui/modals';
 import { RpgDialogueBar } from './ui/rpgDialogueBar';
+import {
+  computeFallbackSlotStats,
+  CreateHeroPreviewStage,
+  LobbyLoginDiorama,
+  MapleCharacterStage,
+  resolveStageSelectionAfterRosterChange,
+  STAGE_SLOTS_PER_PAGE,
+  stepSlotSelection
+} from './ui/lobbyCharacterStage';
 
 // Prevent unhandled Vite chunk-preload errors after a fresh deploy from crashing the tab;
 // renderLazyPanel catches the rejected import and presents a safe Close / Retry / Refresh UI.
@@ -231,10 +245,12 @@ const skillingUi = new SkillingMiniGameController((msg) => network.send(msg));
 
 // Lobby / Account / Character Select DOM references
 const authScreen = document.getElementById('auth-screen')!;
+const authCard = authScreen.querySelector<HTMLElement>('.auth-card')!;
 const authSubtitle = document.getElementById('auth-subtitle')!;
 const viewLogin = document.getElementById('view-login')!;
 const viewCharacters = document.getElementById('view-characters')!;
 const viewCreateCharacter = document.getElementById('view-create-character')!;
+const loginDioramaCanvas = document.getElementById('login-diorama-canvas') as HTMLCanvasElement | null;
 
 const tabSignIn = document.getElementById('tab-signin') as HTMLButtonElement;
 const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
@@ -263,6 +279,17 @@ const lobbyProviderBadge = document.getElementById('lobby-provider-badge')!;
 const lobbySlotCount = document.getElementById('lobby-slot-count')!;
 const btnAccountSettings = document.getElementById('btn-account-settings') as HTMLButtonElement;
 const btnSignOut = document.getElementById('btn-sign-out') as HTMLButtonElement;
+const characterStageCanvas = document.getElementById('character-stage-canvas') as HTMLCanvasElement | null;
+const btnStagePrev = document.getElementById('btn-stage-prev') as HTMLButtonElement | null;
+const btnStageNext = document.getElementById('btn-stage-next') as HTMLButtonElement | null;
+const charStagePager = document.getElementById('char-stage-pager');
+const btnStagePagePrev = document.getElementById('btn-stage-page-prev') as HTMLButtonElement | null;
+const btnStagePageNext = document.getElementById('btn-stage-page-next') as HTMLButtonElement | null;
+const charStagePageLabel = document.getElementById('char-stage-page-label');
+const charInspectorCard = document.getElementById('char-inspector-card');
+const charDockActions = document.getElementById('char-dock-actions');
+const btnCharMusicToggle = document.getElementById('btn-char-music-toggle') as HTMLButtonElement | null;
+const charMusicLabel = document.getElementById('char-music-label');
 const characterSlotsGrid = document.getElementById('character-slots-grid')!;
 const rosterError = document.getElementById('roster-error')!;
 const rosterNotice = document.getElementById('roster-notice')!;
@@ -270,6 +297,8 @@ const rosterNotice = document.getElementById('roster-notice')!;
 const btnBackToRoster = document.getElementById('btn-back-to-roster') as HTMLButtonElement;
 const createSlotLabel = document.getElementById('create-slot-label')!;
 const createCharForm = document.getElementById('create-char-form') as HTMLFormElement;
+const createHeroPreviewCanvas = document.getElementById('create-hero-preview-canvas') as HTMLCanvasElement | null;
+const createHeroClassSummary = document.getElementById('create-hero-class-summary');
 const heroNameInput = document.getElementById('hero-name') as HTMLInputElement;
 const classGrid = document.getElementById('class-grid')!;
 const createSkipTutorial = document.getElementById('create-skip-tutorial') as HTMLInputElement;
@@ -2863,6 +2892,10 @@ let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
 let currentSnapshot: ZoneSnapshot | null = null;
 let currentParties: PartyState[] = [];
+let currentRaidLobbies: RaidLobbyState[] = [];
+let activeRaidLobby: RaidLobbyState | null = null;
+let currentRaidWeekKey = getIsoUtcWeekKey(Date.now());
+let currentRaidNextResetMs = getNextIsoUtcWeekResetMs(Date.now());
 let currentGuild: GuildState | null = null;
 let currentGuildDirectory: GuildSummary[] = [];
 let pendingPartyInvites: PendingPartyInvite[] = [];
@@ -2899,7 +2932,9 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   ashen_warfront_surge: 'citadel_broadsword',
   starlight_tide_surge: 'astral_tideblade',
   ironfang_warfront_surge: 'ironfang_warcleaver',
-  timberland_iron_boom: 'iron_ore'
+  timberland_iron_boom: 'iron_ore',
+  foundry_slag_surge: 'sovereign_ashblade',
+  cinder_spring_bloom: 'emberroot'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;
@@ -3445,25 +3480,152 @@ async function loadPlaytestModule(): Promise<LocalPlaytestModule> {
   return cachedPlaytestModule;
 }
 
+let lobbyActiveView: 'login' | 'characters' | 'create' = 'login';
+let selectedRosterSlotIndex: number | null = null;
+let loginDioramaStage: LobbyLoginDiorama | null = null;
+let mapleCharStage: MapleCharacterStage | null = null;
+let createHeroPreviewStage: CreateHeroPreviewStage | null = null;
+let uiSfxInstalled = false;
+
+function stopAllLobbyStages(): void {
+  loginDioramaStage?.stop();
+  mapleCharStage?.stop();
+  createHeroPreviewStage?.stop();
+}
+
+function openCreateHeroForSlot(slot: number): void {
+  if (!activeSession) return;
+  const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
+  clearLobbyMessages();
+  pendingDeleteCharId = null;
+  pendingCreateSlotIndex = slot;
+  createSlotLabel.textContent = `New Character • Slot ${slot + 1} of ${maxSlots}`;
+  heroNameInput.value = '';
+  createSkipTutorial.checked = false;
+  createCharSubmit.textContent = 'Create Character & Sail to Starfall Isle';
+  audio.playMenuOpen('window');
+  showLobbyView('create');
+  syncClassCardSelection();
+  heroNameInput.focus();
+}
+
+function ensureLobbyStages(): void {
+  if (!loginDioramaStage && loginDioramaCanvas) {
+    loginDioramaStage = new LobbyLoginDiorama(loginDioramaCanvas, (idx) => {
+      audio.playCharSelect(idx);
+      hapticTap(false);
+    });
+  }
+  if (!mapleCharStage && characterStageCanvas) {
+    mapleCharStage = new MapleCharacterStage(characterStageCanvas, {
+      onSelectSlot: (slotIdx, _isOccupied, clickedAlreadySelected) => {
+        selectedRosterSlotIndex = slotIdx;
+        if (!clickedAlreadySelected) {
+          pendingDeleteCharId = null;
+        }
+        audio.playCharSelect(slotIdx);
+        hapticTap(false);
+        renderCharacterSelect();
+      },
+      onEnterCharacter: (ch) => {
+        pendingDeleteCharId = null;
+        pendingStarfallIntroCharId = null;
+        audio.playEnterWorld();
+        hapticTap(true);
+        void enterWorldWithCharacter(ch).catch((err) => {
+          showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+        });
+      },
+      onCreateInSlot: (slotIdx) => {
+        openCreateHeroForSlot(slotIdx);
+      }
+    });
+  }
+  if (!createHeroPreviewStage && createHeroPreviewCanvas) {
+    createHeroPreviewStage = new CreateHeroPreviewStage(createHeroPreviewCanvas);
+  }
+}
+
+function installUiFeedbackSfx(): void {
+  if (uiSfxInstalled) return;
+  uiSfxInstalled = true;
+
+  const handleUiTapSound = (ev: Event): void => {
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    const ctrl = target.closest<HTMLElement>('button, summary, [role="tab"]');
+    if (!ctrl) return;
+    if (ctrl instanceof HTMLButtonElement && ctrl.disabled) return;
+    if (
+      ctrl.matches(
+        '.window-x-btn, .modal-close, .rpg-window-menu-back, #btn-menu-toggle, #lobby-music-btn, #btn-char-music-toggle, .char-stage-nav, .char-stage-page-btn, .char-strip-pill, .char-insp-enter-btn, #create-char-submit, .class-card, [data-preview-sting], [data-fanfare-preview], [data-modal]'
+      )
+    ) {
+      return;
+    }
+    if (
+      ctrl.matches(
+        '[role="tab"], .auth-tab, .talents-tab-btn, .bag-inv-tab-btn, .skills-tab-btn, .quests-tab-btn, .social-tab-btn, .codex-tab-btn, .diary-tab-btn, .map-layer-tab, [data-char-subtab], [data-bag-subtab], [data-abilities-tab], [data-quests-tab], [data-merchant-tab], [data-shop-sell-subtab], [data-chat-modal-tab], [data-legal-tab], [data-bank-tab], [data-guild-tab], [data-party-tab], [data-friends-tab], [data-settings-tab]'
+      )
+    ) {
+      audio.playUiTab();
+      return;
+    }
+    if (ctrl.matches('#btn-back-to-roster, #btn-sign-out, .btn-danger')) {
+      audio.playUiClick('cancel');
+      return;
+    }
+    if (ctrl.matches('.btn-primary')) {
+      audio.playUiClick('confirm');
+      return;
+    }
+    audio.playUiClick('soft');
+  };
+
+  windowLayer.addEventListener('click', handleUiTapSound);
+  menuDock.addEventListener('click', handleUiTapSound);
+  authScreen.addEventListener('click', handleUiTapSound);
+  legalDocBackdrop.addEventListener('click', handleUiTapSound);
+  playerReportBackdrop.addEventListener('click', handleUiTapSound);
+}
+
 void initNativeChrome();
 initMobileViewportController();
 if ((Capacitor.isNativePlatform() || isNativeIosWebView()) && hasBakedProductionServerUrl()) {
   serverOptions.hidden = true;
 }
+ensureLobbyStages();
+installUiFeedbackSfx();
 buildClassPicker();
 setupLobbyEvents();
 void bootstrapLobby();
 
 function showLobbyView(view: 'login' | 'characters' | 'create'): void {
+  lobbyActiveView = view;
   viewLogin.hidden = view !== 'login';
   viewCharacters.hidden = view !== 'characters';
   viewCreateCharacter.hidden = view !== 'create';
+  authScreen.classList.toggle('is-char-select-screen', view === 'characters');
+  authCard.classList.toggle('is-char-select', view === 'characters');
+  authCard.classList.toggle('is-create-char', view === 'create');
+  ensureLobbyStages();
+  stopAllLobbyStages();
+  if (!authScreen.hidden) {
+    if (view === 'login') {
+      loginDioramaStage?.start();
+    } else if (view === 'characters') {
+      mapleCharStage?.start();
+    } else {
+      createHeroPreviewStage?.setClass(selectedClass);
+      createHeroPreviewStage?.start();
+    }
+  }
   if (view === 'login') {
     authSubtitle.textContent = 'Retro 2D Action MMORPG • Sign In to Enter Valenhold';
   } else if (view === 'characters') {
     authSubtitle.textContent = IS_LOCAL_PLAYTEST_MODE
-      ? 'Pick a Playtest Hero or Create Your Own'
-      : 'Select a Hero or Create a New Character (5 Slots per Account)';
+      ? 'Choose a Hero on Valenhold Hilltop or Forge a New One'
+      : 'Click a Hero on the Hilltop • Double-Click or Press Enter to Play';
   } else {
     authSubtitle.textContent = 'Forge a New Hero for Your Account Roster';
   }
@@ -3628,11 +3790,13 @@ function renderLegalDocContent(doc: LegalDocType): void {
 
 function openLegalDocModal(doc: LegalDocType): void {
   renderLegalDocContent(doc);
+  if (legalDocBackdrop.hidden) audio.playMenuOpen('window');
   legalDocBackdrop.hidden = false;
   legalDocBackdrop.style.zIndex = String(++topWindowZ + 20);
 }
 
 function closeLegalDocModal(): void {
+  if (!legalDocBackdrop.hidden) audio.playMenuClose('window');
   legalDocBackdrop.hidden = true;
 }
 
@@ -3673,11 +3837,13 @@ function openPlayerReportModal(targetName: string, chatSnippet = ''): void {
   playerReportError.hidden = true;
   playerReportSubmit.disabled = false;
   playerReportSubmit.textContent = 'Submit Report';
+  if (playerReportBackdrop.hidden) audio.playMenuOpen('window');
   playerReportBackdrop.hidden = false;
   playerReportBackdrop.style.zIndex = String(++topWindowZ + 20);
 }
 
 function closePlayerReportModal(): void {
+  if (!playerReportBackdrop.hidden) audio.playMenuClose('window');
   playerReportBackdrop.hidden = true;
   reportModalTargetName = '';
   reportModalChatSnippet = '';
@@ -4077,6 +4243,93 @@ function setupLobbyEvents(): void {
     showLobbyView('characters');
   });
 
+  const stepSelectedRosterSlot = (delta: -1 | 1): void => {
+    if (!activeSession) return;
+    const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
+    const current = resolveStageSelectionAfterRosterChange(
+      activeSession.characters,
+      maxSlots,
+      selectedRosterSlotIndex
+    );
+    const occupiedOnly = activeSession.characters.length >= 2;
+    const nextSlot = stepSlotSelection(current, delta, maxSlots, activeSession.characters, occupiedOnly);
+    selectedRosterSlotIndex = nextSlot;
+    pendingDeleteCharId = null;
+    audio.playCharSelect(nextSlot);
+    hapticTap(false);
+    renderCharacterSelect();
+  };
+
+  btnStagePrev?.addEventListener('click', () => stepSelectedRosterSlot(-1));
+  btnStageNext?.addEventListener('click', () => stepSelectedRosterSlot(1));
+
+  const stepRosterPage = (delta: -1 | 1): void => {
+    if (!activeSession) return;
+    const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
+    const totalPages = Math.max(1, Math.ceil(maxSlots / STAGE_SLOTS_PER_PAGE));
+    if (totalPages <= 1) return;
+    const curSlot = resolveStageSelectionAfterRosterChange(
+      activeSession.characters,
+      maxSlots,
+      selectedRosterSlotIndex
+    );
+    const curPage = Math.floor(curSlot / STAGE_SLOTS_PER_PAGE);
+    const nextPage = (curPage + delta + totalPages) % totalPages;
+    const pageStart = nextPage * STAGE_SLOTS_PER_PAGE;
+    const pageEnd = Math.min(maxSlots, pageStart + STAGE_SLOTS_PER_PAGE);
+    const firstHeroOnPage = activeSession.characters.find(
+      (c) => c.slotIndex >= pageStart && c.slotIndex < pageEnd
+    );
+    selectedRosterSlotIndex = firstHeroOnPage ? firstHeroOnPage.slotIndex : pageStart;
+    pendingDeleteCharId = null;
+    audio.playUiTab();
+    hapticTap(false);
+    renderCharacterSelect();
+  };
+
+  btnStagePagePrev?.addEventListener('click', () => stepRosterPage(-1));
+  btnStagePageNext?.addEventListener('click', () => stepRosterPage(1));
+
+  window.addEventListener('keydown', (ev) => {
+    if (
+      authScreen.hidden ||
+      lobbyActiveView !== 'characters' ||
+      !accountSettingsBackdrop.hidden ||
+      !legalDocBackdrop.hidden ||
+      !activeSession
+    ) {
+      return;
+    }
+    const tag = (document.activeElement as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (ev.key === 'ArrowLeft') {
+      ev.preventDefault();
+      stepSelectedRosterSlot(-1);
+    } else if (ev.key === 'ArrowRight') {
+      ev.preventDefault();
+      stepSelectedRosterSlot(1);
+    } else if (ev.key === 'Enter' && pendingDeleteCharId === null) {
+      const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
+      const curSlot = resolveStageSelectionAfterRosterChange(
+        activeSession.characters,
+        maxSlots,
+        selectedRosterSlotIndex
+      );
+      const ch = activeSession.characters.find((c) => c.slotIndex === curSlot);
+      if (ch) {
+        ev.preventDefault();
+        pendingStarfallIntroCharId = null;
+        audio.playEnterWorld();
+        void enterWorldWithCharacter(ch).catch((err) => {
+          showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+        });
+      } else {
+        ev.preventDefault();
+        openCreateHeroForSlot(curSlot);
+      }
+    }
+  });
+
   const syncCreateSubmitLabel = (): void => {
     createCharSubmit.textContent = createSkipTutorial.checked
       ? 'Create Character & Enter Valenhold'
@@ -4115,8 +4368,10 @@ function setupLobbyEvents(): void {
             skipTutorial: createSkipTutorial.checked
           });
       activeSession.characters = res.characters;
+      selectedRosterSlotIndex = res.character.slotIndex;
       heroNameInput.value = '';
       pendingStarfallIntroCharId = createSkipTutorial.checked ? null : res.character.id;
+      audio.playEnterWorld();
       await enterWorldWithCharacter(res.character);
     } catch (err) {
       pendingStarfallIntroCharId = null;
@@ -4155,10 +4410,16 @@ function openAccountSettingsModal(): void {
   deleteAccountConfirmInput.value = '';
   btnConfirmDeleteAccount.disabled = true;
   settingsError.hidden = true;
+  if (accountSettingsBackdrop.hidden) {
+    audio.playMenuOpen('window');
+  }
   accountSettingsBackdrop.hidden = false;
 }
 
 function closeAccountSettingsModal(): void {
+  if (!accountSettingsBackdrop.hidden) {
+    audio.playMenuClose('window');
+  }
   accountSettingsBackdrop.hidden = true;
   deleteAccountConfirmInput.value = '';
   btnConfirmDeleteAccount.disabled = true;
@@ -4166,6 +4427,7 @@ function closeAccountSettingsModal(): void {
 
 function renderCharacterSelect(): void {
   if (!activeSession) return;
+  ensureLobbyStages();
   const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
 
   lobbyAccountEmail.textContent = activeSession.account.email;
@@ -4187,139 +4449,282 @@ function renderCharacterSelect(): void {
     bySlot.set(ch.slotIndex, ch);
   }
 
+  selectedRosterSlotIndex = resolveStageSelectionAfterRosterChange(
+    activeSession.characters,
+    maxSlots,
+    selectedRosterSlotIndex
+  );
+  const selectedSlot = selectedRosterSlotIndex;
+  const currentPage = Math.floor(selectedSlot / STAGE_SLOTS_PER_PAGE);
+  const totalPages = Math.max(1, Math.ceil(maxSlots / STAGE_SLOTS_PER_PAGE));
+
+  mapleCharStage?.setData(activeSession.characters, maxSlots, selectedSlot);
+
+  if (charStagePager && charStagePageLabel) {
+    charStagePager.hidden = totalPages <= 1;
+    charStagePageLabel.textContent = `Page ${currentPage + 1} / ${totalPages}`;
+  }
+  if (btnStagePrev && btnStageNext) {
+    const canToggle = activeSession.characters.length > 1 || maxSlots > 1;
+    btnStagePrev.hidden = !canToggle;
+    btnStageNext.hidden = !canToggle;
+  }
+
+  // 1. Render compact 5-slot quick-toggle strip directly beneath the living hilltop canvas
   characterSlotsGrid.innerHTML = '';
-  for (let slot = 0; slot < maxSlots; slot++) {
+  const pageStart = currentPage * STAGE_SLOTS_PER_PAGE;
+  const pageEnd = Math.min(maxSlots, pageStart + STAGE_SLOTS_PER_PAGE);
+  for (let slot = pageStart; slot < pageEnd; slot++) {
     const ch = bySlot.get(slot);
-    const card = document.createElement('div');
-    card.className = `char-slot-card${ch ? '' : ' char-slot-empty'}`;
-    card.dataset.slotIndex = String(slot);
+    const isSel = slot === selectedSlot;
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `char-strip-pill${isSel ? ' is-selected' : ''}${ch ? '' : ' is-empty'}`;
+    pill.dataset.slotIndex = String(slot);
+    pill.setAttribute('role', 'option');
+    pill.setAttribute('aria-selected', String(isSel));
 
     if (ch) {
       const cls = CLASS_DEFS[ch.classId] ?? CLASS_DEFS.knight;
-      const sprite = getCharacterSprite(cls.id, 'idle', ch.equipped);
-      const preview = document.createElement('canvas');
-      preview.width = sprite.width;
-      preview.height = sprite.height;
-      preview.className = 'class-preview-canvas';
-      const pctx = preview.getContext('2d')!;
-      pctx.imageSmoothingEnabled = false;
-      pctx.drawImage(sprite, 0, 0);
-
-      const left = document.createElement('div');
-      left.className = 'char-slot-left';
-
-      const slotBadge = document.createElement('span');
-      slotBadge.className = 'char-slot-num';
-      slotBadge.textContent = `#${slot + 1}`;
-
-      const meta = document.createElement('div');
-      meta.className = 'char-slot-meta';
-      const upg = ch.weaponUpgrade > 0 ? ` • +${ch.weaponUpgrade}` : '';
-      const jobLabel = getPlayerJobDisplayName({
+      const jobShort = getPlayerJobDisplayName({
         classId: ch.classId,
         jobTier: ch.jobTier,
         subClass: ch.subClass ?? null
       });
-      const jobDisplay = (ch.jobTier ?? 0) === 0 ? `${jobLabel} (${cls.name})` : jobLabel;
-      meta.innerHTML = `
-        <div class="char-slot-name">${escapeHudHtml(ch.name)}</div>
-        <div class="char-slot-sub">Lv.${ch.level} ${escapeHudHtml(jobDisplay)}${upg} • ${escapeHudHtml(ch.zoneName)} • ${ch.gold}g</div>
+      pill.innerHTML = `
+        <span class="char-strip-pill-name">${escapeHudHtml(ch.name)}</span>
+        <span class="char-strip-pill-sub">Lv.${ch.level} ${escapeHudHtml((ch.jobTier ?? 0) === 0 ? cls.name : jobShort)}</span>
       `;
-
-      left.append(slotBadge, preview, meta);
-
-      const actions = document.createElement('div');
-      actions.className = 'char-slot-actions';
-
-      if (pendingDeleteCharId === ch.id) {
-        const confirmWrap = document.createElement('div');
-        confirmWrap.className = 'char-delete-confirm-inline';
-
-        const confirmLabel = document.createElement('span');
-        confirmLabel.className = 'char-delete-confirm-label';
-        confirmLabel.textContent = `Delete ${ch.name}?`;
-
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'btn-secondary btn-xs';
-        cancelBtn.textContent = 'Cancel';
-        cancelBtn.addEventListener('click', () => {
-          pendingDeleteCharId = null;
-          renderCharacterSelect();
-        });
-
-        const confirmBtn = document.createElement('button');
-        confirmBtn.type = 'button';
-        confirmBtn.className = 'btn-danger btn-xs';
-        confirmBtn.textContent = 'Confirm';
-        confirmBtn.addEventListener('click', () => {
-          confirmBtn.disabled = true;
-          confirmBtn.textContent = 'Deleting...';
-          void handleDeleteCharacter(ch);
-        });
-
-        confirmWrap.append(confirmLabel, cancelBtn, confirmBtn);
-        actions.append(confirmWrap);
-      } else {
-        const playBtn = document.createElement('button');
-        playBtn.type = 'button';
-        playBtn.className = 'btn-primary btn-play-slot';
-        playBtn.textContent = 'Enter Realm';
-        playBtn.addEventListener('click', () => {
-          pendingDeleteCharId = null;
-          pendingStarfallIntroCharId = null;
-          playBtn.disabled = true;
-          playBtn.textContent = 'Entering...';
-          void enterWorldWithCharacter(ch).catch((err) => {
-            showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
-            playBtn.disabled = false;
-            playBtn.textContent = 'Enter Realm';
-          });
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn-danger btn-delete-slot';
-        delBtn.title = `Delete ${ch.name}`;
-        delBtn.textContent = '✕';
-        delBtn.addEventListener('click', () => {
-          pendingDeleteCharId = ch.id;
-          renderCharacterSelect();
-        });
-
-        actions.append(playBtn, delBtn);
-      }
-      card.append(left, actions);
-    } else {
-      const left = document.createElement('div');
-      left.className = 'char-slot-left';
-      left.innerHTML = `
-        <span class="char-slot-num">#${slot + 1}</span>
-        <div class="char-slot-meta">
-          <div class="char-slot-sub">Empty Character Slot</div>
-        </div>
-      `;
-
-      const createBtn = document.createElement('button');
-      createBtn.type = 'button';
-      createBtn.className = 'btn-secondary';
-      createBtn.textContent = '+ Create Hero';
-      createBtn.addEventListener('click', () => {
-        clearLobbyMessages();
+      pill.addEventListener('click', () => {
+        if (selectedRosterSlotIndex === slot) {
+          mapleCharStage?.triggerFlourish(slot);
+          audio.playCharSelect(slot);
+          return;
+        }
+        selectedRosterSlotIndex = slot;
         pendingDeleteCharId = null;
-        pendingCreateSlotIndex = slot;
-        createSlotLabel.textContent = `New Character • Slot ${slot + 1} of ${maxSlots}`;
-        heroNameInput.value = '';
-        createSkipTutorial.checked = false;
-        createCharSubmit.textContent = 'Create Character & Sail to Starfall Isle';
-        showLobbyView('create');
-        heroNameInput.focus();
+        audio.playCharSelect(slot);
+        hapticTap(false);
+        renderCharacterSelect();
       });
-
-      card.append(left, createBtn);
+    } else {
+      pill.innerHTML = `
+        <span class="char-strip-pill-name">+ Slot #${slot + 1}</span>
+        <span class="char-strip-pill-sub">New Hero</span>
+      `;
+      pill.addEventListener('click', () => {
+        if (selectedRosterSlotIndex === slot) {
+          openCreateHeroForSlot(slot);
+          return;
+        }
+        selectedRosterSlotIndex = slot;
+        pendingDeleteCharId = null;
+        audio.playCharSelect(slot);
+        hapticTap(false);
+        renderCharacterSelect();
+      });
     }
+    characterSlotsGrid.appendChild(pill);
+  }
 
-    characterSlotsGrid.appendChild(card);
+  // 2. Render frosted MapleStory-style Character Stats Scroll + docked bottom actions
+  if (!charInspectorCard) return;
+  charInspectorCard.innerHTML = '';
+  if (charDockActions) charDockActions.innerHTML = '';
+  const selectedChar = bySlot.get(selectedSlot);
+
+  if (!selectedChar) {
+    const emptyWrap = document.createElement('div');
+    emptyWrap.className = 'char-insp-empty';
+    emptyWrap.innerHTML = `
+      <span class="stat-tag">Slot #${selectedSlot + 1} of ${maxSlots}</span>
+      <h3>Empty Pedestal</h3>
+      <p>Forge a new Knight, Wizard, or Bowman to stand on Valenhold Hilltop and set sail for Starfall Isle.</p>
+    `;
+    charInspectorCard.appendChild(emptyWrap);
+
+    const createBtn = document.createElement('button');
+    createBtn.type = 'button';
+    createBtn.className = 'btn-primary char-insp-enter-btn';
+    createBtn.textContent = `+ Create Hero (Slot #${selectedSlot + 1})`;
+    createBtn.addEventListener('click', () => openCreateHeroForSlot(selectedSlot));
+    if (charDockActions) {
+      charDockActions.appendChild(createBtn);
+    } else {
+      emptyWrap.appendChild(createBtn);
+    }
+    return;
+  }
+
+  const cls = CLASS_DEFS[selectedChar.classId] ?? CLASS_DEFS.knight;
+  const stats = selectedChar.stats ?? computeFallbackSlotStats(selectedChar);
+  const jobLabel = getPlayerJobDisplayName({
+    classId: selectedChar.classId,
+    jobTier: selectedChar.jobTier,
+    subClass: selectedChar.subClass ?? null
+  });
+  const jobDisplay = (selectedChar.jobTier ?? 0) === 0 ? `${jobLabel} (${cls.name})` : jobLabel;
+  const xpPct =
+    stats.xpToNext > 0 ? Math.max(0, Math.min(100, Math.round((stats.xp / stats.xpToNext) * 100))) : 100;
+  const isMage = selectedChar.classId === 'wizard';
+  const primaryLabel = isMage ? 'MAG' : 'ATK';
+  const primaryVal = isMage ? stats.magicPower : stats.attackPower;
+
+  const headEl = document.createElement('div');
+  headEl.className = 'char-insp-head';
+  const guildHtml = selectedChar.guildTag
+    ? `<span class="stat-tag">[${escapeHudHtml(selectedChar.guildTag)}]</span>`
+    : '';
+  const titleHtml = selectedChar.titleText
+    ? `<div class="char-insp-title">«${escapeHudHtml(selectedChar.titleText)}»</div>`
+    : '';
+  headEl.innerHTML = `
+    <div class="char-insp-identity">
+      <div class="char-insp-name-row">
+        <h3 class="char-insp-name">${escapeHudHtml(selectedChar.name)}</h3>
+        ${guildHtml}
+      </div>
+      ${titleHtml}
+      <div class="char-insp-job">Lv.${selectedChar.level} ${escapeHudHtml(jobDisplay)}</div>
+      <div class="char-insp-zone">${escapeHudHtml(selectedChar.zoneName)}</div>
+    </div>
+    <div class="char-insp-pwr" title="Combat Power Rating">
+      <span class="char-insp-pwr-lbl">PWR</span>
+      <span class="char-insp-pwr-val">${stats.powerLevel.toLocaleString()}</span>
+    </div>
+  `;
+
+  const xpWrap = document.createElement('div');
+  xpWrap.className = 'char-insp-xp-wrap';
+  xpWrap.innerHTML = `
+    <div class="char-insp-xp-top">
+      <span>EXP</span>
+      <span>${stats.xpToNext > 0 ? `${stats.xp.toLocaleString()} / ${stats.xpToNext.toLocaleString()} (${xpPct}%)` : 'MAX LEVEL'}</span>
+    </div>
+    <div class="char-insp-xp-bar"><div class="char-insp-xp-fill" style="width:${xpPct}%"></div></div>
+  `;
+
+  const statsGrid = document.createElement('div');
+  statsGrid.className = 'char-insp-stats-grid';
+  statsGrid.innerHTML = `
+    <div class="char-stat-box"><span class="char-stat-k">HP</span><span class="char-stat-v is-hp">${stats.maxHp.toLocaleString()}</span></div>
+    <div class="char-stat-box"><span class="char-stat-k">MP</span><span class="char-stat-v is-mp">${stats.maxMp.toLocaleString()}</span></div>
+    <div class="char-stat-box"><span class="char-stat-k">${primaryLabel}</span><span class="char-stat-v is-atk">${primaryVal}</span></div>
+    <div class="char-stat-box"><span class="char-stat-k">DEF</span><span class="char-stat-v is-def">${stats.defense}</span></div>
+  `;
+
+  const coreRow = document.createElement('div');
+  coreRow.className = 'char-insp-core-row';
+  coreRow.innerHTML = `
+    <div class="char-core-chip"><span>STR</span><strong>${stats.coreStats.str}</strong></div>
+    <div class="char-core-chip"><span>DEX</span><strong>${stats.coreStats.dex}</strong></div>
+    <div class="char-core-chip"><span>INT</span><strong>${stats.coreStats.int}</strong></div>
+    <div class="char-core-chip"><span>VIT</span><strong>${stats.coreStats.vit}</strong></div>
+  `;
+
+  const gearList = document.createElement('div');
+  gearList.className = 'char-insp-gear-list';
+  const weaponName =
+    selectedChar.equippedNames?.weapon ??
+    (selectedChar.equipped?.weapon
+      ? `${ITEM_TEMPLATES[selectedChar.equipped.weapon]?.name ?? 'Weapon'}${selectedChar.weaponUpgrade > 0 ? ` +${selectedChar.weaponUpgrade}` : ''}`
+      : 'Unarmed');
+  const armorName =
+    selectedChar.equippedNames?.armor ??
+    (selectedChar.equipped?.armor ? ITEM_TEMPLATES[selectedChar.equipped.armor]?.name : undefined);
+  const offhandName =
+    selectedChar.equippedNames?.offhand ??
+    (selectedChar.equipped?.offhand ? ITEM_TEMPLATES[selectedChar.equipped.offhand]?.name : undefined);
+  const petName = selectedChar.activePetId ? PET_DEFS[selectedChar.activePetId]?.name : undefined;
+
+  const pillsHtml: string[] = [
+    `<span class="char-gear-pill is-weapon" title="Equipped Weapon">${escapeHudHtml(weaponName)}</span>`
+  ];
+  if (armorName) {
+    pillsHtml.push(`<span class="char-gear-pill is-armor" title="Equipped Armor">${escapeHudHtml(armorName)}</span>`);
+  }
+  if (offhandName) {
+    pillsHtml.push(`<span class="char-gear-pill is-offhand" title="Equipped Offhand">${escapeHudHtml(offhandName)}</span>`);
+  }
+  if (petName) {
+    pillsHtml.push(`<span class="char-gear-pill is-pet" title="Active Companion Pet">Pet: ${escapeHudHtml(petName)}</span>`);
+  }
+  gearList.innerHTML = pillsHtml.join('');
+
+  const metaRow = document.createElement('div');
+  metaRow.className = 'char-insp-meta-row';
+  const metaChips = [
+    `Crit ${stats.critChance}%`,
+    `Skills ${stats.totalSkillLevel}`,
+    `${selectedChar.gold.toLocaleString()}g`
+  ];
+  if (stats.questsCompleted > 0) metaChips.push(`${stats.questsCompleted} Quests`);
+  metaRow.innerHTML = metaChips.map((txt) => `<span class="stat-tag">${escapeHudHtml(txt)}</span>`).join('');
+
+  charInspectorCard.append(headEl, xpWrap, statsGrid, coreRow, gearList, metaRow);
+
+  // 3. Docked bottom-right primary Enter Realm + compact Delete/Confirm controls
+  const dockHost = charDockActions ?? charInspectorCard;
+  if (pendingDeleteCharId === selectedChar.id) {
+    const confirmWrap = document.createElement('div');
+    confirmWrap.className = 'char-delete-confirm-inline';
+
+    const confirmLabel = document.createElement('span');
+    confirmLabel.className = 'char-delete-confirm-label';
+    confirmLabel.textContent = `Delete ${selectedChar.name}?`;
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn-secondary btn-xs';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => {
+      pendingDeleteCharId = null;
+      renderCharacterSelect();
+    });
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.className = 'btn-danger btn-xs';
+    confirmBtn.textContent = 'Confirm';
+    confirmBtn.addEventListener('click', () => {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Deleting...';
+      void handleDeleteCharacter(selectedChar);
+    });
+
+    confirmWrap.append(confirmLabel, cancelBtn, confirmBtn);
+    dockHost.appendChild(confirmWrap);
+  } else {
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'btn-primary char-insp-enter-btn';
+    playBtn.textContent = '▶ Enter Realm';
+    playBtn.addEventListener('click', () => {
+      pendingDeleteCharId = null;
+      pendingStarfallIntroCharId = null;
+      playBtn.disabled = true;
+      playBtn.textContent = 'Entering Realm...';
+      audio.playEnterWorld();
+      hapticTap(true);
+      void enterWorldWithCharacter(selectedChar).catch((err) => {
+        showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+        playBtn.disabled = false;
+        playBtn.textContent = '▶ Enter Realm';
+      });
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-danger char-dock-delete-btn';
+    delBtn.title = `Delete ${selectedChar.name}`;
+    delBtn.setAttribute('aria-label', `Delete ${selectedChar.name}`);
+    delBtn.innerHTML = '<span aria-hidden="true">🗑</span>';
+    delBtn.addEventListener('click', () => {
+      pendingDeleteCharId = selectedChar.id;
+      renderCharacterSelect();
+    });
+
+    dockHost.append(playBtn, delBtn);
   }
 }
 
@@ -4332,6 +4737,7 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
       ? (await loadPlaytestModule()).deleteLocalPlaytestCharacter(ch.id)
       : await onlineDeleteCharacter(activeSession, ch.id);
     activeSession.characters = res.characters;
+    selectedRosterSlotIndex = null;
     renderCharacterSelect();
     showRosterNotice(`Deleted ${ch.name}. Slot ${ch.slotIndex + 1} is now open.`);
   } catch (err) {
@@ -4358,7 +4764,7 @@ async function enterWorldWithCharacter(ch: CharacterSlotSummary): Promise<void> 
 
 async function returnToCharacterSelect(): Promise<void> {
   closeGameModal();
-  setMenuDockOpen(false);
+  setMenuDockOpen(false, true);
   joystick.releaseStick();
   releaseAllAttackInputs(false);
   audio.setFloatingActive(false);
@@ -4451,7 +4857,8 @@ async function returnToCharacterSelect(): Promise<void> {
 
 function buildClassPicker(): void {
   classGrid.innerHTML = '';
-  for (const cls of CLASS_LIST) {
+  for (let idx = 0; idx < CLASS_LIST.length; idx++) {
+    const cls = CLASS_LIST[idx];
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `class-card${cls.id === selectedClass ? ' selected' : ''}`;
@@ -4500,10 +4907,12 @@ function buildClassPicker(): void {
     card.addEventListener('click', () => {
       selectedClass = cls.id;
       syncClassCardSelection();
+      audio.playCharSelect(idx);
       hapticTap(false);
     });
     classGrid.appendChild(card);
   }
+  syncClassCardSelection();
 }
 
 function syncClassCardSelection(): void {
@@ -4512,6 +4921,15 @@ function syncClassCardSelection(): void {
     card.classList.toggle('selected', isSel);
     card.setAttribute('aria-checked', String(isSel));
   });
+  createHeroPreviewStage?.setClass(selectedClass);
+  if (createHeroClassSummary) {
+    const cls = CLASS_DEFS[selectedClass] ?? CLASS_DEFS.knight;
+    const begWeaponName = ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'Training Weapon';
+    createHeroClassSummary.innerHTML = `
+      <strong>${escapeHudHtml(cls.name)} Path</strong> — ${escapeHudHtml(cls.description)}<br />
+      <span>Starts with <strong>${escapeHudHtml(begWeaponName)}</strong> • HP ${cls.baseHp} • MP ${cls.baseMp} • Range ${cls.attackRange}</span>
+    `;
+  }
 }
 
 // Connection health & automatic mobile/PWA resume reconciliation
@@ -4618,6 +5036,8 @@ network.subscribe((msg: ServerMessage) => {
         liveRealmMaxEra = normalizeMaxLiveEra(msg.maxLiveEra);
       }
       currentParties = msg.parties;
+      currentRaidLobbies = [];
+      activeRaidLobby = null;
       currentGuild = msg.guild ?? null;
       currentGuildDirectory = msg.guildDirectory ?? [];
       pendingPartyInvites = msg.pendingPartyInvites ?? [];
@@ -4641,6 +5061,7 @@ network.subscribe((msg: ServerMessage) => {
         joystick.releaseStick();
       }
       authScreen.hidden = true;
+      stopAllLobbyStages();
       gameScreen.hidden = false;
       atlas.ensureLoaded();
       renderer.resize();
@@ -4842,6 +5263,20 @@ network.subscribe((msg: ServerMessage) => {
     case 'hiscores_data':
       currentHiscores = msg.snapshot;
       if (openWindows.has('skills') && skillsTab === 'hiscores') renderGameWindow('skills');
+      break;
+
+    case 'raid_list_state':
+      currentRaidLobbies = msg.lobbies;
+      currentRaidWeekKey = msg.weekKey;
+      currentRaidNextResetMs = msg.nextResetMs;
+      if (openWindows.has('party')) renderGameWindow('party');
+      break;
+
+    case 'raid_lobby_state':
+      activeRaidLobby = msg.lobby;
+      currentRaidWeekKey = msg.weekKey;
+      currentRaidNextResetMs = msg.nextResetMs;
+      if (openWindows.has('party')) renderGameWindow('party');
       break;
 
     case 'effects':
@@ -5463,6 +5898,7 @@ const joystick = new DynamicJoystick({
         if (openWindows.has('world_map')) {
           closeGameWindow('world_map');
         } else {
+          if (selfPlayer) focusWorldMapCurrentZone(selfPlayer.zoneId);
           openGameModal('world_map');
         }
         break;
@@ -6425,13 +6861,18 @@ function bringMenuDockToFront(): void {
   syncActiveSurfaceVisuals();
 }
 
-function setMenuDockOpen(open: boolean): void {
+function setMenuDockOpen(open: boolean, silent = false): void {
+  const changed = isMenuDockOpen !== open;
   isMenuDockOpen = open;
   menuDock.hidden = !open;
   btnMenuToggle.classList.toggle('active', open);
   btnMenuToggle.setAttribute('aria-expanded', String(open));
   menuToggleIcon.textContent = open ? '✕' : '☰';
   gameScreen.classList.toggle('menu-open', open);
+  if (changed && !silent) {
+    if (open) audio.playMenuOpen('dock');
+    else audio.playMenuClose('dock');
+  }
   if (open) {
     if (menuDockCustomPos) {
       applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
@@ -6453,6 +6894,7 @@ function toggleOrFocusMenuDock(): void {
   }
   // If menu is behind floating windows, tapping ☰ brings it right back to the foreground!
   if (activeSurface !== 'menu' && openWindows.size > 0) {
+    audio.playMenuOpen('dock');
     bringMenuDockToFront();
     return;
   }
@@ -6569,6 +7011,15 @@ function syncMusicUi(): void {
   if (lobbyMusicLabel) {
     lobbyMusicLabel.textContent = music.enabled ? track.title : 'Music Off';
   }
+  if (btnCharMusicToggle) {
+    btnCharMusicToggle.classList.toggle('active', music.enabled);
+    btnCharMusicToggle.title = music.enabled
+      ? `Now Playing: ${track.title} (Click to Mute)`
+      : 'Music Off (Click to Unmute)';
+  }
+  if (charMusicLabel) {
+    charMusicLabel.textContent = music.enabled ? track.title : 'Music Off';
+  }
 }
 
 // HUD button wiring
@@ -6602,6 +7053,14 @@ onInstantTap(dockMusic, () => {
 
 if (lobbyMusicBtn) {
   lobbyMusicBtn.addEventListener('click', () => {
+    music.setEnabled(!music.enabled);
+    syncMusicUi();
+    hapticTap(false);
+  });
+}
+
+if (btnCharMusicToggle) {
+  btnCharMusicToggle.addEventListener('click', () => {
     music.setEnabled(!music.enabled);
     syncMusicUi();
     hapticTap(false);
@@ -7780,6 +8239,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     network.send({ type: 'hiscores_query', category: hiscoresCategory });
   } else if (id === 'friends') {
     network.send({ type: 'mail_query' });
+  } else if (id === 'party' || id === 'guild') {
+    network.send({ type: 'raid_list' });
   }
   if (isOnActiveTutorial() && isValidTutorialMenuId(id)) {
     if (pinnedTutorialArrowMenu === id) {
@@ -8071,6 +8532,9 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   el.tabIndex = -1;
   openWindows.set(id, entry);
   windowLayer.appendChild(el);
+  if (id !== 'quest_complete') {
+    audio.playMenuOpen(id === 'world_map' ? 'map' : 'window');
+  }
   activeSurface = id;
   lastFocusedWindowId = id;
   lastModalRenderSig = '';
@@ -8123,6 +8587,9 @@ function toggleGameWindow(id: ModalId): void {
 function closeGameWindow(id: ModalId, fromServer = false): void {
   const win = openWindows.get(id);
   if (!win) return;
+  if (!fromServer) {
+    audio.playMenuClose('window');
+  }
   if (id === 'slayer') {
     slayerNpcSessionActive = false;
   }
@@ -8434,8 +8901,14 @@ function refreshOpenModalIfChanged(): void {
     );
   }
   if (has('party')) {
+    const raidLobbySig = currentRaidLobbies
+      .map((l) => `${l.id}:${l.members.map((m) => `${m.playerId}:${m.ready ? 1 : 0}`).join('.')}`)
+      .join(',');
+    const activeRaidSig = activeRaidLobby
+      ? `${activeRaidLobby.id}:${activeRaidLobby.leaderId}:${activeRaidLobby.members.map((m) => `${m.playerId}:${m.ready ? 1 : 0}`).join('.')}`
+      : 'none';
     parts.push(
-      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${JSON.stringify(selfPlayer.pqClearsById ?? {})}:${JSON.stringify(selfPlayer.pqMilestoneClaims ?? {})}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
+      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${JSON.stringify(selfPlayer.pqClearsById ?? {})}:${JSON.stringify(selfPlayer.pqMilestoneClaims ?? {})}:${JSON.stringify(selfPlayer.raidWeeklyClears ?? {})}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${raidLobbySig}:${activeRaidSig}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
     );
   }
   if (has('guild')) {
@@ -8479,6 +8952,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     player: selfPlayer!,
     compactPhone: isCompactPhoneLayout(),
     parties: currentParties,
+    raidLobbies: currentRaidLobbies,
+    activeRaidLobby,
+    raidWeekKey: currentRaidWeekKey,
+    raidNextResetMs: currentRaidNextResetMs,
     guild: currentGuild,
     guildDirectory: currentGuildDirectory,
     pendingPartyInvites,
@@ -10602,10 +11079,23 @@ function updateHud(): void {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
     lastTrialTitleSig = '';
-    setTextIfChanged(btnLeavePq, 'Leave PQ');
+    setTextIfChanged(btnLeavePq, pq.isRaid ? 'Leave Raid' : 'Leave PQ');
     const stageSuffix = pq.isMultiZone ? ` (${pq.stageIndex + 1}/${pq.totalStages})` : '';
-    setTextIfChanged(pqStageTitle, `${pq.name} • ${pq.stageTitle}${stageSuffix}`);
-    setTextIfChanged(pqObjective, pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText);
+    const raidRosterTag = pq.isRaid ? ` [${pq.participantCount ?? 1}/${pq.maxPlayers ?? 8}P]` : '';
+    setTextIfChanged(pqStageTitle, `${pq.name}${raidRosterTag} • ${pq.stageTitle}${stageSuffix}`);
+    const bossHudParts: string[] = [];
+    if (pq.isRaid && pq.bossName && pq.bossPhase) {
+      const phaseTag = pq.bossPhase >= 3 ? `P${pq.bossPhase}/${pq.bossMaxPhases ?? 3} ENRAGE` : `P${pq.bossPhase}/${pq.bossMaxPhases ?? 2}`;
+      bossHudParts.push(`${pq.bossName} ${phaseTag}`);
+      if (pq.bossShieldHp && pq.bossShieldHp > 0) {
+        bossHudParts.push(`Ward ${pq.bossShieldHp.toLocaleString()}`);
+      }
+    }
+    if (pq.isRaid && !pq.completed && typeof pq.weeklyCoreAvailable === 'boolean') {
+      bossHudParts.push(pq.weeklyCoreAvailable ? 'Weekly Core Ready' : 'Practice Run');
+    }
+    const baseObjective = pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText;
+    setTextIfChanged(pqObjective, bossHudParts.length > 0 ? `${baseObjective} • ${bossHudParts.join(' • ')}` : baseObjective);
     const hasVaultCountdown = typeof pq.bonusTimeLeftMs === 'number' && (pq.bonusRoomActive || pq.completed);
     const msLeft = hasVaultCountdown ? pq.bonusTimeLeftMs! : pq.timeLeftMs;
     const totalSec = Math.ceil(msLeft / 1000);

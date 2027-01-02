@@ -129,12 +129,20 @@ export const FRONTIER_OUTPOST_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_shop', x: 25, y: 4, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
+export const VANGUARD_CAMP_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'fortress_knight', x: 6, y: 4, w: 4, h: 2 },
+  { kind: 'cottage_forge', x: 17, y: 4, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_shop', x: 27, y: 4, w: 3, h: 2, hasChimneySmoke: true }
+];
+
 export function getZoneBuildings(zoneId: string): WorldBuildingPlacement[] {
   switch (zoneId) {
     case 'valenhold':
       return VALENHOLD_BUILDINGS;
     case 'frontier_outpost':
       return FRONTIER_OUTPOST_BUILDINGS;
+    case 'vanguard_camp':
+      return VANGUARD_CAMP_BUILDINGS;
     case 'mirrorlake':
       return MIRRORLAKE_BUILDINGS;
     case 'meadows':

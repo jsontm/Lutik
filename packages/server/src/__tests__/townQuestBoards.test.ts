@@ -22,7 +22,7 @@ import {
 
 describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () => {
   it('places all 7 Tutorial & Era Hub Task Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
-    expect(TOWN_BOARD_LIST.length).toBe(7);
+    expect(TOWN_BOARD_LIST.length).toBe(8);
     expect(TOWN_BOARD_LIST.map((b) => b.id).sort()).toEqual([
       'board_caldera',
       'board_frostpeak',
@@ -30,7 +30,8 @@ describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () =
       'board_ruins',
       'board_starfall_harbor',
       'board_sunscorched_dunes',
-      'board_valenhold'
+      'board_valenhold',
+      'board_vanguard_camp'
     ]);
 
     for (const board of TOWN_BOARD_LIST) {
