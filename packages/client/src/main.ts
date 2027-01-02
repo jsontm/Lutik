@@ -163,7 +163,7 @@ import {
 } from './layoutMode';
 import { initMobileViewportController } from './mobileViewport';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
-import { music } from './music';
+import { music, type MusicTrackId } from './music';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
@@ -8471,6 +8471,8 @@ function buildModalContext(winId: ModalId): ModalContext {
     musicVolume: music.volume,
     currentTrackTitle: track.title,
     currentTrackVibe: track.vibe,
+    musicCatalog: music.getTrackCatalog(),
+    previewTrackId: music.getPreviewTrackId(),
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
@@ -8686,6 +8688,11 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onChangeMusicVolume: (volume: number) => {
       music.setVolume(volume);
+    },
+    onPreviewMusicTrack: (trackId: string | null) => {
+      music.previewTrack(trackId as MusicTrackId | null);
+      syncMusicUi();
+      renderGameWindow('settings');
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());

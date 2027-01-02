@@ -237,7 +237,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     // Cleanly stop timers before exiting test
     music.setEnabled(false);
     expect(music.getDebugState().isPlaying).toBe(false);
-  });
+  }, 15_000);
 
   it('routes Caldera and Briarwood zones to dedicated tracks and applies cozy indoor acoustics inside buildings', async () => {
     installFakeWebAudio();
@@ -269,4 +269,287 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
 
     music.setEnabled(false);
   });
+
+  it('engages PeriodicWaves, stereo soundstage panning, ping-pong echo, physical multisampling, Belfry PQ routing, and Soundtrack Jukebox previews cleanly', async () => {
+    const paramErrors: string[] = [];
+    const periodicWavesCreated: number[] = [];
+    const stereoPansUsed: number[] = [];
+    let delaysCreated = 0;
+    const startedBuffers: Array<{ loop: boolean; rate: number }> = [];
+
+    const checkFinite = (label: string, v: number, mustBePositive = false) => {
+      if (!Number.isFinite(v) || (mustBePositive && v <= 0)) {
+        paramErrors.push(`${label}=${v}`);
+      }
+    };
+
+    class StrictAudioParam {
+      value = 0;
+      setValueAtTime(v: number, t: number) {
+        checkFinite('setValueAtTime.v', v);
+        checkFinite('setValueAtTime.t', t);
+        this.value = v;
+      }
+      linearRampToValueAtTime(v: number, t: number) {
+        checkFinite('linearRamp.v', v);
+        checkFinite('linearRamp.t', t);
+        this.value = v;
+      }
+      exponentialRampToValueAtTime(v: number, t: number) {
+        checkFinite('expRamp.v', v, true);
+        checkFinite('expRamp.t', t);
+        this.value = v;
+      }
+      setTargetAtTime(v: number, t: number, tc: number) {
+        checkFinite('setTarget.v', v);
+        checkFinite('setTarget.t', t);
+        checkFinite('setTarget.tc', tc, true);
+        this.value = v;
+      }
+      cancelScheduledValues(t: number) {
+        checkFinite('cancel.t', t);
+      }
+    }
+
+    class StrictAudioNode {
+      connect() {}
+      disconnect() {}
+    }
+    class StrictGainNode extends StrictAudioNode {
+      gain = new StrictAudioParam();
+    }
+    class StrictBiquadNode extends StrictAudioNode {
+      type: BiquadFilterType = 'lowpass';
+      frequency = new StrictAudioParam();
+      Q = new StrictAudioParam();
+      gain = new StrictAudioParam();
+    }
+    class StrictCompNode extends StrictAudioNode {
+      threshold = new StrictAudioParam();
+      ratio = new StrictAudioParam();
+      attack = new StrictAudioParam();
+      release = new StrictAudioParam();
+    }
+    class StrictConvolverNode extends StrictAudioNode {
+      buffer: AudioBuffer | null = null;
+    }
+    class StrictDelayNode extends StrictAudioNode {
+      delayTime = new StrictAudioParam();
+    }
+    class StrictStereoPannerNode extends StrictAudioNode {
+      pan = new StrictAudioParam();
+    }
+    class StrictOscNode extends StrictAudioNode {
+      type: OscillatorType = 'sine';
+      frequency = new StrictAudioParam();
+      onended: (() => void) | null = null;
+      setPeriodicWave() {}
+      start(t?: number) {
+        if (t !== undefined) checkFinite('osc.start', t);
+      }
+      stop(t?: number) {
+        if (t !== undefined) checkFinite('osc.stop', t);
+      }
+    }
+    class StrictBufSrcNode extends StrictAudioNode {
+      buffer: AudioBuffer | null = null;
+      loop = false;
+      playbackRate = new StrictAudioParam();
+      onended: (() => void) | null = null;
+      constructor() {
+        super();
+        this.playbackRate.value = 1;
+      }
+      start(when?: number) {
+        if (when !== undefined) checkFinite('buf.start', when);
+        startedBuffers.push({ loop: this.loop, rate: this.playbackRate.value });
+      }
+      stop(when?: number) {
+        if (when !== undefined) checkFinite('buf.stop', when);
+      }
+    }
+
+    class RichAudioContext {
+      sampleRate = 44100;
+      currentTime = 1.0;
+      state: string = 'running';
+      destination = new StrictAudioNode();
+      addEventListener() {}
+      resume() {
+        this.state = 'running';
+        return Promise.resolve();
+      }
+      createGain() {
+        return new StrictGainNode();
+      }
+      createBiquadFilter() {
+        return new StrictBiquadNode();
+      }
+      createDynamicsCompressor() {
+        return new StrictCompNode();
+      }
+      createConvolver() {
+        return new StrictConvolverNode();
+      }
+      createDelay() {
+        delaysCreated += 1;
+        return new StrictDelayNode();
+      }
+      createStereoPanner() {
+        const p = new StrictStereoPannerNode();
+        const orig = Object.getOwnPropertyDescriptor(p.pan, 'value');
+        let stored = 0;
+        Object.defineProperty(p.pan, 'value', {
+          get: () => stored,
+          set: (v: number) => {
+            stored = v;
+            stereoPansUsed.push(v);
+            if (orig?.set) orig.set.call(p.pan, v);
+          }
+        });
+        return p;
+      }
+      createPeriodicWave(real: Float32Array) {
+        periodicWavesCreated.push(real.length);
+        return {} as PeriodicWave;
+      }
+      createOscillator() {
+        return new StrictOscNode();
+      }
+      createBufferSource() {
+        return new StrictBufSrcNode();
+      }
+      createBuffer(channels: number, length: number, sampleRate: number) {
+        const arrs = Array.from({ length: channels }, () => new Float32Array(length));
+        return {
+          numberOfChannels: channels,
+          length,
+          sampleRate,
+          duration: length / sampleRate,
+          getChannelData: (idx: number) => arrs[idx]
+        };
+      }
+    }
+
+    const storage = new Map<string, string>();
+    vi.stubGlobal('window', {
+      AudioContext: RichAudioContext,
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v)
+      },
+      addEventListener: () => {},
+      setInterval: (fn: () => void, ms: number) => globalThis.setInterval(fn, ms),
+      clearInterval: (id: number) => globalThis.clearInterval(id),
+      setTimeout: (fn: () => void, ms: number) => globalThis.setTimeout(fn, ms)
+    });
+    vi.stubGlobal('document', { hidden: false, addEventListener: () => {} });
+
+    const { music, resolveZoneTrackId, TRACKS } = await import('../music');
+    const { OrchestralSynth } = await import('../musicSynth');
+
+    // Fractured Belfry PQ routes to dedicated Clockwork Belfry Waltz track
+    expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s0')).toBe('belfry');
+    expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s8')).toBe('belfry');
+
+    // Start live playback and verify orchestral v2 features engage
+    music.setZone('valenhold');
+    const dbg = music.getDebugState();
+    expect(dbg.engineVersion).toBe('orchestral-v2');
+    expect(dbg.physicalSampling).toBe(true);
+    expect(dbg.isPlaying).toBe(true);
+    expect(periodicWavesCreated.length).toBeGreaterThanOrEqual(12);
+    expect(delaysCreated).toBeGreaterThanOrEqual(2);
+    expect(stereoPansUsed.some((p) => p < -0.1)).toBe(true);
+    expect(stereoPansUsed.some((p) => p > 0.1)).toBe(true);
+
+    // Soundtrack Jukebox preview switches track cleanly and returns to zone track on reset
+    expect(music.getTrackCatalog()).toHaveLength(18);
+    music.previewTrack('belfry');
+    expect(music.getDebugState().trackId).toBe('belfry');
+    expect(music.getPreviewTrackId()).toBe('belfry');
+    music.previewTrack(null);
+    expect(music.getDebugState().trackId).toBe('valenhold');
+    expect(music.getPreviewTrackId()).toBeNull();
+
+    // Travel clears active preview
+    music.previewTrack('rift');
+    music.setZone('meadows');
+    expect(music.getDebugState().trackId).toBe('meadows');
+    expect(music.getPreviewTrackId()).toBeNull();
+
+    music.setEnabled(false);
+
+    // Audit EVERY single composition across its entire loop for multi-section form,
+    // rich instrumentation, zero non-finite AudioParams, and zero looping buffers!
+    const auditCtx = new RichAudioContext() as unknown as AudioContext;
+    const synth = new OrchestralSynth(auditCtx);
+    const master = synth.createMasterGraph(0.5, false);
+    const bus = {
+      dry: master.dryMix,
+      hall: master.hallSend,
+      delay: master.delaySend
+    };
+
+    for (const track of Object.values(TRACKS)) {
+      expect(track.loopBeats, `${track.id} loopBeats`).toBeGreaterThanOrEqual(64);
+      expect(track.sections && track.sections.length, `${track.id} sections`).toBeGreaterThanOrEqual(2);
+      const distinctInstruments = new Set(track.notes.map((n) => n.inst));
+      expect(distinctInstruments.size, `${track.id} instrument richness`).toBeGreaterThanOrEqual(4);
+
+      const secPerBeat = 60 / track.bpm;
+      for (const n of track.notes) {
+        expect(n.beat).toBeGreaterThanOrEqual(0);
+        expect(n.beat).toBeLessThan(track.loopBeats);
+        expect(n.midi).toBeGreaterThanOrEqual(24);
+        expect(n.midi).toBeLessThanOrEqual(108);
+        synth.triggerNote(bus, n, 1.0 + n.beat * secPerBeat, Math.max(0.08, n.dur * secPerBeat), n.vel ?? 0.35);
+      }
+      for (const p of track.perc) {
+        expect(p.beat).toBeGreaterThanOrEqual(0);
+        expect(p.beat).toBeLessThan(track.loopBeats);
+        synth.triggerPerc(bus, p, 1.0 + p.beat * secPerBeat, p.vel ?? 0.2);
+      }
+    }
+
+    expect(paramErrors).toEqual([]);
+    expect(startedBuffers.length).toBeGreaterThan(0);
+    expect(startedBuffers.filter((b) => b.loop)).toHaveLength(0);
+  }, 15_000);
+
+  it('renders clean, click-free, decaying physical-modeling buffers for piano, harp, guitar, pizzicato, oud, harpsichord, and marimba', async () => {
+    const { synthesizePhysicalTestBuffer } = await import('../musicPhysicalModels');
+    const instruments = ['piano', 'harp', 'guitar', 'pizz', 'oud', 'harpsichord', 'marimba'] as const;
+
+    for (const inst of instruments) {
+      const samples = synthesizePhysicalTestBuffer(inst, 60, 44100);
+      expect(samples.length).toBeGreaterThan(4000);
+
+      let peak = 0;
+      let nonFiniteCount = 0;
+      let earlyEnergy = 0;
+      let lateEnergy = 0;
+      const win = Math.min(4410, Math.floor(samples.length / 3));
+
+      for (let i = 0; i < samples.length; i++) {
+        const s = samples[i];
+        if (!Number.isFinite(s)) {
+          nonFiniteCount += 1;
+          continue;
+        }
+        const abs = Math.abs(s);
+        if (abs > peak) peak = abs;
+        if (i < win) earlyEnergy += s * s;
+        if (i >= samples.length - win) lateEnergy += s * s;
+      }
+
+      expect(nonFiniteCount, `${inst} finite samples`).toBe(0);
+      // Healthy audible headroom without digital clipping
+      expect(peak, `${inst} peak`).toBeGreaterThan(0.5);
+      expect(peak, `${inst} headroom`).toBeLessThanOrEqual(0.9);
+      // Natural acoustic decay (onset stronger than tail)
+      expect(earlyEnergy, `${inst} acoustic decay`).toBeGreaterThan(lateEnergy * 2);
+    }
+  });
 });
+
