@@ -1261,6 +1261,41 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawRuneStone24('#9a3412', '#fb923c', '#fef08a');
     case 'obsidian_raid_imbue_rune':
       return drawRuneStone24('#881337', '#fb7185', '#fde047');
+    // Era 4 Sunscorched Desert Parity Gear, 6/6 Diary Capes & 8-Player Sunspire Vault Raid #2
+    case 'sunspire_vault_raid_core':
+      return drawGem24(true, '#b45309', '#f59e0b', '#fef08a');
+    case 'sunspire_solarblade':
+      return drawSword24('valen');
+    case 'sunspire_prismstaff':
+      return drawStaff24('archlich');
+    case 'sunspire_miragebow':
+      return drawBow24('eclipse');
+    case 'sunspire_archon_crown':
+    case 'obelisk_warden_crown':
+    case 'scarab_carapace_helm':
+    case 'oasis_nomad_turban':
+    case 'mirage_weaver_veil':
+    case 'sandstorm_stalker_hood':
+      return drawHelm24('ember_crown');
+    case 'sunspire_archon_plate':
+    case 'sunspire_templar_plate':
+    case 'obelisk_warden_cuirass':
+    case 'scarab_carapace_plate':
+    case 'oasis_nomad_tunic':
+    case 'caravan_outrider_coat':
+    case 'mirage_weaver_robe':
+    case 'sandstorm_stalker_jerkin':
+      return drawArmor24('warden');
+    case 'sunspire_archon_mantle':
+    case 'dunes_diary_cape':
+    case 'oasis_haven_diary_cape':
+    case 'caravan_road_diary_cape':
+    case 'mirage_canyon_diary_cape':
+    case 'obelisk_basin_diary_cape':
+    case 'sunspire_approaches_diary_cape':
+      return drawCape24('sunspire');
+    case 'sunspire_raid_imbue_rune':
+      return drawRuneStone24('#b45309', '#facc15', '#67e8f9');
   }
 
   // Fallback by template icon category
@@ -1986,16 +2021,18 @@ function drawUpgradeScroll24(variant: '100' | '60' | '10' | 'armor' | 'dark'): H
   return applyPixelOutline(c, '#16110c');
 }
 
-function drawCape24(variant: 'crimson' | 'crypt' | 'starlight' | 'gatherer'): HTMLCanvasElement {
+function drawCape24(variant: 'crimson' | 'crypt' | 'starlight' | 'gatherer' | 'sunspire'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
     const pal =
       variant === 'starlight'
         ? { dark: '#1a2752', mid: '#3b64cc', hi: '#7dd3fc', trim: '#fde047' }
-        : variant === 'crypt'
-          ? { dark: '#271e2b', mid: '#4b3854', hi: '#8a6899', trim: '#f59e0b' }
-          : variant === 'gatherer'
-            ? { dark: '#164532', mid: '#2f855a', hi: '#68d391', trim: '#facc15' }
-            : { dark: '#6b1d24', mid: '#b0303b', hi: '#e05865', trim: '#e5b94c' };
+        : variant === 'sunspire'
+          ? { dark: '#422006', mid: '#ca8a04', hi: '#fde047', trim: '#67e8f9' }
+          : variant === 'crypt'
+            ? { dark: '#271e2b', mid: '#4b3854', hi: '#8a6899', trim: '#f59e0b' }
+            : variant === 'gatherer'
+              ? { dark: '#164532', mid: '#2f855a', hi: '#68d391', trim: '#facc15' }
+              : { dark: '#6b1d24', mid: '#b0303b', hi: '#e05865', trim: '#e5b94c' };
     // Cloak collar & golden clasp
     px(ctx, 7, 4, pal.trim, 10, 2);
     px(ctx, 10, 5, '#fff5b8', 4, 2);

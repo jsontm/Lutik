@@ -3585,7 +3585,13 @@ function buildSunscorchedDunes(): ZoneBlueprint {
   tiles[14][21] = 'wall';
   tiles[15][21] = 'wall';
 
-  // Open west canyon (Ashen Citadel) and east pass (Mirage Canyon)
+  // Open north caravan road (Sunspire Oasis), west canyon (Ashen Citadel), and east pass (Mirage Canyon)
+  paintWindingPath(tiles, [
+    [13, 6],
+    [13, 0]
+  ], 1, 'path');
+  tiles[0][13] = 'sand';
+  tiles[0][14] = 'sand';
   tiles[8][0] = 'sand';
   tiles[9][0] = 'sand';
   tiles[10][0] = 'sand';
@@ -3596,7 +3602,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
     map: {
       id: 'sunscorched_dunes',
       name: 'Sunscorched Dunes',
-      subtitle: 'Era 4 Desert Frontier • Lv. 61–70 Mirage Oasis & Nomad Camp',
+      subtitle: 'Era 4 Desert Frontier • Lv. 61–67 Dune Hyenas, Scorpions, Scarabs & Nomad Oasis',
       width: w,
       height: h,
       isSafeZone: false,
@@ -3612,7 +3618,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           y: 7,
           sprite: 'npc_zahra',
           dialogue:
-            'Peace upon your steps, traveler. Brew Desert Saffron at our oasis cauldron—and beware the Sand Djinns beyond the palms!'
+            'Peace upon your steps, traveler. Brew Desert Saffron at our oasis cauldron, rest north at Sunspire Oasis—and beware the Scarab Vault beneath the southern dunes!'
         },
         {
           id: 'board_sunscorched_dunes',
@@ -3797,28 +3803,51 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           style: 'path'
         },
         {
+          id: 'portal_dunes_oasis',
+          x: 13,
+          y: 1,
+          label: 'Sunspire Oasis (Safe Hub)',
+          targetZoneId: 'oasis_haven',
+          targetX: 18,
+          targetY: 23,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
           id: 'portal_dunes_mirage',
           x: 26,
           y: 9,
-          label: 'Mirage Canyon (Lv. 71–80)',
+          label: 'Mirage Canyon (Lv. 71–76)',
           targetZoneId: 'mirage_canyon',
           targetX: 2,
           targetY: 9,
           rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_scarab_vault',
+          x: 23,
+          y: 17,
+          label: 'Buried Scarab Vault (Lv. 63–66 Lair)',
+          targetZoneId: 'lair_scarab_vault',
+          targetX: 11,
+          targetY: 13,
+          rect: { minX: 22.6, maxX: 24.2, minY: 16.6, maxY: 17.7 },
+          style: 'lair'
         }
       ]
     },
     spawns: [
-      // Focused 3-type desert roster (5 melee vs 2 ranged)
-      { templateId: 'dune_scorpion', x: 6, y: 6 },
+      // Era 4 Desert Frontier roster (Lv.61–70, 7 calm-density spawns: 5 melee / 2 ranged)
+      { templateId: 'dune_hyena', x: 5, y: 6 },
+      { templateId: 'dune_hyena', x: 17, y: 16 },
       { templateId: 'dune_scorpion', x: 7, y: 16 },
       { templateId: 'dune_scorpion', x: 19, y: 12 },
-      { templateId: 'desert_raider', x: 18, y: 6 },
-      { templateId: 'desert_raider', x: 19, y: 16 },
-      { templateId: 'sand_djinn', x: 22, y: 6 },
-      { templateId: 'sand_djinn', x: 23, y: 16 }
+      { templateId: 'dune_scorpion', x: 18, y: 6 },
+      { templateId: 'sand_djinn', x: 24, y: 6 },
+      { templateId: 'sand_djinn', x: 25, y: 12 }
     ]
   };
 }
@@ -8286,6 +8315,474 @@ function buildSlagTrenches(): ZoneBlueprint {
   };
 }
 
+function buildOasisHaven(): ZoneBlueprint {
+  const w = 38;
+  const h = 26;
+  const tiles = makeGrid(w, h, 'sand', 'cliff');
+
+  // Safe Era 4 Sunspire Oasis Caravan Hub (matching OASIS_HAVEN_BUILDINGS in scenery.ts)
+  paintRect(tiles, 3, 3, 34, 22, 'sand');
+  paintRect(tiles, 6, 7, 31, 18, 'stone');
+  paintWindingPath(tiles, [
+    [18, 18],
+    [18, 25]
+  ], 2, 'stone');
+  paintWindingPath(tiles, [
+    [31, 12],
+    [37, 12]
+  ], 2, 'stone');
+
+  // Solid 2-row building footprints matching OASIS_HAVEN_BUILDINGS in scenery.ts
+  // 1. Sunspire Caravanserai & Vault (4x2 at x=6..9, y=4..5, door at x=8, y=6)
+  paintRect(tiles, 6, 4, 9, 5, 'wall');
+  // 2. Oasis Sunforge (3x2 at x=17..19, y=4..5, door at x=18, y=6)
+  paintRect(tiles, 17, 4, 19, 5, 'wall');
+  // 3. Oasis Spice Hall & Provisions (3x2 at x=27..29, y=4..5, door at x=28, y=6)
+  paintRect(tiles, 27, 4, 29, 5, 'wall');
+
+  // Central turquoise Oasis spring fountain
+  tiles[12][18] = 'fountain';
+  tiles[12][19] = 'fountain';
+
+  // Open south (Sunscorched Dunes) and east (Dune Caravan Road) caravan gates
+  tiles[25][18] = 'stone';
+  tiles[25][19] = 'stone';
+  tiles[12][37] = 'stone';
+  tiles[13][37] = 'stone';
+
+  return {
+    map: {
+      id: 'oasis_haven',
+      name: 'Sunspire Oasis',
+      subtitle: 'Era 4 Safe Caravan Hub • Caravanserai Vault, Tier 3 Sunforge, Spice Hall & 8-Player Raid Staging',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 18,
+      spawnY: 14,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_oasis_healer',
+          name: 'Oasis Healer Amara',
+          role: 'healer',
+          x: 14,
+          y: 12,
+          sprite: 'npc_healer',
+          dialogue:
+            'Drink deep from the cool spring, traveler. I soothe sun-scorch and sandstorm wounds for every soul marching toward the Sunspire Vault.'
+        },
+        {
+          id: 'npc_oasis_raid_herald',
+          name: 'Sun-Herald Tariq',
+          role: 'pq_guide',
+          x: 23,
+          y: 12,
+          sprite: 'npc_pq',
+          dialogue:
+            'Muster up to 8 guildmates or party allies! Speak with me to launch the Sunspire Vault 8-Player Guild Raid (Lv.75–80) or the Sunlit Temple PQ.'
+        },
+        {
+          id: 'npc_oasis_scout_nadia',
+          name: 'Dune Scout Nadia',
+          role: 'explorer',
+          x: 19,
+          y: 17,
+          sprite: 'npc_instructor_ranger',
+          dialogue:
+            'The Dune Caravan Road east of the palms is crawling with brigands and awakened sandstone automatons. Check your waterskins before riding out.'
+        },
+        {
+          id: 'board_oasis_haven',
+          name: 'Sunspire Oasis Caravan Board',
+          role: 'quest_board',
+          x: 11,
+          y: 15,
+          sprite: 'quest_board',
+          dialogue:
+            'Era 4 Sunspire Oasis Caravan Board — daily desert bounties, obelisk surveys, and Sunspire raid supply contracts.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'campfire_oasis_haven',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Oasis Caravan Hearth',
+          x: 8,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'cauldron_oasis_haven',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Oasis Spice Cauldron',
+          x: 13,
+          y: 3,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'altar_oasis_haven',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Oasis Starloom Sun-Altar',
+          x: 23,
+          y: 3,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'farm_oasis_terrace',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Sunspire Saffron Terrace (Lv.62)',
+          x: 4,
+          y: 8,
+          reqLevel: 62,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_oasis_stables',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Sunspire Camel Stables (Lv.64)',
+          x: 33,
+          y: 7,
+          reqLevel: 64,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_oasis_1',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Sunspire Palm Circuit I (Lv.62 • 1/3)',
+          x: 8,
+          y: 20,
+          reqLevel: 62,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_oasis_2',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Sunspire Palm Circuit II (Lv.62 • 2/3)',
+          x: 22,
+          y: 20,
+          reqLevel: 62,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_oasis_3',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Sunspire Palm Circuit III (Lv.62 • 3/3)',
+          x: 31,
+          y: 18,
+          reqLevel: 62,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        makeTreeNode('tree_oasis_elder_nw', 'elderwood_tree', 3, 3),
+        makeTreeNode('tree_oasis_elder_ne', 'elderwood_tree', 34, 3),
+        makeTreeNode('tree_oasis_ashen_sw', 'ashen_tree', 3, 21),
+        makeTreeNode('tree_oasis_ashen_se', 'ashen_tree', 34, 21)
+      ],
+      portals: [
+        {
+          id: 'portal_oasis_dunes',
+          x: 18,
+          y: 24,
+          label: 'Sunscorched Dunes (Lv. 61–67)',
+          targetZoneId: 'sunscorched_dunes',
+          targetX: 13,
+          targetY: 2,
+          rect: { minX: 17.9, maxX: 20.1, minY: 25.1, maxY: 26 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_oasis_caravan',
+          x: 36,
+          y: 12,
+          label: 'Dune Caravan Road (Lv. 65–70)',
+          targetZoneId: 'dune_caravan_road',
+          targetX: 2,
+          targetY: 12,
+          rect: { minX: 37.1, maxX: 38, minY: 11.9, maxY: 14.1 },
+          edge: 'east',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_oasis_caravanserai',
+          x: 8,
+          y: 6,
+          label: 'Sunspire Caravanserai & Vault',
+          targetZoneId: 'oasis_caravanserai',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 7.4, maxX: 8.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_oasis_sunforge',
+          x: 18,
+          y: 6,
+          label: 'Oasis Sunforge',
+          targetZoneId: 'oasis_sunforge',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 17.4, maxX: 18.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_oasis_spice_hall',
+          x: 28,
+          y: 6,
+          label: 'Oasis Spice Hall & Provisions',
+          targetZoneId: 'oasis_spice_hall',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 27.4, maxX: 28.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
+function buildDuneCaravanRoad(): ZoneBlueprint {
+  const w = 38;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'sand', 'wall');
+
+  // Sweeping sandstone trade aqueduct highway connecting Oasis Haven (W), Mirage Canyon (S), and Sunken Obelisk Basin (E)
+  paintWindingPath(tiles, [
+    [0, 12],
+    [10, 12],
+    [19, 11],
+    [28, 12],
+    [37, 12]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [18, 12],
+    [18, 23]
+  ], 2, 'path');
+  paintOrganicEllipse(tiles, 10.0, 5.5, 3.2, 2.0, 'stone');
+  paintOrganicEllipse(tiles, 25.0, 16.0, 2.2, 1.5, 'water'); // Aqueduct catch-basin spring
+
+  // Sandstone aqueduct pillars for tactical kiting
+  tiles[7][14] = 'wall';
+  tiles[7][24] = 'wall';
+  tiles[16][12] = 'wall';
+  tiles[16][30] = 'wall';
+
+  // Open west (Sunspire Oasis), south (Mirage Canyon), and east (Sunken Obelisk Basin) passes
+  tiles[12][0] = 'sand';
+  tiles[13][0] = 'sand';
+  tiles[23][18] = 'sand';
+  tiles[23][19] = 'sand';
+  tiles[12][37] = 'sand';
+  tiles[13][37] = 'sand';
+
+  return {
+    map: {
+      id: 'dune_caravan_road',
+      name: 'Dune Caravan Road',
+      subtitle: 'Era 4 Trade Aqueduct • Lv. 65–70 Caravan Brigands, Sandstone Automatons & Flameweavers',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 12,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_caravan_master_rashid',
+          name: 'Caravan Master Rashid',
+          role: 'explorer',
+          x: 10,
+          y: 5,
+          sprite: 'npc_merchant',
+          dialogue:
+            'Brigands smashed two axle-carts along the aqueduct span at dawn—and worse, their torches woke the old Sandstone Automatons buried beneath the arches!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'wayfare_aqueduct_span',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Aqueduct Span Leap (Lv.68)',
+          x: 19,
+          y: 9,
+          reqLevel: 68,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_caravan_spring',
+          kind: 'fishing_spot',
+          tierId: 'oasis_fish',
+          name: 'Aqueduct Basin Spring (Lv.5 • Fly)',
+          x: 25,
+          y: 15,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'herb_saffron_caravan_1',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Caravan Saffron Patch (Lv.7)',
+          x: 6,
+          y: 18,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_saffron_caravan_2',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Caravan Saffron Patch (Lv.7)',
+          x: 31,
+          y: 5,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'ore_mithril_caravan_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Aqueduct Mithril Vein (Lv.30)',
+          x: 16,
+          y: 4,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'ore_starlight_caravan_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Sun-Baked Starlight Seam (Lv.65)',
+          x: 33,
+          y: 18,
+          reqLevel: 65,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'essence_caravan_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Aqueduct Astral Pillar (Lv.60)',
+          x: 5,
+          y: 5,
+          reqLevel: 60,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_caravan_oasis',
+          x: 1,
+          y: 12,
+          label: 'Sunspire Oasis (Safe Hub)',
+          targetZoneId: 'oasis_haven',
+          targetX: 35,
+          targetY: 12,
+          rect: { minX: 0, maxX: 0.9, minY: 11.9, maxY: 14.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_caravan_mirage',
+          x: 18,
+          y: 22,
+          label: 'Mirage Canyon (Lv. 71–76)',
+          targetZoneId: 'mirage_canyon',
+          targetX: 14,
+          targetY: 2,
+          rect: { minX: 17.9, maxX: 20.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_caravan_obelisk',
+          x: 36,
+          y: 12,
+          label: 'Sunken Obelisk Basin (Lv. 73–78)',
+          targetZoneId: 'sunken_obelisk_basin',
+          targetX: 2,
+          targetY: 12,
+          rect: { minX: 37.1, maxX: 38, minY: 11.9, maxY: 14.1 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'caravan_brigand', x: 8, y: 15 },
+      { templateId: 'caravan_brigand', x: 15, y: 18 },
+      { templateId: 'caravan_brigand', x: 22, y: 6 },
+      { templateId: 'sandstone_automaton', x: 14, y: 10 },
+      { templateId: 'sandstone_automaton', x: 26, y: 9 },
+      { templateId: 'sandstone_automaton', x: 29, y: 18 },
+      { templateId: 'dune_flameweaver', x: 21, y: 19 },
+      { templateId: 'dune_flameweaver', x: 31, y: 10 },
+      { templateId: 'dune_flameweaver', x: 34, y: 14 }
+    ]
+  };
+}
+
 function buildMirageCanyon(): ZoneBlueprint {
   const w = 28;
   const h = 20;
@@ -8293,10 +8790,15 @@ function buildMirageCanyon(): ZoneBlueprint {
 
   // Subtle meandering red-sand canyon trail & organic mirage desert spring (open badlands dunes!)
   paintWindingPath(tiles, [
-    [1, 9],
+    [0, 9],
     [8, 10],
     [15, 9],
-    [22, 10]
+    [22, 10],
+    [27, 9]
+  ], 1, 'path');
+  paintWindingPath(tiles, [
+    [14, 0],
+    [14, 9]
   ], 1, 'path');
   paintOrganicEllipse(tiles, 5.5, 14.0, 2.1, 1.5, 'water'); // Desert mirage spring
 
@@ -8306,22 +8808,37 @@ function buildMirageCanyon(): ZoneBlueprint {
   tiles[14][18] = 'wall';
   tiles[14][19] = 'wall';
 
-  // Open west pass back to Sunscorched Dunes
+  // Open west (Sunscorched Dunes), north (Dune Caravan Road), and east (Sunspire Approaches) passes
   tiles[9][0] = 'sand';
   tiles[10][0] = 'sand';
+  tiles[0][13] = 'sand';
+  tiles[0][14] = 'sand';
+  tiles[9][27] = 'sand';
+  tiles[10][27] = 'sand';
 
   return {
     map: {
       id: 'mirage_canyon',
       name: 'Mirage Canyon',
-      subtitle: 'Era 4 Red-Sand Badlands • Lv. 71–80 Mirage Stalkers & Sand Djinns',
+      subtitle: 'Era 4 Red-Sand Badlands • Lv. 71–76 Canyon Wyverns, Mirage Sirens, Stalkers & Cistern Lair',
       width: w,
       height: h,
       isSafeZone: false,
       spawnX: 2,
       spawnY: 9,
       tiles,
-      npcs: [],
+      npcs: [
+        {
+          id: 'npc_mirage_surveyor_leila',
+          name: 'Mirage Surveyor Leila',
+          role: 'explorer',
+          x: 10,
+          y: 4,
+          sprite: 'npc_librarian',
+          dialogue:
+            'Look closely at the heat-haze over the red cliffs—the Mirage Sirens bend light through buried prism-lenses to lure caravans straight into the Sunken Mirage Cistern!'
+        }
+      ],
       resourceNodes: [
         {
           id: 'herb_saffron_mirage_1',
@@ -8329,7 +8846,7 @@ function buildMirageCanyon(): ZoneBlueprint {
           tierId: 'saffron_patch',
           name: 'Desert Saffron Blossom (Lv.7)',
           x: 23,
-          y: 15,
+          y: 14,
           reqLevel: 7,
           hp: 1,
           maxHp: 1,
@@ -8368,24 +8885,444 @@ function buildMirageCanyon(): ZoneBlueprint {
           id: 'portal_mirage_dunes',
           x: 1,
           y: 9,
-          label: 'Sunscorched Dunes (Lv. 61–70)',
+          label: 'Sunscorched Dunes (Lv. 61–67)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 25,
           targetY: 9,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
+        },
+        {
+          id: 'portal_mirage_caravan',
+          x: 14,
+          y: 1,
+          label: 'Dune Caravan Road (Lv. 65–70)',
+          targetZoneId: 'dune_caravan_road',
+          targetX: 18,
+          targetY: 21,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_mirage_sunspire',
+          x: 26,
+          y: 9,
+          label: 'Sunspire Approaches (Lv. 76–80)',
+          targetZoneId: 'sunspire_approaches',
+          targetX: 2,
+          targetY: 12,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_mirage_cistern',
+          x: 22,
+          y: 17,
+          label: 'Sunken Mirage Cistern (Lv. 72–75 Lair)',
+          targetZoneId: 'lair_mirage_cistern',
+          targetX: 11,
+          targetY: 13,
+          rect: { minX: 21.6, maxX: 23.2, minY: 16.6, maxY: 17.7 },
+          style: 'lair'
         }
       ]
     },
     spawns: [
-      // Focused 2-type canyon roster (4 melee vs 2 ranged)
-      { templateId: 'mirage_stalker', x: 8, y: 6 },
-      { templateId: 'mirage_stalker', x: 19, y: 6 },
-      { templateId: 'mirage_stalker', x: 10, y: 14 },
-      { templateId: 'mirage_stalker', x: 20, y: 13 },
-      { templateId: 'sand_djinn', x: 15, y: 11 },
-      { templateId: 'sand_djinn', x: 23, y: 9 }
+      // Era 4 Red-Sand Canyon roster (Lv.72–76)
+      { templateId: 'canyon_wyvern', x: 7, y: 6 },
+      { templateId: 'canyon_wyvern', x: 19, y: 6 },
+      { templateId: 'mirage_siren', x: 10, y: 14 },
+      { templateId: 'mirage_siren', x: 20, y: 12 },
+      { templateId: 'mirage_stalker', x: 15, y: 11 },
+      { templateId: 'mirage_stalker', x: 23, y: 8 },
+      { templateId: 'mirage_stalker', x: 14, y: 16 }
+    ]
+  };
+}
+
+function buildSunkenObeliskBasin(): ZoneBlueprint {
+  const w = 38;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'sand', 'wall');
+
+  // Sunken solar amphitheater with stone obelisk court in the center
+  paintOrganicEllipse(tiles, 19.0, 11.5, 8.5, 5.2, 'stone');
+  paintOrganicEllipse(tiles, 19.0, 11.5, 4.2, 2.5, 'floor_sanctum');
+  paintWindingPath(tiles, [
+    [0, 12],
+    [10, 12],
+    [19, 12]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [18, 12],
+    [18, 23]
+  ], 2, 'path');
+
+  // Four ruined solar obelisk plinths framing the court
+  tiles[6][12] = 'wall';
+  tiles[6][26] = 'wall';
+  tiles[16][12] = 'wall';
+  tiles[16][26] = 'wall';
+
+  // Open west (Dune Caravan Road) and south (Sunspire Approaches) passes
+  tiles[12][0] = 'sand';
+  tiles[13][0] = 'sand';
+  tiles[23][18] = 'sand';
+  tiles[23][19] = 'sand';
+
+  return {
+    map: {
+      id: 'sunken_obelisk_basin',
+      name: 'Sunken Obelisk Basin',
+      subtitle: 'Era 4 Buried Solar Ruins • Lv. 73–78 Obelisk Sentinels, Solar Acolytes & Sandstorm Elementals',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 12,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_obelisk_scholar_farid',
+          name: 'Obelisk Scholar Farid',
+          role: 'explorer',
+          x: 9,
+          y: 5,
+          sprite: 'npc_librarian',
+          dialogue:
+            'These sunken monoliths align directly with the Fourth Starloom Anchor inside the Sunspire Pyramid south of here. Watch out for the Pharaoh Crypt steps in the southeast!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'altar_obelisk_basin',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Sunken Solar Starloom Altar',
+          x: 19,
+          y: 11,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'essence_obelisk_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Solar Monolith Essence (Lv.60)',
+          x: 14,
+          y: 11,
+          reqLevel: 60,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'essence_obelisk_2',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Solar Monolith Essence (Lv.60)',
+          x: 24,
+          y: 11,
+          reqLevel: 60,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_starlight_obelisk_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Basin Starlight Vein (Lv.65)',
+          x: 6,
+          y: 17,
+          reqLevel: 65,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'ore_starlight_obelisk_2',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Basin Starlight Vein (Lv.65)',
+          x: 33,
+          y: 6,
+          reqLevel: 65,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'ore_mithril_obelisk_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Obelisk Mithril Lode (Lv.30)',
+          x: 33,
+          y: 12,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_saffron_obelisk_1',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Golden Saffron Tuft (Lv.7)',
+          x: 12,
+          y: 19,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_saffron_obelisk_2',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Golden Saffron Tuft (Lv.7)',
+          x: 28,
+          y: 5,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_obelisk_caravan',
+          x: 1,
+          y: 12,
+          label: 'Dune Caravan Road (Lv. 65–70)',
+          targetZoneId: 'dune_caravan_road',
+          targetX: 35,
+          targetY: 12,
+          rect: { minX: 0, maxX: 0.9, minY: 11.9, maxY: 14.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_obelisk_sunspire',
+          x: 18,
+          y: 22,
+          label: 'Sunspire Approaches (Lv. 76–80)',
+          targetZoneId: 'sunspire_approaches',
+          targetX: 18,
+          targetY: 2,
+          rect: { minX: 17.9, maxX: 20.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_sunspire_crypt',
+          x: 30,
+          y: 18,
+          label: 'Sunspire Pharaoh Crypt (Lv. 75–78 Lair)',
+          targetZoneId: 'lair_sunspire_crypt',
+          targetX: 11,
+          targetY: 13,
+          rect: { minX: 29.6, maxX: 31.2, minY: 17.6, maxY: 18.7 },
+          style: 'lair'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'obelisk_sentinel', x: 10, y: 15 },
+      { templateId: 'obelisk_sentinel', x: 19, y: 6 },
+      { templateId: 'obelisk_sentinel', x: 27, y: 10 },
+      { templateId: 'solar_acolyte', x: 15, y: 17 },
+      { templateId: 'solar_acolyte', x: 23, y: 16 },
+      { templateId: 'solar_acolyte', x: 24, y: 6 },
+      { templateId: 'sandstorm_elemental', x: 8, y: 9 },
+      { templateId: 'sandstorm_elemental', x: 30, y: 13 },
+      { templateId: 'sandstorm_elemental', x: 21, y: 19 }
+    ]
+  };
+}
+
+function buildSunspireApproaches(): ZoneBlueprint {
+  const w = 38;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'sand', 'wall');
+
+  // Grand ceremonial pyramid causeway leading toward the golden Sunspire Vault Raid Gate
+  paintRect(tiles, 15, 3, 22, 19, 'stone');
+  paintRect(tiles, 16, 4, 21, 10, 'floor_sanctum');
+  paintWindingPath(tiles, [
+    [0, 12],
+    [15, 12]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [18, 0],
+    [18, 4]
+  ], 2, 'stone');
+
+  // Twin ceremonial jackal obelisk pylons flanking the pyramid causeway
+  tiles[8][12] = 'wall';
+  tiles[8][25] = 'wall';
+  tiles[15][12] = 'wall';
+  tiles[15][25] = 'wall';
+
+  // Open west (Mirage Canyon) and north (Sunken Obelisk Basin) approaches
+  tiles[12][0] = 'sand';
+  tiles[13][0] = 'sand';
+  tiles[0][18] = 'stone';
+  tiles[0][19] = 'stone';
+
+  return {
+    map: {
+      id: 'sunspire_approaches',
+      name: 'Sunspire Approaches',
+      subtitle: 'Era 4 Pyramid Causeway • Lv. 76–80 Anubis Guards, Pyromancers & 8-Player Sunspire Raid Gate',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 12,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_sunspire_raid_herald',
+          name: 'Pyramid Warden Kadir',
+          role: 'pq_guide',
+          x: 18,
+          y: 5,
+          sprite: 'npc_pq',
+          dialogue:
+            'Beyond these gilded doors lies the Sunspire Vault—an 8-Player Guild Raid (Lv.75–80) guarded by Solar Sentinel Khepri and Archon Solarius! Rally your company and speak with me to breach the Vault.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'ore_starlight_sunspire_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Sunspire Starlight Seam (Lv.65)',
+          x: 7,
+          y: 5,
+          reqLevel: 65,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'ore_starlight_sunspire_2',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Sunspire Starlight Seam (Lv.65)',
+          x: 31,
+          y: 5,
+          reqLevel: 65,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'essence_sunspire_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Causeway Astral Pillar (Lv.60)',
+          x: 8,
+          y: 18,
+          reqLevel: 60,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'essence_sunspire_2',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Causeway Astral Pillar (Lv.60)',
+          x: 30,
+          y: 18,
+          reqLevel: 60,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'herb_saffron_sunspire_1',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Sunspire Saffron Tuft (Lv.7)',
+          x: 13,
+          y: 19,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_saffron_sunspire_2',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Sunspire Saffron Tuft (Lv.7)',
+          x: 25,
+          y: 19,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_sunspire_mirage',
+          x: 1,
+          y: 12,
+          label: 'Mirage Canyon (Lv. 71–76)',
+          targetZoneId: 'mirage_canyon',
+          targetX: 25,
+          targetY: 9,
+          rect: { minX: 0, maxX: 0.9, minY: 11.9, maxY: 14.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_sunspire_obelisk',
+          x: 18,
+          y: 1,
+          label: 'Sunken Obelisk Basin (Lv. 73–78)',
+          targetZoneId: 'sunken_obelisk_basin',
+          targetX: 18,
+          targetY: 21,
+          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'sandstorm_elemental', x: 7, y: 10 },
+      { templateId: 'sandstorm_elemental', x: 10, y: 16 },
+      { templateId: 'sandstorm_elemental', x: 28, y: 9 },
+      { templateId: 'sunspire_anubis_guard', x: 15, y: 11 },
+      { templateId: 'sunspire_anubis_guard', x: 22, y: 11 },
+      { templateId: 'sunspire_anubis_guard', x: 18, y: 17 },
+      { templateId: 'sunspire_pyromancer', x: 27, y: 15 },
+      { templateId: 'sunspire_pyromancer', x: 32, y: 12 },
+      { templateId: 'sunspire_pyromancer', x: 14, y: 14 }
     ]
   };
 }
@@ -11057,6 +11994,315 @@ function buildLairAshReliquary(): ZoneBlueprint {
   });
 }
 
+function buildOasisCaravanseraiInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'oasis_caravanserai',
+    'Sunspire Caravanserai & Vault',
+    'Era 4 Oasis Vault & Starloom Archive • Speak with Vaultkeeper Yasmin or Archivist Samir',
+    18,
+    14,
+    'sand',
+    8,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 6, 9, 12, 'bridge');
+      paintRect(tiles, 3, 2, 14, 5, 'floor_sanctum');
+    },
+    [
+      {
+        id: 'npc_oasis_banker',
+        name: 'Vaultkeeper Yasmin',
+        role: 'banker',
+        x: 6,
+        y: 4,
+        sprite: 'npc_banker',
+        dialogue:
+          'Sunspire’s cooled sandstone vault connects seamlessly to Valenhold’s Royal Bank! Stash your Sunspire Raid Cores, Saffron, and Starlight Ore before stepping into the red-sand canyons.'
+      },
+      {
+        id: 'npc_oasis_archivist',
+        name: 'Archivist Samir',
+        role: 'librarian',
+        x: 11,
+        y: 4,
+        sprite: 'npc_librarian',
+        dialogue:
+          'These gilded papyri chart the Fourth Starloom Anchor beneath the Sunspire Pyramid. Consult the Bestiary or ask me about the ancient desert dynasties.'
+      }
+    ],
+    [],
+    { zoneId: 'oasis_haven', label: 'Exit to Sunspire Oasis' }
+  );
+}
+
+function buildOasisSunforgeInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'oasis_sunforge',
+    'Oasis Sunforge',
+    'Era 4 Master Foundry (Tier 3) • Sunsteel Smelting, Raid Masterwork Weapons & Gear Tempering',
+    18,
+    14,
+    'stone',
+    18,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 8, 9, 12, 'bridge');
+      paintRect(tiles, 3, 3, 6, 7, 'sand');
+    },
+    [
+      {
+        id: 'npc_oasis_smith',
+        name: 'Sun-Smith Khalil',
+        role: 'blacksmith',
+        x: 5,
+        y: 5,
+        sprite: 'npc_blacksmith',
+        dialogue:
+          'Desert sunfire focused through crystal mirrors tempers Sunsteel better than any bellows! Bring me Starlight Ore or Hearts of the Sunspire Archon—my Tier 3 Sunforge forges weapons up to Lv.200.'
+      }
+    ],
+    [
+      {
+        id: 'anvil_oasis_sunforge',
+        kind: 'anvil',
+        tierId: 'foundry_t3',
+        name: "Khalil's Oasis Sunforge (Tier 3)",
+        x: 11,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ],
+    { zoneId: 'oasis_haven', label: 'Exit to Sunspire Oasis' }
+  );
+}
+
+function buildOasisSpiceHallInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'oasis_spice_hall',
+    'Oasis Spice Hall & Provisions',
+    'Era 4 Grand Kitchen (Tier 3) & Caravan Provisioner • Spiced Tagines, Raid Feasts & Supplies',
+    18,
+    14,
+    'sand',
+    28,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 8, 9, 12, 'bridge');
+      paintRect(tiles, 3, 2, 14, 5, 'stone');
+    },
+    [
+      {
+        id: 'npc_oasis_chef',
+        name: 'Spice-Chef Layla',
+        role: 'merchant',
+        x: 5,
+        y: 5,
+        sprite: 'npc_merchant',
+        dialogue:
+          'Saffron, roasted oasis koi, and simmering clay-pot tagines! Stock up on caravan potions or cook your Sunspire Raid Feasts at my Tier 3 Spice Hall Kitchen.'
+      }
+    ],
+    [
+      {
+        id: 'kitchen_oasis_spice_hall',
+        kind: 'campfire',
+        tierId: 'kitchen_t3',
+        name: "Layla's Spice Hall Kitchen (Tier 3)",
+        x: 12,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ],
+    { zoneId: 'oasis_haven', label: 'Exit to Sunspire Oasis' }
+  );
+}
+
+function buildLairScarabVault(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_scarab_vault',
+    name: 'Buried Scarab Vault',
+    subtitle: 'Hidden Dune Catacomb • Lv. 63–66 Sun Scarabs, Dune Scorpions & Scarab Broodmother',
+    w: 22,
+    h: 16,
+    floorTile: 'sand',
+    exitFloorTile: 'stone',
+    parentZoneId: 'sunscorched_dunes',
+    parentLabel: 'Sunscorched Dunes',
+    exitX: 19,
+    exitY: 17,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'stone');
+      tiles[5][6] = 'wall';
+      tiles[5][15] = 'wall';
+      tiles[10][6] = 'wall';
+      tiles[10][15] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'ore_scarab_vault_mithril',
+        kind: 'ore_vein',
+        tierId: 'mithril_vein',
+        name: 'Vault Mithril Seam (Lv.30)',
+        x: 4,
+        y: 4,
+        reqLevel: 30,
+        hp: 5,
+        maxHp: 5,
+        depletedUntil: 0,
+        respawnMs: 22_000
+      },
+      {
+        id: 'herb_scarab_vault_saffron',
+        kind: 'herb_patch',
+        tierId: 'saffron_patch',
+        name: 'Vault Saffron Bloom (Lv.7)',
+        x: 17,
+        y: 11,
+        reqLevel: 7,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 22_000
+      }
+    ],
+    spawns: [
+      { templateId: 'dune_scorpion', x: 7, y: 9 },
+      { templateId: 'dune_scorpion', x: 14, y: 9 },
+      { templateId: 'sun_scarab', x: 8, y: 5 },
+      { templateId: 'sun_scarab', x: 13, y: 5 },
+      { templateId: 'sun_scarab', x: 11, y: 10 },
+      { templateId: 'scarab_broodmother', x: 11, y: 4 }
+    ]
+  });
+}
+
+function buildLairMirageCistern(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_mirage_cistern',
+    name: 'Sunken Mirage Cistern',
+    subtitle: 'Hidden Canyon Reservoir • Lv. 72–75 Mirage Sirens, Canyon Wyverns & Cistern Leviathan',
+    w: 22,
+    h: 16,
+    floorTile: 'stone',
+    exitFloorTile: 'sand',
+    parentZoneId: 'mirage_canyon',
+    parentLabel: 'Mirage Canyon',
+    exitX: 18,
+    exitY: 17,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'floor_sanctum');
+      tiles[5][6] = 'wall';
+      tiles[5][15] = 'wall';
+      tiles[10][6] = 'wall';
+      tiles[10][15] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'ore_mirage_cistern_starlight',
+        kind: 'ore_vein',
+        tierId: 'starlight_vein',
+        name: 'Cistern Starlight Seam (Lv.65)',
+        x: 4,
+        y: 4,
+        reqLevel: 65,
+        hp: 5,
+        maxHp: 5,
+        depletedUntil: 0,
+        respawnMs: 28_000
+      },
+      {
+        id: 'essence_mirage_cistern_pure',
+        kind: 'rune_essence_rock',
+        tierId: 'pure_essence_rock',
+        name: 'Cistern Prism Monolith (Lv.60)',
+        x: 17,
+        y: 11,
+        reqLevel: 60,
+        hp: 2,
+        maxHp: 2,
+        depletedUntil: 0,
+        respawnMs: 18_000
+      }
+    ],
+    spawns: [
+      { templateId: 'canyon_wyvern', x: 7, y: 9 },
+      { templateId: 'canyon_wyvern', x: 14, y: 9 },
+      { templateId: 'mirage_siren', x: 8, y: 5 },
+      { templateId: 'mirage_siren', x: 13, y: 5 },
+      { templateId: 'mirage_siren', x: 11, y: 10 },
+      { templateId: 'cistern_leviathan', x: 11, y: 4 }
+    ]
+  });
+}
+
+function buildLairSunspireCrypt(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_sunspire_crypt',
+    name: 'Sunspire Pharaoh Crypt',
+    subtitle: 'Hidden Obelisk Undercroft • Lv. 75–78 Obelisk Sentinels, Anubis Guards & Crypt Pharaoh Shade',
+    w: 22,
+    h: 16,
+    floorTile: 'floor_sanctum',
+    exitFloorTile: 'stone',
+    parentZoneId: 'sunken_obelisk_basin',
+    parentLabel: 'Sunken Obelisk Basin',
+    exitX: 26,
+    exitY: 18,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'stone');
+      paintRect(tiles, 9, 3, 12, 13, 'floor_sanctum');
+      tiles[5][6] = 'wall';
+      tiles[5][15] = 'wall';
+      tiles[10][6] = 'wall';
+      tiles[10][15] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'essence_sunspire_crypt_pure',
+        kind: 'rune_essence_rock',
+        tierId: 'pure_essence_rock',
+        name: 'Crypt Astral Monolith (Lv.60)',
+        x: 4,
+        y: 4,
+        reqLevel: 60,
+        hp: 2,
+        maxHp: 2,
+        depletedUntil: 0,
+        respawnMs: 18_000
+      },
+      {
+        id: 'ore_sunspire_crypt_starlight',
+        kind: 'ore_vein',
+        tierId: 'starlight_vein',
+        name: 'Crypt Starlight Vein (Lv.65)',
+        x: 17,
+        y: 11,
+        reqLevel: 65,
+        hp: 5,
+        maxHp: 5,
+        depletedUntil: 0,
+        respawnMs: 28_000
+      }
+    ],
+    spawns: [
+      { templateId: 'obelisk_sentinel', x: 7, y: 9 },
+      { templateId: 'obelisk_sentinel', x: 14, y: 9 },
+      { templateId: 'sunspire_anubis_guard', x: 8, y: 5 },
+      { templateId: 'sunspire_anubis_guard', x: 13, y: 5 },
+      { templateId: 'sunspire_anubis_guard', x: 11, y: 10 },
+      { templateId: 'crypt_pharaoh_shade', x: 11, y: 4 }
+    ]
+  });
+}
+
 export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialIsland();
 export const TUTORIAL_GROVE_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialGrove();
 export const TUTORIAL_RUINS_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialRuins();
@@ -11090,7 +12336,10 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ 
   frontier_outpost_tavern: buildFrontierOutpostTavernInterior(),
   vanguard_command_hall: buildVanguardCommandHallInterior(),
   vanguard_foundry: buildVanguardFoundryInterior(),
-  vanguard_mess_hall: buildVanguardMessHallInterior()
+  vanguard_mess_hall: buildVanguardMessHallInterior(),
+  oasis_caravanserai: buildOasisCaravanseraiInterior(),
+  oasis_sunforge: buildOasisSunforgeInterior(),
+  oasis_spice_hall: buildOasisSpiceHallInterior()
 });
 
 export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({
@@ -11106,7 +12355,10 @@ export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ sync
   lair_bone_reliquary: buildLairBoneReliquary(),
   lair_cinder_vault: buildLairCinderVault(),
   lair_slag_kiln: buildLairSlagKiln(),
-  lair_ash_reliquary: buildLairAshReliquary()
+  lair_ash_reliquary: buildLairAshReliquary(),
+  lair_scarab_vault: buildLairScarabVault(),
+  lair_mirage_cistern: buildLairMirageCistern(),
+  lair_sunspire_crypt: buildLairSunspireCrypt()
 });
 
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({
@@ -11138,7 +12390,11 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/
   slag_trenches: buildSlagTrenches(),
   ashen_citadel: buildAshenCitadel(),
   sunscorched_dunes: buildSunscorchedDunes(),
+  oasis_haven: buildOasisHaven(),
+  dune_caravan_road: buildDuneCaravanRoad(),
   mirage_canyon: buildMirageCanyon(),
+  sunken_obelisk_basin: buildSunkenObeliskBasin(),
+  sunspire_approaches: buildSunspireApproaches(),
   frostpeak_summit: buildFrostpeakSummit(),
   glacier_ridge: buildGlacierRidge(),
   obsidian_caldera: buildObsidianCaldera(),
@@ -12111,6 +13367,278 @@ export function createAshenRaidStageMap(
       id: zoneId,
       name: 'Ash-Vault Raid Treasury (6/6)',
       subtitle: 'Ashen Citadel Guild Raid (8P) • 60s Raid Bonus Treasury',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      isInstance: true,
+      spawnX: 13,
+      spawnY: 15,
+      tiles,
+      npcs: [],
+      portals: [makeExitPortal(w, h)],
+      obelisks: []
+    },
+    spawns: []
+  };
+}
+
+/**
+ * Builds one of the 6 strictly one-way connected chambers of Lutik's second 8-Player Multi-Party Guild Raid:
+ * Sunspire Vault Guild Raid (Lv.75–80). Each stage `0..4` has a sealed North Solar Gate that unbars upon
+ * clearing its raid encounter, culminating in the 60s Gilded Sunspire Treasury!
+ */
+export function createSunspireRaidStageMap(
+  stageIndex: number,
+  zoneId: string,
+  nextZoneId: string | null,
+  nextRoomLabel?: string
+): ZoneBlueprint {
+  const makeNorthPortal = (
+    x: number,
+    targetZoneId: string,
+    targetX: number,
+    targetY: number,
+    lockedHint: string,
+    label?: string
+  ): PortalState => ({
+    id: 'portal_pq_next',
+    x,
+    y: 1,
+    label: label ?? (nextRoomLabel ? `Advance → ${nextRoomLabel}` : 'Advance to Next Raid Chamber →'),
+    targetZoneId,
+    targetX,
+    targetY,
+    rect: { minX: x - 1.45, maxX: x + 1.45, minY: 0.65, maxY: 2.25 },
+    edge: 'north',
+    style: 'orb',
+    locked: true,
+    lockedHint
+  });
+
+  const makeExitPortal = (w: number, h: number): PortalState => ({
+    id: 'portal_pq_exit',
+    x: Math.floor(w / 2),
+    y: h - 2,
+    label: 'Return to Sunspire Oasis',
+    targetZoneId: 'oasis_haven',
+    targetX: 19,
+    targetY: 12,
+    rect: { minX: Math.floor(w / 2) - 1.2, maxX: Math.floor(w / 2) + 1.2, minY: h - 1.9, maxY: h - 0.9 },
+    edge: 'south',
+    style: 'path'
+  });
+
+  // Stage 0: Sunspire Outer Colonnade (1/6) — 8-Player Raid Vanguard Breach
+  if (stageIndex === 0) {
+    const w = 26;
+    const h = 18;
+    const tiles = makeGrid(w, h, 'sand', 'wall');
+    paintRect(tiles, 10, 1, 15, 16, 'floor_sanctum');
+    paintRect(tiles, 3, 4, 9, 13, 'stone');
+    paintRect(tiles, 16, 4, 22, 13, 'stone');
+    tiles[6][7] = 'wall';
+    tiles[6][18] = 'wall';
+    tiles[12][7] = 'wall';
+    tiles[12][18] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Sunspire Outer Colonnade (1/6)',
+        subtitle: 'Sunspire Vault Guild Raid (8P) • Chamber 1 Breach',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 15,
+        tiles,
+        npcs: [],
+        portals: [
+          makeExitPortal(w, h),
+          ...(nextZoneId
+            ? [makeNorthPortal(13, nextZoneId, 13, 15, 'Defeat 12 Anubis Colonnade Defenders to unseal the Hall of Solar Urns!')]
+            : [])
+        ],
+        obelisks: []
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 1: Hall of Solar Urns (2/6) — Crack 8 Solar Urn Reliquaries (5 Solar Seal Keys, 3 Ambush Traps)
+  if (stageIndex === 1) {
+    const w = 26;
+    const h = 18;
+    const tiles = makeGrid(w, h, 'stone', 'wall');
+    paintRect(tiles, 10, 1, 15, 16, 'floor_sanctum');
+    paintRect(tiles, 2, 2, 9, 7, 'sand');
+    paintRect(tiles, 16, 2, 23, 7, 'sand');
+    paintRect(tiles, 2, 9, 9, 15, 'sand');
+    paintRect(tiles, 16, 9, 23, 15, 'sand');
+    tiles[5][9] = 'wall';
+    tiles[5][16] = 'wall';
+    tiles[11][9] = 'wall';
+    tiles[11][16] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Hall of Solar Urns (2/6)',
+        subtitle: 'Sunspire Vault Guild Raid (8P) • Chamber 2 Seal Hunt',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 15,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 14, 15, 'Recover 5 Solar Seal Keys from the gilded Solar Urns!')]
+          : [],
+        obelisks: [
+          { id: 'reliquary_1', x: 4, y: 4, activated: false, label: 'Solar Urn #1', kind: 'reliquary', badge: '1' },
+          { id: 'reliquary_2', x: 7, y: 4, activated: false, label: 'Solar Urn #2', kind: 'reliquary', badge: '2' },
+          { id: 'reliquary_3', x: 18, y: 4, activated: false, label: 'Solar Urn #3', kind: 'reliquary', badge: '3' },
+          { id: 'reliquary_4', x: 21, y: 4, activated: false, label: 'Solar Urn #4', kind: 'reliquary', badge: '4' },
+          { id: 'reliquary_5', x: 4, y: 12, activated: false, label: 'Solar Urn #5', kind: 'reliquary', badge: '5' },
+          { id: 'reliquary_6', x: 7, y: 12, activated: false, label: 'Solar Urn #6', kind: 'reliquary', badge: '6' },
+          { id: 'reliquary_7', x: 18, y: 12, activated: false, label: 'Solar Urn #7', kind: 'reliquary', badge: '7' },
+          { id: 'reliquary_8', x: 21, y: 12, activated: false, label: 'Solar Urn #8', kind: 'reliquary', badge: '8' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 2: Chamber of the Solar Sentinel (3/6) — Twin Solar Prism Pylons + Raid Miniboss Solar Sentinel Khepri
+  if (stageIndex === 2) {
+    const w = 28;
+    const h = 18;
+    const tiles = makeGrid(w, h, 'sand', 'wall');
+    paintRect(tiles, 11, 1, 16, 16, 'stone');
+    paintRect(tiles, 3, 4, 24, 13, 'floor_sanctum');
+    paintRect(tiles, 10, 4, 17, 13, 'stone');
+    tiles[6][8] = 'wall';
+    tiles[6][19] = 'wall';
+    tiles[12][8] = 'wall';
+    tiles[12][19] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Chamber of the Solar Sentinel (3/6)',
+        subtitle: 'Sunspire Vault Guild Raid (8P) • Chamber 3 Raid Miniboss',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 14,
+        spawnY: 15,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(14, nextZoneId, 14, 15, 'Shatter the Twin Solar Prism Pylons & defeat Solar Sentinel Khepri!')]
+          : [],
+        obelisks: [
+          { id: 'pylon_west', x: 4, y: 7, activated: false, label: 'West Solar Prism Pylon', kind: 'pylon', badge: 'W' },
+          { id: 'pylon_east', x: 23, y: 7, activated: false, label: 'East Solar Prism Pylon', kind: 'pylon', badge: 'E' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 3: Obelisk Prism Sanctum (4/6) — Align 3 Solar Mirror Obelisks under fire
+  if (stageIndex === 3) {
+    const w = 28;
+    const h = 18;
+    const tiles = makeGrid(w, h, 'stone', 'wall');
+    paintRect(tiles, 11, 1, 16, 16, 'floor_sanctum');
+    paintRect(tiles, 3, 4, 24, 12, 'sand');
+    paintRect(tiles, 11, 4, 16, 12, 'stone');
+    tiles[7][9] = 'wall';
+    tiles[7][18] = 'wall';
+    tiles[12][9] = 'wall';
+    tiles[12][18] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Obelisk Prism Sanctum (4/6)',
+        subtitle: 'Sunspire Vault Guild Raid (8P) • Chamber 4 Prism Alignment',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 14,
+        spawnY: 15,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(14, nextZoneId, 15, 17, 'Align all 3 Solar Mirror Obelisks to unbar Solarius’s Apex Sanctuary!')]
+          : [],
+        obelisks: [
+          { id: 'sunspire_obelisk_west', x: 5, y: 7, activated: false, label: 'West Mirror Obelisk', kind: 'obelisk', badge: 'I' },
+          { id: 'sunspire_obelisk_north', x: 14, y: 4, activated: false, label: 'Zenith Anchor Obelisk', kind: 'obelisk', badge: 'II' },
+          { id: 'sunspire_obelisk_east', x: 22, y: 7, activated: false, label: 'East Mirror Obelisk', kind: 'obelisk', badge: 'III' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 4: Apex Sanctuary of Solarius (5/6) — 8-Player Final Raid Boss: Sunspire Archon Solarius (3-Phase!)
+  if (stageIndex === 4) {
+    const w = 30;
+    const h = 20;
+    const tiles = makeGrid(w, h, 'sand', 'wall');
+    paintRect(tiles, 12, 1, 17, 18, 'stone');
+    paintRect(tiles, 4, 4, 25, 15, 'floor_sanctum');
+    paintRect(tiles, 10, 5, 19, 14, 'stone');
+    tiles[6][7] = 'wall';
+    tiles[6][22] = 'wall';
+    tiles[14][7] = 'wall';
+    tiles[14][22] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Apex Sanctuary of Solarius (5/6)',
+        subtitle: 'Sunspire Vault Guild Raid (8P) • Final Raid Boss Arena',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 15,
+        spawnY: 17,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [
+              makeNorthPortal(
+                15,
+                nextZoneId,
+                13,
+                15,
+                'Vanquish Sunspire Archon Solarius to unlock the 60s Gilded Sunspire Treasury!',
+                'Enter Gilded Sunspire Treasury (60s Bonus!)'
+              )
+            ]
+          : [],
+        obelisks: []
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 5: Gilded Sunspire Treasury (6/6) — 60s Bonus Raid Vault (10 Gilded Sunspire Raid Chests!)
+  const w = 26;
+  const h = 18;
+  const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+  paintRect(tiles, 3, 3, 22, 14, 'stone');
+  paintRect(tiles, 11, 2, 14, 16, 'bridge');
+  return {
+    map: {
+      id: zoneId,
+      name: 'Gilded Sunspire Treasury (6/6)',
+      subtitle: 'Sunspire Vault Guild Raid (8P) • 60s Raid Bonus Treasury',
       width: w,
       height: h,
       isSafeZone: true,

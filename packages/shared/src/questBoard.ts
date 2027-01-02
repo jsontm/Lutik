@@ -1870,6 +1870,147 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkillXp: 420
       }
     ]
+  },
+
+  board_oasis_haven: {
+    id: 'board_oasis_haven',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Oasis Caravan Board',
+    townName: 'Sunspire Oasis',
+    subtitle: 'Era 4 Sunspire Desert Contracts • Caravan Road, Mirage Canyon, Obelisk Basin & Sunspire Approaches',
+    levelBand: 'Lv. 61–80',
+    minSuggestedLevel: 61,
+    maxSuggestedLevel: 80,
+    theme: 'sandstone',
+    accentColor: '#f59e0b',
+    contracts: [
+      {
+        id: 'oh_slay_caravan_road',
+        boardId: 'board_oasis_haven',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        title: 'Dune Caravan Aqueduct Sweep',
+        description: 'Clear 10 Caravan Brigands, Sandstone Automatons, or Dune Flameweavers along Dune Caravan Road.',
+        areaHint: 'Dune Caravan Road (Lv. 65–70)',
+        target: 10,
+        zoneIds: ['dune_caravan_road'],
+        monsterTemplateIds: ['caravan_brigand', 'sandstone_automaton', 'dune_flameweaver'],
+        baseGold: 740,
+        baseXp: 1380
+      },
+      {
+        id: 'oh_slay_mirage_canyon',
+        boardId: 'board_oasis_haven',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        title: 'Mirage Canyon Gorge Patrol',
+        description: 'Defeat 10 Canyon Wyverns, Mirage Sirens, or Mirage Stalkers prowling Mirage Canyon.',
+        areaHint: 'Mirage Canyon (Lv. 71–76)',
+        target: 10,
+        zoneIds: ['mirage_canyon', 'lair_mirage_cistern'],
+        monsterTemplateIds: ['canyon_wyvern', 'mirage_siren', 'mirage_stalker', 'cistern_leviathan'],
+        baseGold: 810,
+        baseXp: 1520
+      },
+      {
+        id: 'oh_slay_obelisk_sunspire',
+        boardId: 'board_oasis_haven',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        title: 'Sunspire Pyramid Vanguard Push',
+        description: 'Defeat 10 Obelisk Sentinels, Solar Acolytes, Anubis Guards, or Sunspire Pyromancers.',
+        areaHint: 'Obelisk Basin / Sunspire (Lv. 73–80)',
+        target: 10,
+        zoneIds: ['sunken_obelisk_basin', 'sunspire_approaches', 'lair_sunspire_crypt'],
+        monsterTemplateIds: [
+          'obelisk_sentinel',
+          'solar_acolyte',
+          'sandstorm_elemental',
+          'sunspire_anubis_guard',
+          'sunspire_pyromancer',
+          'crypt_pharaoh_shade'
+        ],
+        baseGold: 890,
+        baseXp: 1680
+      },
+      {
+        id: 'oh_trophy_scarab_carapaces',
+        boardId: 'board_oasis_haven',
+        slot: 'trophy',
+        kind: 'gather_trophy',
+        title: 'Gilded Scarab Carapaces',
+        description: 'Collect 6 Gilded Scarab Carapaces from Sun Scarabs, Dune Scorpions, or the Scarab Vault.',
+        areaHint: 'Sunscorched Dunes / Scarab Vault',
+        target: 6,
+        zoneIds: ['sunscorched_dunes', 'lair_scarab_vault'],
+        monsterTemplateIds: ['sun_scarab', 'dune_scorpion', 'scarab_broodmother'],
+        trophyName: 'Gilded Scarab Carapace',
+        trophyDropChance: 0.85,
+        baseGold: 760,
+        baseXp: 1420
+      },
+      {
+        id: 'oh_trophy_solar_prisms',
+        boardId: 'board_oasis_haven',
+        slot: 'trophy',
+        kind: 'gather_trophy',
+        title: 'Sunken Obelisk Solar Prisms',
+        description: 'Recover 6 Solar Mirror Prisms from Obelisk Basin or Sunspire Approaches guardians.',
+        areaHint: 'Obelisk Basin / Sunspire Approaches',
+        target: 6,
+        zoneIds: ['sunken_obelisk_basin', 'sunspire_approaches', 'lair_sunspire_crypt'],
+        monsterTemplateIds: ['obelisk_sentinel', 'solar_acolyte', 'sunspire_anubis_guard', 'sunspire_pyromancer'],
+        trophyName: 'Solar Mirror Prism',
+        trophyDropChance: 0.85,
+        baseGold: 860,
+        baseXp: 1620
+      },
+      {
+        id: 'oh_resource_desert_starlight',
+        boardId: 'board_oasis_haven',
+        slot: 'resource',
+        kind: 'mine_ore',
+        title: 'Sunforge Starlight Shipments',
+        description: 'Mine 5 Mithril or Starlight ore veins across Dune Caravan Road, Mirage Canyon, Obelisk Basin, or Sunspire.',
+        areaHint: 'Sunscorched Desert',
+        target: 5,
+        zoneIds: ['dune_caravan_road', 'mirage_canyon', 'sunken_obelisk_basin', 'sunspire_approaches'],
+        baseGold: 780,
+        baseXp: 1460,
+        bonusSkill: 'mining',
+        bonusSkillXp: 520
+      },
+      {
+        id: 'oh_resource_oasis_saffron',
+        boardId: 'board_oasis_haven',
+        slot: 'resource',
+        kind: 'gather_herb',
+        title: 'Spice Hall Saffron Harvest',
+        description: 'Gather 5 Desert Saffron tufts across any Sunscorched Desert zone for Spice-Chef Layla.',
+        areaHint: 'Sunscorched Desert',
+        target: 5,
+        zoneIds: ['sunscorched_dunes', 'dune_caravan_road', 'mirage_canyon', 'sunken_obelisk_basin', 'sunspire_approaches'],
+        baseGold: 750,
+        baseXp: 1400,
+        bonusSkill: 'herblore',
+        bonusSkillXp: 490
+      },
+      {
+        id: 'oh_resource_palm_circuit',
+        boardId: 'board_oasis_haven',
+        slot: 'resource',
+        kind: 'wayfare_lap',
+        title: 'Sunspire Oasis Palm Circuit',
+        description: 'Complete 1 full lap of the Sunspire Palm Wayfaring Circuit inside Sunspire Oasis.',
+        areaHint: 'Sunspire Oasis',
+        target: 1,
+        zoneIds: ['oasis_haven'],
+        baseGold: 720,
+        baseXp: 1340,
+        bonusSkill: 'wayfaring',
+        bonusSkillXp: 560
+      }
+    ]
   }
 };
 

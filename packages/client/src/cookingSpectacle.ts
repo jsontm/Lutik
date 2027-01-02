@@ -737,6 +737,35 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
       { stage: 'skillet_baste', station: 'range', endFrac: 0.86, beatMs: 215, pillTemplate: 'Glazing raid platter!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'SOVEREIGN!', badgeLabel: 'Banquet' }
     ]
+  },
+  oasis_spiced_tagine: {
+    styleId: 'oasis_spiced_tagine',
+    ingredientColors: ['#f59e0b', '#fbbf24', '#ea580c', '#fef08a'],
+    flameColors: ['#d97706', '#f59e0b', '#fde047', '#fffbeb'],
+    steamColor: '#fef3c7',
+    accentColor: '#f59e0b',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Setting clay tagine for {dish}', callout: 'TAGINE!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.28, beatMs: 245, pillTemplate: 'Banking fragrant date-palm embers!', callout: 'EMBERS!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.48, beatMs: 185, pillTemplate: 'Grinding desert saffron & cardamom', callout: 'SAFFRON!', badgeLabel: 'Spice' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.82, beatMs: 220, pillTemplate: 'Slow-braising {dish}!', callout: 'BRAISE!', badgeLabel: 'Tagine' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Uncovering {dish}!', callout: 'OASIS!', badgeLabel: 'Plating' }
+    ]
+  },
+  sunspire_raid_feast: {
+    styleId: 'sunspire_raid_feast',
+    ingredientColors: ['#facc15', '#f59e0b', '#2dd4bf', '#fef9c3'],
+    flameColors: ['#b45309', '#f59e0b', '#fef08a', '#ffffff'],
+    steamColor: '#fef9c3',
+    accentColor: '#facc15',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Arranging 8-Raider {dish}', callout: 'SUNSPIRE!', badgeLabel: 'Raid' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 240, pillTemplate: 'Stoking Sunforge Spice Hearth!', callout: 'SOLAR!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.45, beatMs: 180, pillTemplate: 'Infusing golden saffron glaze', callout: 'INFUSE!', badgeLabel: 'Spice' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 9999, pillTemplate: 'Sun-roasting {dish}!', callout: 'ZENITH!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.86, beatMs: 215, pillTemplate: 'Basting gilded raid platter!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'ARCHON!', badgeLabel: 'Banquet' }
+    ]
   }
 };
 

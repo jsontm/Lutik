@@ -84,7 +84,15 @@ export type SetBonusId =
   | 'slag_juggernaut'
   | 'choir_emberweaver'
   | 'citadel_siegelord'
-  | 'emberforged_sovereign';
+  | 'emberforged_sovereign'
+  | 'oasis_nomad'
+  | 'caravan_outrider'
+  | 'scarab_carapace'
+  | 'mirage_weaver'
+  | 'obelisk_warden'
+  | 'sandstorm_stalker'
+  | 'sunspire_templar'
+  | 'sunspire_archon';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -305,6 +313,8 @@ export type MiniWorldEventId =
   | 'ashen_warfront_surge'
   | 'foundry_slag_surge'
   | 'cinder_spring_bloom'
+  | 'caravan_spice_surge'
+  | 'sunspire_solar_eclipse'
   | 'starlight_tide_surge';
 
 export interface MiniWorldEventStatus {

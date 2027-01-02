@@ -300,7 +300,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   sunscorched_dunes: {
     id: 'sunscorched_dunes',
     name: 'Sunscorched Dunes',
-    subtitle: 'Era 4 Desert Frontier • Lv. 61–70 Mirage Oasis & Nomad Camp',
+    subtitle: 'Era 4 Desert Frontier • Lv. 61–67 Dune Hyenas, Scorpions, Scarabs & Nomad Oasis',
     isSafeZone: false,
     isInterior: false,
     npcs: [
@@ -308,13 +308,50 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'board_sunscorched_dunes', name: 'Oasis Caravan Task Board', role: 'quest_board' }
     ]
   },
+  oasis_haven: {
+    id: 'oasis_haven',
+    name: 'Sunspire Oasis',
+    subtitle: 'Era 4 Safe Caravan Hub • Caravanserai Vault, Tier 3 Sunforge, Spice Hall & 8-Player Raid Staging',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [
+      { id: 'npc_oasis_healer', name: 'Oasis Healer Amara', role: 'healer' },
+      { id: 'npc_oasis_raid_herald', name: 'Sun-Herald Tariq', role: 'pq_guide' },
+      { id: 'npc_oasis_scout_nadia', name: 'Dune Scout Nadia', role: 'explorer' },
+      { id: 'board_oasis_haven', name: 'Sunspire Oasis Caravan Board', role: 'quest_board' }
+    ]
+  },
+  dune_caravan_road: {
+    id: 'dune_caravan_road',
+    name: 'Dune Caravan Road',
+    subtitle: 'Era 4 Trade Aqueduct • Lv. 65–70 Caravan Brigands, Sandstone Automatons & Flameweavers',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_caravan_master_rashid', name: 'Caravan Master Rashid', role: 'explorer' }]
+  },
   mirage_canyon: {
     id: 'mirage_canyon',
     name: 'Mirage Canyon',
-    subtitle: 'Era 4 Red-Sand Badlands • Lv. 71–80 Mirage Stalkers & Sand Djinns',
+    subtitle: 'Era 4 Red-Sand Badlands • Lv. 71–76 Canyon Wyverns, Mirage Sirens, Stalkers & Cistern Lair',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'npc_mirage_surveyor_leila', name: 'Mirage Surveyor Leila', role: 'explorer' }]
+  },
+  sunken_obelisk_basin: {
+    id: 'sunken_obelisk_basin',
+    name: 'Sunken Obelisk Basin',
+    subtitle: 'Era 4 Buried Solar Ruins • Lv. 73–78 Obelisk Sentinels, Solar Acolytes & Sandstorm Elementals',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_obelisk_scholar_farid', name: 'Obelisk Scholar Farid', role: 'explorer' }]
+  },
+  sunspire_approaches: {
+    id: 'sunspire_approaches',
+    name: 'Sunspire Approaches',
+    subtitle: 'Era 4 Pyramid Causeway • Lv. 76–80 Anubis Guards, Pyromancers & 8-Player Sunspire Raid Gate',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_sunspire_raid_herald', name: 'Pyramid Warden Kadir', role: 'pq_guide' }]
   },
   frostpeak_summit: {
     id: 'frostpeak_summit',
@@ -634,6 +671,57 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: false,
     isInterior: true,
     npcs: []
+  },
+  oasis_caravanserai: {
+    id: 'oasis_caravanserai',
+    name: 'Sunspire Caravanserai & Vault',
+    subtitle: 'Era 4 Oasis Vault & Starloom Archive • Speak with Vaultkeeper Yasmin or Archivist Samir',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [
+      { id: 'npc_oasis_banker', name: 'Vaultkeeper Yasmin', role: 'banker' },
+      { id: 'npc_oasis_archivist', name: 'Archivist Samir', role: 'librarian' }
+    ]
+  },
+  oasis_sunforge: {
+    id: 'oasis_sunforge',
+    name: 'Oasis Sunforge',
+    subtitle: 'Era 4 Master Foundry (Tier 3) • Sunsteel Smelting, Raid Masterwork Weapons & Gear Tempering',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_oasis_smith', name: 'Sun-Smith Khalil', role: 'blacksmith' }]
+  },
+  oasis_spice_hall: {
+    id: 'oasis_spice_hall',
+    name: 'Oasis Spice Hall & Provisions',
+    subtitle: 'Era 4 Grand Kitchen (Tier 3) & Caravan Provisioner • Spiced Tagines, Raid Feasts & Supplies',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_oasis_chef', name: 'Spice-Chef Layla', role: 'merchant' }]
+  },
+  lair_scarab_vault: {
+    id: 'lair_scarab_vault',
+    name: 'Buried Scarab Vault',
+    subtitle: 'Hidden Dune Catacomb • Lv. 63–66 Sun Scarabs, Dune Scorpions & Scarab Broodmother',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_mirage_cistern: {
+    id: 'lair_mirage_cistern',
+    name: 'Sunken Mirage Cistern',
+    subtitle: 'Hidden Canyon Reservoir • Lv. 72–75 Mirage Sirens, Canyon Wyverns & Cistern Leviathan',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_sunspire_crypt: {
+    id: 'lair_sunspire_crypt',
+    name: 'Sunspire Pharaoh Crypt',
+    subtitle: 'Hidden Obelisk Undercroft • Lv. 75–78 Obelisk Sentinels, Anubis Guards & Crypt Pharaoh Shade',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
   }
 };
 
@@ -650,7 +738,10 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_bone_reliquary: 'sunken_catacombs',
   lair_cinder_vault: 'ruins',
   lair_slag_kiln: 'foundry_approach',
-  lair_ash_reliquary: 'ashen_citadel'
+  lair_ash_reliquary: 'ashen_citadel',
+  lair_scarab_vault: 'sunscorched_dunes',
+  lair_mirage_cistern: 'mirage_canyon',
+  lair_sunspire_crypt: 'sunken_obelisk_basin'
 };
 
 /** Maps every enterable building interior (including Valenhold halls, Mirrorlake Boathouse & quest buildings) to its parent overworld zone. */
@@ -675,7 +766,10 @@ export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   frontier_outpost_tavern: 'frontier_outpost',
   vanguard_command_hall: 'vanguard_camp',
   vanguard_foundry: 'vanguard_camp',
-  vanguard_mess_hall: 'vanguard_camp'
+  vanguard_mess_hall: 'vanguard_camp',
+  oasis_caravanserai: 'oasis_haven',
+  oasis_sunforge: 'oasis_haven',
+  oasis_spice_hall: 'oasis_haven'
 };
 
 /** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */
@@ -775,7 +869,11 @@ export function getZoneSignpostTheme(
     case 'foundry_approach':
       return 'stone';
     case 'sunscorched_dunes':
+    case 'oasis_haven':
+    case 'dune_caravan_road':
     case 'mirage_canyon':
+    case 'sunken_obelisk_basin':
+    case 'sunspire_approaches':
       return 'sandstone';
     case 'starlight_cove':
     case 'starlight_shoals':

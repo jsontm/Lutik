@@ -2961,7 +2961,9 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   ironfang_warfront_surge: 'ironfang_warcleaver',
   timberland_iron_boom: 'iron_ore',
   foundry_slag_surge: 'sovereign_ashblade',
-  cinder_spring_bloom: 'emberroot'
+  cinder_spring_bloom: 'emberroot',
+  caravan_spice_surge: 'desert_saffron',
+  sunspire_solar_eclipse: 'sunspire_solarblade'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;

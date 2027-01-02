@@ -2139,7 +2139,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     category: 'story',
     storyLine: 'main',
     chapterLabel: 'Ch. 7',
-    nextQuestId: 'quest_crown_of_frostpeak',
+    nextQuestId: 'quest_e4_ch1_oasis_sanctuary',
     questPoints: 2,
     shortSummary:
       'Chapter I of the Outer Realms saga: journey through Ashen Ruins and Ashen Citadel into the Sunscorched Dunes, aid Nomad Sage Zahra, and earn the Sunrunner Strider mount!',
@@ -9273,6 +9273,1077 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary: 'You ascended to Lv.70 3rd Job: Eclipse Pathfinder!'
+  },
+
+  // ============================================================================
+  // ACT 4: SUNSCORCHED DESERT MAIN STORYLINE (5 CHAPTERS, LV.61–80)
+  // ============================================================================
+  quest_e4_ch1_oasis_sanctuary: {
+    id: 'quest_e4_ch1_oasis_sanctuary',
+    order: 6.01,
+    name: 'Sunscorched Ch. 1: Sanctuary of the Sunspire Palms',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Act 4 • Ch. 1',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Sunscorched Desert • Era 4',
+    questPoints: 3,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes (Nomad Oasis)',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes at Lv.61+ after completing "Sands of the Compass".',
+    shortSummary:
+      'Follow the northern caravan road to Sunspire Oasis, meet Dune Scout Nadia, drive back Dune Hyenas threatening the wells, and report to Sun-Herald Tariq.',
+    requirements: { minLevel: 61, completedQuests: ['quest_sands_of_compass'] },
+    acceptDialogue: {
+      greeting:
+        'Now that the Sunfire Compass shines again, look north toward the palm groves! Sunspire Oasis is our caravan refuge against Vesper’s desert agents—travel north, meet Dune Scout Nadia, thin the Dune Hyenas harassing our water-bearers, and check in with Sun-Herald Tariq.',
+      acceptLabel: 'Accept: Sunscorched Ch. 1 — Sanctuary of the Sunspire Palms',
+      acceptedReply: 'Head straight north out of Sunscorched Dunes into Sunspire Oasis and find Dune Scout Nadia by the plaza!'
+    },
+    stages: [
+      {
+        id: 'meet_nadia_oasis',
+        journalEntry: 'Nomad Sage Zahra sent me north to Sunspire Oasis to meet Dune Scout Nadia and assess the caravan defenses.',
+        objectiveLabel: 'Speak with Dune Scout Nadia in Sunspire Oasis',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_scout_nadia',
+          buttonLabel: '[Story] Deliver Sage Zahra’s Oasis Dispatch',
+          npcReply:
+            'Glad to have a seasoned Steward beneath our palms! Packs of Dune Hyenas have been snapping at our water carts south of the gate. Clear 6 Dune Hyenas in Sunscorched Dunes, then report to Sun-Herald Tariq!'
+        }
+      },
+      {
+        id: 'clear_dunes_hyenas',
+        journalEntry: 'Dune Scout Nadia asked me to drive back 6 Dune Hyenas prowling Sunscorched Dunes.',
+        objectiveLabel: 'Defeat 6 Dune Hyenas in Sunscorched Dunes',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'dune_hyena',
+          zoneId: 'sunscorched_dunes',
+          count: 6,
+          targetName: 'Dune Hyenas'
+        }
+      },
+      {
+        id: 'report_tariq_oasis',
+        journalEntry: 'The water carts are safe from the hyena packs. I should report back to Sun-Herald Tariq in Sunspire Oasis.',
+        objectiveLabel: 'Report to Sun-Herald Tariq in Sunspire Oasis',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_raid_herald',
+          buttonLabel: '[Story] Confirm the Oasis Perimeter is Secure',
+          npcReply:
+            'Well fought, Steward! With Sunspire Oasis supplied, our sights turn east along the Dune Caravan Road toward the Fourth Starloom Anchor. Take this Oasis Nomad Tunic and spiced tagines for the march!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 4200,
+      xp: 58000,
+      items: [
+        { templateId: 'oasis_nomad_tunic', quantity: 1 },
+        { templateId: 'oasis_spiced_tagine', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 58,000 Hero XP', 'Oasis Nomad Linen Tunic & 2× Oasis Spiced Tagine', '4,200 Gold & Unlocks Sunscorched Ch. 2']
+    },
+    completionSummary: 'You established contact with Sunspire Oasis and secured the caravan wells for Act 4!',
+    nextQuestId: 'quest_e4_ch2_caravan_ambush'
+  },
+
+  quest_e4_ch2_caravan_ambush: {
+    id: 'quest_e4_ch2_caravan_ambush',
+    order: 6.02,
+    name: 'Sunscorched Ch. 2: Ambush on the Aqueduct',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Act 4 • Ch. 2',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Dune Caravan Road • Era 4',
+    questPoints: 3,
+    startNpcId: 'npc_oasis_scout_nadia',
+    startNpcName: 'Dune Scout Nadia',
+    startZoneId: 'oasis_haven',
+    startLocationHint: 'Sunspire Oasis (Central Plaza)',
+    startHint: 'Speak with Dune Scout Nadia in Sunspire Oasis (Lv.65+) after completing Sunscorched Ch. 1.',
+    shortSummary:
+      'Ride east onto Dune Caravan Road, aid Caravan Master Rashid against Caravan Brigands and awakened Sandstone Automatons, and reopen the trade aqueduct.',
+    requirements: { minLevel: 65, completedQuests: ['quest_e4_ch1_oasis_sanctuary'] },
+    acceptDialogue: {
+      greeting:
+        'A flare just went up east along Dune Caravan Road! Caravan Master Rashid’s supply train ran straight into brigands—and worse, their gunpowder woke the old Sandstone Automatons under the aqueduct arches.',
+      acceptLabel: 'Accept: Sunscorched Ch. 2 — Ambush on the Aqueduct',
+      acceptedReply: 'Take the east gate out of Sunspire Oasis onto Dune Caravan Road and find Caravan Master Rashid!'
+    },
+    stages: [
+      {
+        id: 'meet_rashid_road',
+        journalEntry: 'Dune Scout Nadia sent me east to Dune Caravan Road to assist Caravan Master Rashid.',
+        objectiveLabel: 'Speak with Caravan Master Rashid on Dune Caravan Road',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_caravan_master_rashid',
+          buttonLabel: '[Story] Offer Escort for the Stranded Caravan',
+          npcReply:
+            'Thank the stars! Those Caravan Brigands hijacked our spice wagons and shattered the aqueduct wards, rousing the Sandstone Automatons. Clear 6 Brigands and 5 Sandstone Automatons so my drivers can roll!'
+        }
+      },
+      {
+        id: 'clear_caravan_brigands',
+        journalEntry: 'Caravan Master Rashid needs 6 Caravan Brigands driven off Dune Caravan Road.',
+        objectiveLabel: 'Defeat 6 Caravan Brigands on Dune Caravan Road',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'caravan_brigand',
+          zoneId: 'dune_caravan_road',
+          count: 6,
+          targetName: 'Caravan Brigands'
+        }
+      },
+      {
+        id: 'disable_sandstone_automatons',
+        journalEntry: 'With the brigands scattering, I must dismantle 5 Sandstone Automatons blocking the aqueduct arches.',
+        objectiveLabel: 'Defeat 5 Sandstone Automatons on Dune Caravan Road',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'sandstone_automaton',
+          zoneId: 'dune_caravan_road',
+          count: 5,
+          targetName: 'Sandstone Automatons'
+        }
+      },
+      {
+        id: 'report_rashid_road',
+        journalEntry: 'The aqueduct trade route is clear! I should check back in with Caravan Master Rashid.',
+        objectiveLabel: 'Report to Caravan Master Rashid on Dune Caravan Road',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_caravan_master_rashid',
+          buttonLabel: '[Story] Report the Aqueduct Route Reopened',
+          npcReply:
+            'My wagons are rolling again—and we pulled a prism-lens note from the brigand leader! Vesper’s scouts went south into Mirage Canyon. Take this Caravan Outrider Coat and speak with Surveyor Leila down in the red gorge!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 4800,
+      xp: 68000,
+      items: [
+        { templateId: 'caravan_outrider_coat', quantity: 1 },
+        { templateId: 'oasis_mirage_tonic', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 68,000 Hero XP', 'Caravan Outrider Duster Coat & 2× Oasis Mirage Tonic', '4,800 Gold & Unlocks Sunscorched Ch. 3']
+    },
+    completionSummary: 'You cleared the Dune Caravan Road ambush and traced Vesper’s prism scouts south to Mirage Canyon!',
+    nextQuestId: 'quest_e4_ch3_mirage_lenses'
+  },
+
+  quest_e4_ch3_mirage_lenses: {
+    id: 'quest_e4_ch3_mirage_lenses',
+    order: 6.03,
+    name: 'Sunscorched Ch. 3: Lenses of the Red Gorge',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Act 4 • Ch. 3',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Mirage Canyon • Era 4',
+    questPoints: 4,
+    startNpcId: 'npc_caravan_master_rashid',
+    startNpcName: 'Caravan Master Rashid',
+    startZoneId: 'dune_caravan_road',
+    startLocationHint: 'Dune Caravan Road (Aqueduct Post)',
+    startHint: 'Speak with Caravan Master Rashid on Dune Caravan Road (Lv.70+) after completing Sunscorched Ch. 2.',
+    shortSummary:
+      'Descend south into Mirage Canyon, assist Mirage Surveyor Leila in dispelling illusions cast by Canyon Wyverns and Mirage Sirens, and trace the solar leyline to Sunken Obelisk Basin.',
+    requirements: { minLevel: 70, completedQuests: ['quest_e4_ch2_caravan_ambush'] },
+    acceptDialogue: {
+      greeting:
+        'Surveyor Leila sent word from Mirage Canyon south of the aqueduct—the heat-mirages are solidifying into deadly traps, and Canyon Wyverns are circling the lens-mirrors. Head south and help her break the mirage veil!',
+      acceptLabel: 'Accept: Sunscorched Ch. 3 — Lenses of the Red Gorge',
+      acceptedReply: 'Take the south canyon pass from Dune Caravan Road into Mirage Canyon and find Mirage Surveyor Leila!'
+    },
+    stages: [
+      {
+        id: 'meet_leila_canyon',
+        journalEntry: 'Caravan Master Rashid directed me south into Mirage Canyon to meet Mirage Surveyor Leila.',
+        objectiveLabel: 'Speak with Mirage Surveyor Leila in Mirage Canyon',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_mirage_surveyor_leila',
+          buttonLabel: '[Story] Ask About the Mirage Prism Lenses',
+          npcReply:
+            'Thank goodness you made it through the heat-haze! Canyon Wyverns shattered my survey tripod, and Mirage Sirens are singing the canyon’s buried solar mirrors out of tune. Slay 5 Canyon Wyverns and 5 Mirage Sirens so I can chart the beam!'
+        }
+      },
+      {
+        id: 'slay_canyon_wyverns',
+        journalEntry: 'Mirage Surveyor Leila needs 5 Canyon Wyverns cleared from the red-sand cliffs.',
+        objectiveLabel: 'Defeat 5 Canyon Wyverns in Mirage Canyon',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'canyon_wyvern',
+          zoneId: 'mirage_canyon',
+          count: 5,
+          targetName: 'Canyon Wyverns'
+        }
+      },
+      {
+        id: 'slay_mirage_sirens',
+        journalEntry: 'Next I must defeat 5 Mirage Sirens distorting the solar reflections in Mirage Canyon.',
+        objectiveLabel: 'Defeat 5 Mirage Sirens in Mirage Canyon',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'mirage_siren',
+          zoneId: 'mirage_canyon',
+          count: 5,
+          targetName: 'Mirage Sirens'
+        }
+      },
+      {
+        id: 'report_leila_canyon',
+        journalEntry: 'The canyon mirages have settled! I should report back to Mirage Surveyor Leila.',
+        objectiveLabel: 'Report to Mirage Surveyor Leila in Mirage Canyon',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_mirage_surveyor_leila',
+          buttonLabel: '[Story] Inspect the Aligned Solar Sightline',
+          npcReply:
+            'Look at that golden beam—it aims northeast straight into Sunken Obelisk Basin! Scholar Farid is waiting there to decipher the Anchor locks. Wear this Mirage Weaver Silk Robe with pride!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 4,
+      gold: 5600,
+      xp: 82000,
+      items: [
+        { templateId: 'mirage_weaver_robe', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['4 Quest Points & 82,000 Hero XP', 'Mirage Weaver Silk Robe & 3× Starlight Stone', '5,600 Gold & Unlocks Sunscorched Ch. 4']
+    },
+    completionSummary: 'You broke the mirage veil over Mirage Canyon and triangulated the Fourth Anchor toward Sunken Obelisk Basin!',
+    nextQuestId: 'quest_e4_ch4_sunken_obelisks'
+  },
+
+  quest_e4_ch4_sunken_obelisks: {
+    id: 'quest_e4_ch4_sunken_obelisks',
+    order: 6.04,
+    name: 'Sunscorched Ch. 4: Monoliths of the Buried Sun',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Act 4 • Ch. 4',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Sunken Obelisk Basin • Era 4',
+    questPoints: 4,
+    startNpcId: 'npc_mirage_surveyor_leila',
+    startNpcName: 'Mirage Surveyor Leila',
+    startZoneId: 'mirage_canyon',
+    startLocationHint: 'Mirage Canyon (North Overlook)',
+    startHint: 'Speak with Mirage Surveyor Leila in Mirage Canyon (Lv.73+) after completing Sunscorched Ch. 3.',
+    shortSummary:
+      'Enter Sunken Obelisk Basin, aid Obelisk Scholar Farid against Obelisk Sentinels and Solar Acolytes, and deliver the Solar Key-Cipher south to Pyramid Warden Kadir at Sunspire Approaches.',
+    requirements: { minLevel: 73, completedQuests: ['quest_e4_ch3_mirage_lenses'] },
+    acceptDialogue: {
+      greeting:
+        'My mirror-triangulation proves Vesper’s Solar Acolytes have already tapped the obelisk circuit in Sunken Obelisk Basin! Go north through Caravan Road and east into Sunken Obelisk Basin to aid Scholar Farid before the pyramid vault seals shut.',
+      acceptLabel: 'Accept: Sunscorched Ch. 4 — Monoliths of the Buried Sun',
+      acceptedReply: 'Reach Sunken Obelisk Basin east of Dune Caravan Road and speak with Obelisk Scholar Farid!'
+    },
+    stages: [
+      {
+        id: 'meet_farid_basin',
+        journalEntry: 'Mirage Surveyor Leila sent me to Sunken Obelisk Basin to meet Obelisk Scholar Farid.',
+        objectiveLabel: 'Speak with Obelisk Scholar Farid in Sunken Obelisk Basin',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_obelisk_scholar_farid',
+          buttonLabel: '[Story] Deliver Leila’s Mirror Triangulation',
+          npcReply:
+            'Extraordinary precision! Every monolith here resonates with the Sunspire Pyramid south of the basin—but Obelisk Sentinels and Vesper’s Solar Acolytes guard the cipher tablets. Clear 6 Sentinels and 6 Solar Acolytes!'
+        }
+      },
+      {
+        id: 'clear_obelisk_sentinels',
+        journalEntry: 'Obelisk Scholar Farid asked me to defeat 6 Obelisk Sentinels patrolling the sunken court.',
+        objectiveLabel: 'Defeat 6 Obelisk Sentinels in Sunken Obelisk Basin',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'obelisk_sentinel',
+          zoneId: 'sunken_obelisk_basin',
+          count: 6,
+          targetName: 'Obelisk Sentinels'
+        }
+      },
+      {
+        id: 'clear_solar_acolytes',
+        journalEntry: 'Next I must defeat 6 Solar Acolytes channeling corrupt Starloom energy into the monoliths.',
+        objectiveLabel: 'Defeat 6 Solar Acolytes in Sunken Obelisk Basin',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'solar_acolyte',
+          zoneId: 'sunken_obelisk_basin',
+          count: 6,
+          targetName: 'Solar Acolytes'
+        }
+      },
+      {
+        id: 'report_kadir_approaches',
+        journalEntry: 'With the obelisk cipher secured, I must march south into Sunspire Approaches and deliver it to Pyramid Warden Kadir.',
+        objectiveLabel: 'Deliver the Solar Cipher to Pyramid Warden Kadir in Sunspire Approaches',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_sunspire_raid_herald',
+          buttonLabel: '[Story] Present the Sunken Obelisk Solar Cipher',
+          npcReply:
+            'The gilded Sunspire Gate trembles open! Archon Solarius holds the Fourth Starloom Anchor inside the Apex Sanctuary—muster your allies and guildmates for the Sunspire Vault Raid!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 4,
+      gold: 6400,
+      xp: 96000,
+      items: [
+        { templateId: 'obelisk_warden_amulet', quantity: 1 },
+        { templateId: 'sunspire_raid_elixir', quantity: 2 }
+      ],
+      summaryLines: ['4 Quest Points & 96,000 Hero XP', 'Obelisk Warden Solar Amulet & 2× Sunspire Zenith Elixir', '6,400 Gold & Unlocks Sunscorched Ch. 5 Finale']
+    },
+    completionSummary: 'You deciphered the Sunken Obelisk monoliths and unbarred the Sunspire Vault Raid Gate!',
+    nextQuestId: 'quest_e4_ch5_fourth_anchor'
+  },
+
+  quest_e4_ch5_fourth_anchor: {
+    id: 'quest_e4_ch5_fourth_anchor',
+    order: 6.05,
+    name: 'Sunscorched Ch. 5: Heart of the Fourth Anchor',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Act 4 • Ch. 5',
+    difficulty: 'master',
+    length: 'long',
+    regionLabel: 'Sunscorched Desert • Era 4 Finale',
+    questPoints: 5,
+    startNpcId: 'npc_sunspire_raid_herald',
+    startNpcName: 'Pyramid Warden Kadir',
+    startZoneId: 'sunspire_approaches',
+    startLocationHint: 'Sunspire Approaches — Pyramid Raid Gate',
+    startHint: 'Speak with Pyramid Warden Kadir in Sunspire Approaches (Lv.76+) after completing Sunscorched Ch. 4.',
+    shortSummary:
+      'Enter the 8-Player Sunspire Vault Guild Raid to vanquish Solar Sentinel Khepri and Archon Solarius, stabilize Anchor #4 with Sun-Herald Tariq, and return to Nomad Sage Zahra for the northern Frostpeak handoff.',
+    requirements: { minLevel: 76, completedQuests: ['quest_e4_ch4_sunken_obelisks'] },
+    acceptDialogue: {
+      greeting:
+        'The moment of truth is upon us, Steward! Sunspire Archon Solarius is scorching the Fourth Starloom Anchor from his Apex Sanctuary while Vesper flees north toward Frostpeak’s glaciers. Clear the 8-Player Sunspire Vault Raid, report to Sun-Herald Tariq, and meet Sage Zahra!',
+      acceptLabel: 'Accept: Sunscorched Ch. 5 — Heart of the Fourth Anchor',
+      acceptedReply: 'Clear the 8-Player Sunspire Vault Guild Raid, report to Sun-Herald Tariq in Sunspire Oasis, then return to Nomad Sage Zahra!'
+    },
+    stages: [
+      {
+        id: 'clear_sunspire_vault_raid',
+        journalEntry: 'Pyramid Warden Kadir unsealed the gilded gates. I must rally my guild or party and conquer the 8-Player Sunspire Vault Guild Raid!',
+        objectiveLabel: 'Clear the Sunspire Vault Raid (8-Player Guild Raid)',
+        objective: { kind: 'complete_pq', pqId: 'sunspire_vault_raid', count: 1, targetName: 'Sunspire Vault Raid' }
+      },
+      {
+        id: 'deliver_anchor_tariq',
+        journalEntry: 'Archon Solarius has fallen and Anchor #4 shines pure gold! I must deliver the victory report to Sun-Herald Tariq in Sunspire Oasis.',
+        objectiveLabel: 'Report to Sun-Herald Tariq in Sunspire Oasis',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_raid_herald',
+          buttonLabel: '[Story] Deliver the Stabilized Fourth Anchor Report',
+          npcReply:
+            'The whole oasis felt the sandstorms break the instant Solarius fell! Carry this Heart of the Sunspire Archon south to Nomad Sage Zahra—she says your Sunfire Compass now points straight for Frostpeak Summit!'
+        }
+      },
+      {
+        id: 'handoff_zahra_frostpeak',
+        journalEntry: 'Sun-Herald Tariq cheered our Sunspire victory. I should return to Nomad Sage Zahra in Sunscorched Dunes to chart the northern ascent to Frostpeak.',
+        objectiveLabel: 'Speak with Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Story] Report the Fourth Anchor Stabilized',
+          npcReply:
+            'Peace returns to the golden sands, Steward—four Starloom Anchors now sing in harmony! When you are ready for the frozen peaks, speak with me again to begin "Crown of Frostpeak" in Era 5!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 5,
+      gold: 8500,
+      xp: 125000,
+      items: [
+        { templateId: 'sunspire_vault_raid_core', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 8 },
+        { templateId: 'safe_charm', quantity: 3 }
+      ],
+      summaryLines: ['5 Quest Points & 125,000 Hero XP', '1× Heart of the Sunspire Archon, 8× Starlight Stone & 3× Warding Charm', '8,500 Gold & Era 5 Frostpeak Handoff']
+    },
+    completionSummary: 'You conquered the 8-Player Sunspire Vault Raid, stabilized Anchor #4, and completed Act 4 of the Starloom Saga!',
+    nextQuestId: 'quest_crown_of_frostpeak'
+  },
+
+  // ============================================================================
+  // 12 ERA 4 REGIONAL, HIDDEN LAIR, SKILLING & RAID SIDE QUESTS
+  // ============================================================================
+  quest_e4_scarab_vault_delve: {
+    id: 'quest_e4_scarab_vault_delve',
+    order: 6.11,
+    name: 'Queen of the Scarab Vault',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Sunscorched Dunes • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes (Nomad Oasis)',
+    startHint: 'Speak with Nomad Sage Zahra in Sunscorched Dunes at Lv.63+.',
+    shortSummary: 'Descend into the Buried Scarab Vault beneath southeastern Sunscorched Dunes and topple the Scarab Broodmother.',
+    requirements: { minLevel: 63 },
+    acceptDialogue: {
+      greeting: 'Golden Sun Scarabs have tunneled a whole catacomb beneath the southeastern dunes! Their Scarab Broodmother threatens our saffron fields—will you delve into the Buried Scarab Vault?',
+      acceptLabel: 'Accept: Queen of the Scarab Vault',
+      acceptedReply: 'Enter the Buried Scarab Vault in southeastern Sunscorched Dunes, thin 6 Sun Scarabs, and defeat the Scarab Broodmother!'
+    },
+    stages: [
+      {
+        id: 'slay_vault_scarabs',
+        journalEntry: 'Nomad Sage Zahra sent me into the Buried Scarab Vault to clear 6 Sun Scarabs.',
+        objectiveLabel: 'Defeat 6 Sun Scarabs in Sunscorched Dunes or Scarab Vault',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'sun_scarab', count: 6, targetName: 'Sun Scarabs' }
+      },
+      {
+        id: 'slay_broodmother',
+        journalEntry: 'Now I must vanquish the Scarab Broodmother deep inside the Buried Scarab Vault.',
+        objectiveLabel: 'Defeat the Scarab Broodmother in Buried Scarab Vault',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'scarab_broodmother', zoneId: 'lair_scarab_vault', count: 1, targetName: 'Scarab Broodmother' }
+      },
+      {
+        id: 'report_zahra_scarab',
+        journalEntry: 'The Scarab Broodmother is defeated! I should report back to Nomad Sage Zahra.',
+        objectiveLabel: 'Return to Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Side] Report the Scarab Vault Cleared',
+          npcReply: 'Our saffron terraces can breathe again! Our nomad armorers shaped this gilded Scarab Carapace Plate in your honor.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3400,
+      xp: 48000,
+      items: [{ templateId: 'scarab_carapace_plate', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 48,000 Hero XP', 'Scarab Carapace Breastplate (Lv.68 Set)', '3,400 Gold']
+    },
+    completionSummary: 'You cleared the Buried Scarab Vault and defeated the Scarab Broodmother!'
+  },
+
+  quest_e4_oasis_palm_circuit: {
+    id: 'quest_e4_oasis_palm_circuit',
+    order: 6.12,
+    name: 'Steps of the Sunspire Palms',
+    category: 'skilling',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Sunspire Oasis • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_oasis_scout_nadia',
+    startNpcName: 'Dune Scout Nadia',
+    startZoneId: 'oasis_haven',
+    startLocationHint: 'Sunspire Oasis (Central Plaza)',
+    startHint: 'Speak with Dune Scout Nadia in Sunspire Oasis at Lv.62+.',
+    shortSummary: 'Run a full lap of the Sunspire Palm Wayfaring Circuit inside Sunspire Oasis and prove your desert footing.',
+    requirements: { minLevel: 62 },
+    acceptDialogue: {
+      greeting: 'Deep sand swallows slow boots, hero! Run a full lap of our 3-post Sunspire Palm Circuit right here in Sunspire Oasis and I’ll fit you with authentic Oasis Nomad Sandals.',
+      acceptLabel: 'Accept: Steps of the Sunspire Palms',
+      acceptedReply: 'Tap Palm Circuit Posts I, II, and III in order around Sunspire Oasis, then report back to me!'
+    },
+    stages: [
+      {
+        id: 'run_oasis_circuit',
+        journalEntry: 'Dune Scout Nadia challenged me to finish 1 lap of the Sunspire Palm Circuit in Sunspire Oasis.',
+        objectiveLabel: 'Complete 1 Wayfaring Lap in Sunspire Oasis',
+        objective: { kind: 'wayfaring_lap', zoneId: 'oasis_haven', count: 1, targetName: 'Sunspire Palm Circuit Lap' }
+      },
+      {
+        id: 'report_nadia_circuit',
+        journalEntry: 'I finished the Sunspire Palm Circuit! Time to report back to Dune Scout Nadia.',
+        objectiveLabel: 'Return to Dune Scout Nadia in Sunspire Oasis',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_scout_nadia',
+          buttonLabel: '[Skilling] Report Palm Circuit Completed',
+          npcReply: 'Swift as a desert wind! Lace up these Oasis Nomad Sandals—you’ll glide right over the shifting dunes.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3100,
+      xp: 42000,
+      skillXp: { wayfaring: 1400 },
+      items: [{ templateId: 'oasis_nomad_sandals', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 42,000 Hero XP', 'Oasis Nomad Sandals & 1,400 Wayfaring XP', '3,100 Gold']
+    },
+    completionSummary: 'You mastered the Sunspire Oasis Palm Wayfaring Circuit!'
+  },
+
+  quest_e4_amara_sun_salve: {
+    id: 'quest_e4_amara_sun_salve',
+    order: 6.13,
+    name: "Amara's Oasis Sun-Salve",
+    category: 'skilling',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Sunspire Oasis • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_oasis_healer',
+    startNpcName: 'Oasis Healer Amara',
+    startZoneId: 'oasis_haven',
+    startLocationHint: 'Sunspire Oasis (Healing Spring)',
+    startHint: 'Speak with Oasis Healer Amara in Sunspire Oasis at Lv.64+.',
+    shortSummary: 'Gather 4 fresh Desert Saffron tufts and brew an elixir at the Oasis Spice Cauldron for Oasis Healer Amara.',
+    requirements: { minLevel: 64 },
+    acceptDialogue: {
+      greeting: 'Caravan scouts keep limping back from the aqueduct with heat-blisters! Harvest 4 Desert Saffron tufts and brew a fresh elixir at our Oasis Cauldron so I can restock the infirmary.',
+      acceptLabel: "Accept: Amara's Oasis Sun-Salve",
+      acceptedReply: 'Gather 4 Desert Saffron anywhere in the desert, brew 1 elixir at a cauldron, and bring word back to me!'
+    },
+    stages: [
+      {
+        id: 'gather_desert_saffron',
+        journalEntry: 'Oasis Healer Amara asked me to harvest 4 Desert Saffron tufts across the Sunscorched Desert.',
+        objectiveLabel: 'Gather 4 Desert Saffron',
+        objective: { kind: 'gather_herb', herbTemplateId: 'desert_saffron', count: 4, targetName: 'Desert Saffron' }
+      },
+      {
+        id: 'brew_desert_tonic',
+        journalEntry: 'Now I should brew 1 elixir or tonic at the Oasis Spice Cauldron.',
+        objectiveLabel: 'Brew 1 Herblore Elixir or Tonic',
+        objective: { kind: 'brew_elixir', count: 1, targetName: 'Herblore Elixir' }
+      },
+      {
+        id: 'report_amara_salve',
+        journalEntry: 'The saffron distillate is ready! I should report back to Oasis Healer Amara.',
+        objectiveLabel: 'Return to Oasis Healer Amara in Sunspire Oasis',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_healer',
+          buttonLabel: '[Skilling] Deliver the Fresh Sun-Salve Batch',
+          npcReply: 'Fragrant and cool as evening rain! Keep three vials of my finest Oasis Mirage Tonic for your own pack.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3300,
+      xp: 45000,
+      skillXp: { herblore: 1500 },
+      items: [{ templateId: 'oasis_mirage_tonic', quantity: 3 }],
+      summaryLines: ['2 Quest Points & 45,000 Hero XP', '3× Oasis Mirage Tonic & 1,500 Herblore XP', '3,300 Gold']
+    },
+    completionSummary: 'You restocked Oasis Healer Amara’s infirmary with saffron sun-salve!'
+  },
+
+  quest_e4_chef_spice_feast: {
+    id: 'quest_e4_chef_spice_feast',
+    order: 6.14,
+    name: 'Banquet of the Spice Hall',
+    category: 'skilling',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Sunspire Oasis • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_oasis_chef',
+    startNpcName: 'Spice-Chef Layla',
+    startZoneId: 'oasis_spice_hall',
+    startLocationHint: 'Oasis Spice Hall (Sunspire Oasis)',
+    startHint: 'Speak with Spice-Chef Layla inside Oasis Spice Hall at Lv.65+.',
+    shortSummary: 'Test Spice-Chef Layla’s Tier 3 Spice Hall Kitchen by cooking 2 hot dishes for the outgoing raiding caravans.',
+    requirements: { minLevel: 65 },
+    acceptDialogue: {
+      greeting: 'My clay ovens are blazing hot and eight hungry raiders just ordered supper! Step up to my Tier 3 Spice Hall Kitchen behind me, cook 2 hearty dishes, and I’ll share my secret Sunspire Raid Feast platters!',
+      acceptLabel: 'Accept: Banquet of the Spice Hall',
+      acceptedReply: 'Cook any 2 dishes at my Tier 3 Spice Hall Kitchen and let me sample the aroma!'
+    },
+    stages: [
+      {
+        id: 'cook_spice_dishes',
+        journalEntry: 'Spice-Chef Layla asked me to cook 2 dishes at her Tier 3 Oasis Spice Hall Kitchen.',
+        objectiveLabel: 'Cook 2 Dishes at a Kitchen or Hearth',
+        objective: { kind: 'cook_recipe', count: 2, targetName: 'Cooked Dishes' }
+      },
+      {
+        id: 'report_layla_feast',
+        journalEntry: 'The Spice Hall smells incredible! I should speak with Spice-Chef Layla.',
+        objectiveLabel: 'Return to Spice-Chef Layla in Oasis Spice Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_chef',
+          buttonLabel: '[Skilling] Present the Fresh Spice Hall Dishes',
+          npcReply: 'Magnificent seasoning! Take three Sunspire Raid Feasts—your whole guild will fight twice as fierce on a full stomach!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3500,
+      xp: 47000,
+      skillXp: { cooking: 1600 },
+      items: [{ templateId: 'sunspire_raid_feast', quantity: 3 }],
+      summaryLines: ['2 Quest Points & 47,000 Hero XP', '3× Sunspire Raid Feast & 1,600 Cooking XP', '3,500 Gold']
+    },
+    completionSummary: 'You cooked a royal banquet inside the Oasis Spice Hall!'
+  },
+
+  quest_e4_smith_sunsteel_temper: {
+    id: 'quest_e4_smith_sunsteel_temper',
+    order: 6.15,
+    name: 'Mirrors of the Sunforge',
+    category: 'skilling',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Sunspire Oasis • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_oasis_smith',
+    startNpcName: 'Sun-Smith Khalil',
+    startZoneId: 'oasis_sunforge',
+    startLocationHint: 'Oasis Sunforge (Sunspire Oasis)',
+    startHint: 'Speak with Sun-Smith Khalil inside Oasis Sunforge at Lv.67+.',
+    shortSummary: 'Mine 4 ore seams across the Sunscorched Desert to feed Sun-Smith Khalil’s Tier 3 Solar Foundry.',
+    requirements: { minLevel: 67 },
+    acceptDialogue: {
+      greeting: 'Desert sunfire mirrors melt ore cleaner than any coal blast, hero—if we have the ingots to feed them! Mine 4 Mithril or Starlight seams out along Caravan Road or Mirage Canyon and report back to my Sunforge.',
+      acceptLabel: 'Accept: Mirrors of the Sunforge',
+      acceptedReply: 'Mine 4 ore seams in the desert and return to me here inside the Oasis Sunforge!'
+    },
+    stages: [
+      {
+        id: 'mine_desert_ore',
+        journalEntry: 'Sun-Smith Khalil asked me to mine 4 ore veins for the Oasis Sunforge.',
+        objectiveLabel: 'Mine 4 Ore Veins',
+        objective: { kind: 'mine_ore', count: 4, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'report_khalil_sunsteel',
+        journalEntry: 'I harvested fresh desert ore for Khalil’s foundry. Time to return to Oasis Sunforge.',
+        objectiveLabel: 'Return to Sun-Smith Khalil in Oasis Sunforge',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_smith',
+          buttonLabel: '[Skilling] Deliver the Desert Ore Survey',
+          npcReply: 'Pure sun-baked veins—that’ll keep the Tier 3 mirrors humming all week! Take this Scarab Carapace Greathelm fresh off my anvil.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3800,
+      xp: 52000,
+      skillXp: { mining: 1200, smithing: 1200 },
+      items: [{ templateId: 'scarab_carapace_helm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 52,000 Hero XP', 'Scarab Carapace Greathelm & +1,200 Mining/Smithing XP', '3,800 Gold']
+    },
+    completionSummary: 'You supplied Sun-Smith Khalil’s Tier 3 Oasis Sunforge!'
+  },
+
+  quest_e4_rashid_aqueduct_toll: {
+    id: 'quest_e4_rashid_aqueduct_toll',
+    order: 6.16,
+    name: 'Flames Beneath the Aqueduct',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Dune Caravan Road • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_caravan_master_rashid',
+    startNpcName: 'Caravan Master Rashid',
+    startZoneId: 'dune_caravan_road',
+    startLocationHint: 'Dune Caravan Road (Aqueduct Post)',
+    startHint: 'Speak with Caravan Master Rashid on Dune Caravan Road at Lv.68+.',
+    shortSummary: 'Drive out 6 Dune Flameweavers scorching caravan canvas along eastern Dune Caravan Road.',
+    requirements: { minLevel: 68 },
+    acceptDialogue: {
+      greeting: 'Even with the brigands routed, rogue Dune Flameweavers are slinging fire-bolts from the eastern arches! Clear 6 of them off Dune Caravan Road and my caravan syndicate will pay handsomely.',
+      acceptLabel: 'Accept: Flames Beneath the Aqueduct',
+      acceptedReply: 'Defeat 6 Dune Flameweavers on Dune Caravan Road and report back to me at the post!'
+    },
+    stages: [
+      {
+        id: 'slay_flameweavers',
+        journalEntry: 'Caravan Master Rashid hired me to eliminate 6 Dune Flameweavers along Dune Caravan Road.',
+        objectiveLabel: 'Defeat 6 Dune Flameweavers on Dune Caravan Road',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'dune_flameweaver', zoneId: 'dune_caravan_road', count: 6, targetName: 'Dune Flameweavers' }
+      },
+      {
+        id: 'report_rashid_flames',
+        journalEntry: 'The Flameweavers are routed! I should collect my reward from Caravan Master Rashid.',
+        objectiveLabel: 'Return to Caravan Master Rashid on Dune Caravan Road',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_caravan_master_rashid',
+          buttonLabel: '[Side] Report the Flameweavers Cleared',
+          npcReply: 'Not a singed tarp left on the aqueduct! Wear this Caravan Outrider Signet—every merchant in the desert will recognize it.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 4100,
+      xp: 56000,
+      items: [{ templateId: 'caravan_outrider_ring', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 56,000 Hero XP', 'Caravan Outrider Signet (Lv.66 Set)', '4,100 Gold']
+    },
+    completionSummary: 'You cleared the Dune Flameweavers from Dune Caravan Road!'
+  },
+
+  quest_e4_leila_mirage_cistern: {
+    id: 'quest_e4_leila_mirage_cistern',
+    order: 6.17,
+    name: 'Depths of the Mirage Cistern',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Mirage Canyon • Era 4',
+    questPoints: 3,
+    startNpcId: 'npc_mirage_surveyor_leila',
+    startNpcName: 'Mirage Surveyor Leila',
+    startZoneId: 'mirage_canyon',
+    startLocationHint: 'Mirage Canyon (North Overlook)',
+    startHint: 'Speak with Mirage Surveyor Leila in Mirage Canyon at Lv.73+.',
+    shortSummary: 'Delve into the Sunken Mirage Cistern beneath Mirage Canyon and slay the Cistern Leviathan.',
+    requirements: { minLevel: 73 },
+    acceptDialogue: {
+      greeting: 'I found the hidden breach leading down into the Sunken Mirage Cistern in southeastern Mirage Canyon! An ancient Cistern Leviathan coils around the prism-reservoir below—can you put an end to it?',
+      acceptLabel: 'Accept: Depths of the Mirage Cistern',
+      acceptedReply: 'Enter the Sunken Mirage Cistern in southeastern Mirage Canyon, clear 4 Mirage Sirens, and defeat the Cistern Leviathan!'
+    },
+    stages: [
+      {
+        id: 'slay_cistern_sirens',
+        journalEntry: 'Mirage Surveyor Leila asked me to defeat 4 Mirage Sirens haunting the canyon and cistern.',
+        objectiveLabel: 'Defeat 4 Mirage Sirens',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'mirage_siren', count: 4, targetName: 'Mirage Sirens' }
+      },
+      {
+        id: 'slay_cistern_leviathan',
+        journalEntry: 'Now I must vanquish the Cistern Leviathan inside the Sunken Mirage Cistern.',
+        objectiveLabel: 'Defeat the Cistern Leviathan in Sunken Mirage Cistern',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'cistern_leviathan', zoneId: 'lair_mirage_cistern', count: 1, targetName: 'Cistern Leviathan' }
+      },
+      {
+        id: 'report_leila_cistern',
+        journalEntry: 'The Cistern Leviathan is slain! I should return to Mirage Surveyor Leila.',
+        objectiveLabel: 'Return to Mirage Surveyor Leila in Mirage Canyon',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_mirage_surveyor_leila',
+          buttonLabel: '[Side] Report the Cistern Leviathan Slain',
+          npcReply: 'The prism-water runs crystal clear again! Take this Mirage Weaver Veil—my finest woven refraction cowl.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 5200,
+      xp: 72000,
+      items: [{ templateId: 'mirage_weaver_veil', quantity: 1 }],
+      summaryLines: ['3 Quest Points & 72,000 Hero XP', 'Mirage Weaver Prism Veil (Lv.72 Set)', '5,200 Gold']
+    },
+    completionSummary: 'You conquered the Sunken Mirage Cistern and slew the Cistern Leviathan!'
+  },
+
+  quest_e4_farid_obelisk_glyphs: {
+    id: 'quest_e4_farid_obelisk_glyphs',
+    order: 6.18,
+    name: 'Echoes of the Sandstorm',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Sunken Obelisk Basin • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_obelisk_scholar_farid',
+    startNpcName: 'Obelisk Scholar Farid',
+    startZoneId: 'sunken_obelisk_basin',
+    startLocationHint: 'Sunken Obelisk Basin (North Ridge)',
+    startHint: 'Speak with Obelisk Scholar Farid in Sunken Obelisk Basin at Lv.75+.',
+    shortSummary: 'Disperse 6 Sandstorm Elementals tearing through Obelisk Scholar Farid’s glyph rubbings in Sunken Obelisk Basin.',
+    requirements: { minLevel: 75 },
+    acceptDialogue: {
+      greeting: 'Every time I lay parchment against the obelisk runes, howling Sandstorm Elementals shred my notes to chaff! Disperse 6 Sandstorm Elementals across Sunken Obelisk Basin so I can finish my translation.',
+      acceptLabel: 'Accept: Echoes of the Sandstorm',
+      acceptedReply: 'Defeat 6 Sandstorm Elementals in Sunken Obelisk Basin and report back to me!'
+    },
+    stages: [
+      {
+        id: 'slay_sandstorm_elementals',
+        journalEntry: 'Obelisk Scholar Farid needs 6 Sandstorm Elementals cleared from Sunken Obelisk Basin.',
+        objectiveLabel: 'Defeat 6 Sandstorm Elementals in Sunken Obelisk Basin',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'sandstorm_elemental', zoneId: 'sunken_obelisk_basin', count: 6, targetName: 'Sandstorm Elementals' }
+      },
+      {
+        id: 'report_farid_storm',
+        journalEntry: 'The howling gales have calmed across the basin. I should return to Obelisk Scholar Farid.',
+        objectiveLabel: 'Return to Obelisk Scholar Farid in Sunken Obelisk Basin',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_obelisk_scholar_farid',
+          buttonLabel: '[Side] Report the Sandstorm Elementals Dispersed',
+          npcReply: 'Still air at last! Take these Sandstorm Stalker Boots we uncovered in the buried vault—light as dust and tough as sandstone.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 5400,
+      xp: 76000,
+      items: [{ templateId: 'sandstorm_stalker_boots', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 76,000 Hero XP', 'Sandstorm Stalker Boots (Lv.76 Set)', '5,400 Gold']
+    },
+    completionSummary: 'You dispersed the Sandstorm Elementals across Sunken Obelisk Basin!'
+  },
+
+  quest_e4_sunspire_crypt_seals: {
+    id: 'quest_e4_sunspire_crypt_seals',
+    order: 6.19,
+    name: 'Shade of the Buried Pharaoh',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Sunken Obelisk Basin • Era 4',
+    questPoints: 3,
+    startNpcId: 'npc_obelisk_scholar_farid',
+    startNpcName: 'Obelisk Scholar Farid',
+    startZoneId: 'sunken_obelisk_basin',
+    startLocationHint: 'Sunken Obelisk Basin (North Ridge)',
+    startHint: 'Speak with Obelisk Scholar Farid in Sunken Obelisk Basin at Lv.77+.',
+    shortSummary: 'Enter the hidden Sunspire Pharaoh Crypt beneath Sunken Obelisk Basin and lay the Crypt Pharaoh Shade to rest.',
+    requirements: { minLevel: 77 },
+    acceptDialogue: {
+      greeting: 'Beneath the southeastern obelisk steps lies the Sunspire Pharaoh Crypt! An undying Crypt Pharaoh Shade commands the Anubis tomb-guards down there. Put his shade to rest before he reinforces Solarius!',
+      acceptLabel: 'Accept: Shade of the Buried Pharaoh',
+      acceptedReply: 'Descend into Sunspire Pharaoh Crypt in southeastern Sunken Obelisk Basin, defeat 4 Anubis Guards and the Crypt Pharaoh Shade, then report back!'
+    },
+    stages: [
+      {
+        id: 'slay_crypt_anubis',
+        journalEntry: 'Obelisk Scholar Farid sent me to clear 4 Sunspire Anubis Guards defending the buried crypt.',
+        objectiveLabel: 'Defeat 4 Sunspire Anubis Guards',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'sunspire_anubis_guard', count: 4, targetName: 'Sunspire Anubis Guards' }
+      },
+      {
+        id: 'slay_pharaoh_shade',
+        journalEntry: 'Now I must lay the Crypt Pharaoh Shade to rest inside Sunspire Pharaoh Crypt.',
+        objectiveLabel: 'Defeat the Crypt Pharaoh Shade in Sunspire Pharaoh Crypt',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'crypt_pharaoh_shade', zoneId: 'lair_sunspire_crypt', count: 1, targetName: 'Crypt Pharaoh Shade' }
+      },
+      {
+        id: 'report_farid_crypt',
+        journalEntry: 'The Crypt Pharaoh Shade has dissolved into golden dust! I should report back to Obelisk Scholar Farid.',
+        objectiveLabel: 'Return to Obelisk Scholar Farid in Sunken Obelisk Basin',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_obelisk_scholar_farid',
+          buttonLabel: '[Side] Report the Pharaoh Crypt Cleansed',
+          npcReply: 'A thousand-year curse lifted in a single battle! Accept this Obelisk Warden Sun-Crown—the scholars of Lutik owe you a debt.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6200,
+      xp: 86000,
+      items: [{ templateId: 'obelisk_warden_crown', quantity: 1 }],
+      summaryLines: ['3 Quest Points & 86,000 Hero XP', 'Obelisk Warden Sun-Crown (Lv.74 Set)', '6,200 Gold']
+    },
+    completionSummary: 'You cleansed the Sunspire Pharaoh Crypt and laid the Crypt Pharaoh Shade to rest!'
+  },
+
+  quest_e4_archivist_starloom_scrolls: {
+    id: 'quest_e4_archivist_starloom_scrolls',
+    order: 6.20,
+    name: 'Papyri of the Fourth Anchor',
+    category: 'skilling',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Sunspire Oasis • Era 4',
+    questPoints: 2,
+    startNpcId: 'npc_oasis_archivist',
+    startNpcName: 'Archivist Samir',
+    startZoneId: 'oasis_caravanserai',
+    startLocationHint: 'Sunspire Caravanserai & Vault (Sunspire Oasis)',
+    startHint: 'Speak with Archivist Samir inside Sunspire Caravanserai at Lv.74+.',
+    shortSummary: 'Consult Obelisk Scholar Farid on the Fourth Anchor papyri and attune 2 Enchanting runes for Archivist Samir.',
+    requirements: { minLevel: 74 },
+    acceptDialogue: {
+      greeting: 'I found Starloom papyri describing a Sunspire Zenith Imbue Rune, Steward! Cross-check my cipher with Obelisk Scholar Farid in Sunken Obelisk Basin, attune 2 runes at any Starloom Altar, and I will gift you a finished Sunspire Zenith Imbue Rune!',
+      acceptLabel: 'Accept: Papyri of the Fourth Anchor',
+      acceptedReply: 'Consult Obelisk Scholar Farid in Sunken Obelisk Basin, attune 2 runes, and return to me in Sunspire Caravanserai!'
+    },
+    stages: [
+      {
+        id: 'consult_farid_papyri',
+        journalEntry: 'Archivist Samir asked me to verify his Fourth Anchor cipher with Obelisk Scholar Farid in Sunken Obelisk Basin.',
+        objectiveLabel: 'Consult Obelisk Scholar Farid in Sunken Obelisk Basin',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_obelisk_scholar_farid',
+          buttonLabel: '[Skilling] Cross-Check Samir’s Starloom Papyri',
+          npcReply: 'Samir’s ink still shines true! The harmonic ratio matches the basin monoliths—attune 2 runes at any Starloom Altar to prove the resonance, then bring the notes back to Samir.'
+        }
+      },
+      {
+        id: 'craft_desert_runes',
+        journalEntry: 'Farid verified Samir’s papyri. Next I must attune 2 runes at a Starloom Arcane Altar.',
+        objectiveLabel: 'Craft 2 Runes at an Arcane Altar',
+        objective: { kind: 'craft_rune', count: 2, targetName: 'Enchanted Runes' }
+      },
+      {
+        id: 'report_samir_papyri',
+        journalEntry: 'The Starloom resonance held! I should return to Archivist Samir in Sunspire Caravanserai.',
+        objectiveLabel: 'Return to Archivist Samir in Sunspire Caravanserai',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_archivist',
+          buttonLabel: '[Skilling] Return the Verified Anchor Papyri',
+          npcReply: 'Marvelous! Socket this Sunspire Zenith Imbue Rune straight into your best Lv.75+ gear—+28 ATK/MAG and +10% Crit!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 5800,
+      xp: 78000,
+      skillXp: { runecrafting: 2100 },
+      items: [{ templateId: 'sunspire_raid_imbue_rune', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 78,000 Hero XP', '1× Sunspire Zenith Imbue Rune & 2,100 Enchanting XP', '5,800 Gold']
+    },
+    completionSummary: 'You verified the Fourth Anchor papyri and earned a Sunspire Zenith Imbue Rune!'
+  },
+
+  quest_e4_tariq_raid_muster: {
+    id: 'quest_e4_tariq_raid_muster',
+    order: 6.21,
+    name: 'Vanguard of the Pyramid Gate',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Sunspire Approaches • Era 4',
+    questPoints: 3,
+    startNpcId: 'npc_oasis_raid_herald',
+    startNpcName: 'Sun-Herald Tariq',
+    startZoneId: 'oasis_haven',
+    startLocationHint: 'Sunspire Oasis (Central Plaza)',
+    startHint: 'Speak with Sun-Herald Tariq in Sunspire Oasis at Lv.76+.',
+    shortSummary: 'Clear the pyramid causeway in Sunspire Approaches by defeating 5 Anubis Guards and 5 Sunspire Pyromancers for Pyramid Warden Kadir.',
+    requirements: { minLevel: 76 },
+    acceptDialogue: {
+      greeting: 'Eight-player guild companies marching to Sunspire Approaches keep getting pinned down on the causeway before they can even form up! Clear 5 Anubis Guards and 5 Sunspire Pyromancers out there and check in with Pyramid Warden Kadir.',
+      acceptLabel: 'Accept: Vanguard of the Pyramid Gate',
+      acceptedReply: 'Clear 5 Anubis Guards and 5 Sunspire Pyromancers in Sunspire Approaches, then report to Pyramid Warden Kadir!'
+    },
+    stages: [
+      {
+        id: 'clear_causeway_anubis',
+        journalEntry: 'Sun-Herald Tariq asked me to clear 5 Sunspire Anubis Guards patrolling Sunspire Approaches.',
+        objectiveLabel: 'Defeat 5 Sunspire Anubis Guards in Sunspire Approaches',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'sunspire_anubis_guard', zoneId: 'sunspire_approaches', count: 5, targetName: 'Sunspire Anubis Guards' }
+      },
+      {
+        id: 'clear_causeway_pyros',
+        journalEntry: 'Next I must defeat 5 Sunspire Pyromancers along the pyramid causeway.',
+        objectiveLabel: 'Defeat 5 Sunspire Pyromancers in Sunspire Approaches',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'sunspire_pyromancer', zoneId: 'sunspire_approaches', count: 5, targetName: 'Sunspire Pyromancers' }
+      },
+      {
+        id: 'report_kadir_muster',
+        journalEntry: 'The pyramid causeway is open for raiding squads! I should report to Pyramid Warden Kadir.',
+        objectiveLabel: 'Report to Pyramid Warden Kadir in Sunspire Approaches',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_sunspire_raid_herald',
+          buttonLabel: '[Side] Confirm the Pyramid Causeway is Clear',
+          npcReply: 'Our raiding banner flies unchallenged at the steps! Equip these Sunspire Templar Gauntlets before you face Khepri and Solarius!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 6400,
+      xp: 88000,
+      items: [{ templateId: 'sunspire_templar_gauntlets', quantity: 1 }],
+      summaryLines: ['3 Quest Points & 88,000 Hero XP', 'Sunspire Templar Gauntlets (Lv.77 Set)', '6,400 Gold']
+    },
+    completionSummary: 'You cleared the Sunspire Approaches causeway for incoming 8-player raiding companies!'
+  },
+
+  quest_e4_archon_core_legacy: {
+    id: 'quest_e4_archon_core_legacy',
+    order: 6.22,
+    name: 'Zenith of Solarius',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Sunspire Vault Raid • Era 4',
+    questPoints: 3,
+    startNpcId: 'npc_sunspire_raid_herald',
+    startNpcName: 'Pyramid Warden Kadir',
+    startZoneId: 'sunspire_approaches',
+    startLocationHint: 'Sunspire Approaches — Pyramid Raid Gate',
+    startHint: 'Speak with Pyramid Warden Kadir in Sunspire Approaches at Lv.78+.',
+    shortSummary: 'Slay Sunspire Archon Solarius inside the 8-Player Sunspire Vault Guild Raid and deliver his Zenith telemetry to Sun-Smith Khalil at Oasis Sunforge.',
+    requirements: { minLevel: 78 },
+    acceptDialogue: {
+      greeting: 'Sun-Smith Khalil swears that witnessing Archon Solarius’s Zenith Supernova firsthand is the last secret he needs to perfect Tier-3 Sunspire Masterwork forging! Topple Solarius inside the Sunspire Vault Raid and report to Khalil in Oasis Sunforge.',
+      acceptLabel: 'Accept: Zenith of Solarius',
+      acceptedReply: 'Vanquish Sunspire Archon Solarius inside the 8-Player Sunspire Vault Raid, then report to Sun-Smith Khalil in Oasis Sunforge!'
+    },
+    stages: [
+      {
+        id: 'slay_archon_solarius',
+        journalEntry: 'Pyramid Warden Kadir challenged me to defeat Sunspire Archon Solarius inside the Sunspire Vault Guild Raid.',
+        objectiveLabel: 'Defeat Sunspire Archon Solarius in Sunspire Vault Raid',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'raid_sunspire_archon', count: 1, targetName: 'Sunspire Archon Solarius' }
+      },
+      {
+        id: 'report_khalil_archon',
+        journalEntry: 'Sunspire Archon Solarius has fallen! I must bring word of his Zenith flare to Sun-Smith Khalil in Oasis Sunforge.',
+        objectiveLabel: 'Report to Sun-Smith Khalil in Oasis Sunforge',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_oasis_smith',
+          buttonLabel: '[Raid] Share Solarius’s Zenith Forging Secret',
+          npcReply: 'By the twin suns—that harmonic quench will forge blades worthy of a 3rd Job Master! Take this Sunspire Templar Signet and five Starlight Stones!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 7400,
+      xp: 105000,
+      items: [
+        { templateId: 'sunspire_templar_signet', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 5 }
+      ],
+      summaryLines: ['3 Quest Points & 105,000 Hero XP', 'Sunspire Templar Signet & 5× Starlight Stone', '7,400 Gold']
+    },
+    completionSummary: 'You vanquished Sunspire Archon Solarius and unlocked Sun-Smith Khalil’s Zenith Masterwork secrets!'
   }
 };
 
@@ -9415,7 +10486,20 @@ export function getQuestRegionLabel(quest: Pick<QuestDefinition, 'regionLabel' |
   const z = quest.startZoneId;
   if (z === 'obsidian_caldera' || z === 'caldera_core' || minLv >= 100) return 'Obsidian Caldera • Era 6+';
   if (z === 'frostpeak_summit' || z === 'glacier_ridge' || minLv >= 80) return 'Frostpeak Reaches • Era 5';
-  if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || minLv >= 55) return 'Sunscorched Desert • Era 4';
+  if (
+    z === 'sunscorched_dunes' ||
+    z === 'oasis_haven' ||
+    z === 'oasis_caravanserai' ||
+    z === 'oasis_sunforge' ||
+    z === 'oasis_spice_hall' ||
+    z === 'dune_caravan_road' ||
+    z === 'mirage_canyon' ||
+    z === 'sunken_obelisk_basin' ||
+    z === 'sunspire_approaches' ||
+    minLv >= 55
+  ) {
+    return 'Sunscorched Desert • Era 4';
+  }
   if (z === 'ruins' || z === 'ashen_citadel' || minLv >= 38) return 'Ashen Borderlands • Era 3';
   if (
     z === 'goblin_outpost' ||

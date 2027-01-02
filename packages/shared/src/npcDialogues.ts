@@ -2974,6 +2974,502 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  // === Era 4: Sunscorched Desert Living NPCs (11 New Voices) ===
+  npc_oasis_healer: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Shade and cool water upon you, {playerName}! I am Amara, healer of Sunspire Oasis. Whenever desert heat or sandstorm blades wear you thin, step beside my spring.",
+        replies: [
+          {
+            id: 'amara_meet_heal',
+            label: 'Do you restore health and mana for free?',
+            playerLine: "Can you mend wounds for travelers passing through the Oasis?",
+            npcReaction: "Always! Drink from the oasis basin whenever you return from Mirage Canyon or the Sunspire Raid."
+          },
+          {
+            id: 'amara_meet_saffron',
+            label: 'What remedies work best in this desert?',
+            playerLine: "Are there local herbs I should gather for desert expeditions?",
+            npcReaction: "Desert Saffron blooms around every oasis and obelisk—brew it into Oasis Mirage Tonics or Sunspire Zenith Elixirs!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Keep a flask of cool water and saffron salve close, {playerName}. The dunes forgive no one who marches thirsty.",
+        replies: [
+          {
+            id: 'amara_chat_rest',
+            label: 'Thank you for keeping the spring safe.',
+            playerLine: "This oasis feels like a miracle after crossing the Ashen Citadel.",
+            npcReaction: "Rest as long as you need—our palms have sheltered caravan travelers for three hundred years."
+          },
+          {
+            id: 'amara_chat_raids',
+            label: 'Are raiders coming back injured from the Sunspire?',
+            playerLine: "Have guild squads been marching into the Sunspire Vault?",
+            npcReaction: "Aye, Archon Solarius’s Zenith Supernova leaves even paladins singed—stock plenty of Sunspire Raid Feasts before you go!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_oasis_raid_herald: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Stand tall under the golden banner, {playerName}! I am Sun-Herald Tariq. I coordinate every raiding company bound for the 8-Player Sunspire Vault Guild Raid!",
+        replies: [
+          {
+            id: 'tariq_meet_raid',
+            label: 'Tell me about the Sunspire Vault Guild Raid.',
+            playerLine: "What awaits an 8-player company inside the Sunspire Vault?",
+            npcReaction: "Six golden chambers—Colonnade defenders, Solar Urns, Twin Prism Pylons guarding Solar Sentinel Khepri, Mirror Obelisks, and 3-Phase Archon Solarius!"
+          },
+          {
+            id: 'tariq_meet_loot',
+            label: 'What rewards can we earn each week?',
+            playerLine: "What masterwork relics come from clearing the Sunspire Vault?",
+            npcReaction: "Your first clear each week guarantees a Heart of the Sunspire Archon for Lv.78 Tier-3 Masterwork weapons, plus 3/10/25-clear Archon set milestones!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "The dunes echo with war-horns, {playerName}. Say the word and I’ll open the Sunspire Vault Raid Finder for your guild or party!",
+        replies: [
+          {
+            id: 'tariq_chat_ready',
+            label: 'Can up to 8 players join across parties?',
+            playerLine: "Do all 8 raiders have to be in the same 4-player party?",
+            npcReaction: "No! Our cross-party Raid Finder lets up to 8 guildmates or allied heroes form one unified raid company!"
+          },
+          {
+            id: 'tariq_chat_gate',
+            label: 'Who guards the physical Pyramid Gate?',
+            playerLine: "Is there another herald stationed closer to the pyramid?",
+            npcReaction: "Pyramid Warden Kadir holds the causeway in Sunspire Approaches—you can launch the raid from either him or me!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_oasis_scout_nadia: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Sharp eyes, {playerName}! I’m Dune Scout Nadia—I chart caravan trails, brigand ambushes, and our Sunspire Palm Wayfaring Circuit right here in the Oasis.",
+        replies: [
+          {
+            id: 'nadia_meet_roads',
+            label: 'Where do the roads from Sunspire Oasis lead?',
+            playerLine: "How is the desert road network laid out from here?",
+            npcReaction: "South leads back to Sage Zahra in Sunscorched Dunes; east carries you along Dune Caravan Road toward Mirage Canyon and Sunken Obelisk Basin!"
+          },
+          {
+            id: 'nadia_meet_circuit',
+            label: 'How does the Palm Wayfaring Circuit work?',
+            playerLine: "Tell me about the agility posts around the courtyard.",
+            npcReaction: "Vault Palm Circuit Posts I, II, and III in order for huge Lv.62 Wayfaring XP and guaranteed Wayfarer Marks!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Tracks in the eastern sand never lie, {playerName}. Brigands and wyverns have been unusually bold since Vesper crossed the dunes.",
+        replies: [
+          {
+            id: 'nadia_chat_caravan',
+            label: 'Is Caravan Master Rashid holding the aqueduct?',
+            playerLine: "How is Rashid faring east on Dune Caravan Road?",
+            npcReaction: "Stubborn as a desert mule! Go lend him a blade if you haven’t already—those Sandstone Automatons pack a punch."
+          },
+          {
+            id: 'nadia_chat_lairs',
+            label: 'Are there hidden desert vaults nearby?',
+            playerLine: "Have your scouts spotted any hidden lairs in the desert?",
+            npcReaction: "Three! The Buried Scarab Vault in Sunscorched Dunes, the Sunken Mirage Cistern in Mirage Canyon, and the Pharaoh Crypt in Obelisk Basin!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_oasis_banker: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Welcome to Sunspire Caravanserai, {playerName}! I am Vaultkeeper Yasmin. Our shaded sandstone vaults link directly to Valenhold’s Royal Bank.",
+        replies: [
+          {
+            id: 'yasmin_meet_bank',
+            label: 'Are my Valenhold items accessible right here?',
+            playerLine: "Can I withdraw my bank gear without trekking back to Valenhold?",
+            npcReaction: "Every coin, potion, and Raid Core! Starloom ledger-seals keep your vault synchronized across the entire realm."
+          },
+          {
+            id: 'yasmin_meet_tips',
+            label: 'What should I keep stocked for Era 4?',
+            playerLine: "Any banking tips for desert dungeon and raid runs?",
+            npcReaction: "Keep spare Sunspire Raid Feasts, Zenith Elixirs, and Warding Charms handy—especially when tempering Lv.78 weapons at Khalil’s Sunforge!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Cool stone and locked iron, {playerName}. What treasures shall we safeguard from the sandstorms today?",
+        replies: [
+          {
+            id: 'yasmin_chat_safe',
+            label: 'Glad to have a bank right in the desert.',
+            playerLine: "Having a full vault hub in Sunspire Oasis saves hours of travel.",
+            npcReaction: "That is the Caravanserai promise—bank here, forge next door, and feast across the plaza!"
+          },
+          {
+            id: 'yasmin_chat_samir',
+            label: 'What is Archivist Samir researching over there?',
+            playerLine: "Are those ancient scrolls beside your counter from the Sunspire?",
+            npcReaction: "Aye! Speak with Samir—he’s piecing together Starloom Anchor #4 papyri and knows how to attune Sunspire Zenith Imbue Runes."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_oasis_archivist: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Ah, a scholar of arms and lore! Welcome, {playerName}—I am Archivist Samir. My racks hold every desert bestiary monograph and the Fourth Anchor papyri.",
+        replies: [
+          {
+            id: 'samir_meet_bestiary',
+            label: 'Do you track desert monster weaknesses?',
+            playerLine: "Can I inspect desert bestiary drop rates and weaknesses with you?",
+            npcReaction: "Indeed! Open the Bestiary anytime with me—even the Scarab Broodmother, Cistern Leviathan, and Archon Solarius are catalogued."
+          },
+          {
+            id: 'samir_meet_anchor',
+            label: 'What makes the Fourth Anchor special?',
+            playerLine: "Why did Vesper flee straight to the Sunspire Pyramid?",
+            npcReaction: "Anchor #4 refracts Starloom light through solar mirrors—in the wrong hands, it could scorch the whole southern coast!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Mind the sand on the papyri, {playerName}! Every glyph we recover from Obelisk Basin brings us closer to restoring the Starloom.",
+        replies: [
+          {
+            id: 'samir_chat_farid',
+            label: 'Have you spoken with Scholar Farid lately?',
+            playerLine: "Are you working with Obelisk Scholar Farid out in the basin?",
+            npcReaction: "We exchange coded rubbings by courier hawk every dusk—his field work out there is fearless!"
+          },
+          {
+            id: 'samir_chat_imbue',
+            label: 'How strong is the Sunspire Zenith Imbue?',
+            playerLine: "Is the Era 4 Sunspire Zenith Imbue Rune worth crafting?",
+            npcReaction: "+28 ATK/MAG, +22 DEF, +10% Crit, +160 HP, and +95 MP socketed straight into your best gear—unmatched in Era 4!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_oasis_smith: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Step clear of the mirror beam, {playerName}! I am Sun-Smith Khalil—master of the Tier 3 Oasis Sunforge. Focused desert sunlight tempers steel finer than coal ever dreamed!",
+        replies: [
+          {
+            id: 'khalil_meet_raid_weapons',
+            label: 'Can you forge Lv.78 Sunspire Raid weapons here?',
+            playerLine: "What can I craft with a Heart of the Sunspire Archon?",
+            npcReaction: "The Tier-3 Sunspire Solarblade, Prismstaff, and Miragebow—plus the Sunspire Archon Crown and Warplate right on my Tier 3 anvil!"
+          },
+          {
+            id: 'khalil_meet_upgrade',
+            label: 'Do you enhance and temper gear too?',
+            playerLine: "Can I upgrade my equipment here just like at Orin’s Forge?",
+            npcReaction: "Every strike from +1 to +10! Bring Starlight Stones and Warding Charms whenever you’re ready."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Sunlight sharp as a razor and steel singing like brass! What are we forging today, {playerName}?",
+        replies: [
+          {
+            id: 'khalil_chat_tier3',
+            label: 'Do Tier-3 Raid weapons require 3rd Job Awakening?',
+            playerLine: "Who can wield the Sunspire Solarblade, Prismstaff, and Miragebow?",
+            npcReaction: "Only heroes who have awakened their Lv.70 3rd Job through Nomad Sage Zahra’s Mirror Sanctum Trial—true endgame steel!"
+          },
+          {
+            id: 'khalil_chat_ore',
+            label: 'Where are the richest Starlight veins nearby?',
+            playerLine: "Where should I mine Starlight Ore in the Sunscorched Desert?",
+            npcReaction: "Check Sunken Obelisk Basin, Sunspire Approaches, and the hidden Mirage Cistern and Pharaoh Crypt lairs!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_oasis_chef: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Ahlan wa sahlan, {playerName}! Smell that saffron and roasted koi? I am Spice-Chef Layla—welcome to the Oasis Spice Hall & Tier 3 Grand Kitchen!",
+        replies: [
+          {
+            id: 'layla_meet_cook',
+            label: 'Can I cook Sunspire Raid Feasts at your ovens?',
+            playerLine: "What tier is your Spice Hall Kitchen?",
+            npcReaction: "Full Tier 3 Master Kitchen! Cook Oasis Spiced Tagines at Lv.64 and 8-player Sunspire Raid Feasts at Lv.74 right beside my counter."
+          },
+          {
+            id: 'layla_meet_shop',
+            label: 'Do you sell potions and caravan supplies?',
+            playerLine: "Can I restock potions and sell desert loot here?",
+            npcReaction: "Of course! Top off your Greater Potions, sell surplus drops, and march out fed like desert royalty."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "A hungry raider misses their dodge window, {playerName}! Pull up to the hearth and simmer something glorious.",
+        replies: [
+          {
+            id: 'layla_chat_koi',
+            label: 'Where do I catch Oasis Koi for Tagines?',
+            playerLine: "Where are the best desert fishing spots?",
+            npcReaction: "Cast your fly line at the Mirage Oasis lagoon in Sunscorched Dunes or the aqueduct catch-basin on Dune Caravan Road!"
+          },
+          {
+            id: 'layla_chat_feast',
+            label: 'What stats does the Sunspire Raid Feast grant?',
+            playerLine: "Is the Sunspire Raid Feast stronger than Honey-Glazed Roast?",
+            npcReaction: "Oh yes—380 HP, 160 MP, plus +30 ATK/MAG, +22 DEF, and +10% Crit for a full fifteen minutes!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_caravan_master_rashid: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Keep your head low behind these stones, {playerName}! I’m Caravan Master Rashid. Brigands hit my spice wagons at sunup and woke the Sandstone Automatons beneath the arches!",
+        replies: [
+          {
+            id: 'rashid_meet_road',
+            label: 'Where does this aqueduct road connect?',
+            playerLine: "Which zones branch off Dune Caravan Road?",
+            npcReaction: "West returns to Sunspire Oasis, south drops straight into Mirage Canyon, and east climbs into Sunken Obelisk Basin!"
+          },
+          {
+            id: 'rashid_meet_jump',
+            label: 'What is that grappling rope over the ravine?',
+            playerLine: "Can I cross the broken aqueduct span ahead?",
+            npcReaction: "That’s the Lv.68 Aqueduct Span Wayfaring leap—give it a vault if your footing is quick enough!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Wheels greased and waterskins tied tight, {playerName}! Thanks to stout heroes, spice keeps moving through the desert.",
+        replies: [
+          {
+            id: 'rashid_chat_flame',
+            label: 'Watch out for those Dune Flameweavers.',
+            playerLine: "Those Flameweavers to the east hit hard with fire magic.",
+            npcReaction: "Ice and water-attuned strikes cool them right down—keep moving when their embers flare!"
+          },
+          {
+            id: 'rashid_chat_canyon',
+            label: 'How rough is Mirage Canyon south of here?',
+            playerLine: "Is the south road into Mirage Canyon passable?",
+            npcReaction: "Passable if you don’t trust your own shadow—Surveyor Leila camps just inside the northern rim."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_mirage_surveyor_leila: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Careful—don’t step on my brass prism tripod, {playerName}! I am Mirage Surveyor Leila. I’m mapping the heat-lenses bending light across Mirage Canyon.",
+        replies: [
+          {
+            id: 'leila_meet_mirage',
+            label: 'Why are the mirages here attacking travelers?',
+            playerLine: "What is turning heat-haze into monsters in this canyon?",
+            npcReaction: "Mirage Sirens and Stalkers feed on leaked Starloom radiance from the buried Sunken Mirage Cistern in the southeast!"
+          },
+          {
+            id: 'leila_meet_east',
+            label: 'Does the eastern pass reach the Sunspire Pyramid?',
+            playerLine: "Where does the eastern canyon exit lead?",
+            npcReaction: "Straight onto Sunspire Approaches—the grand pyramid causeway where the 8-player Raid Gate stands!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Angle of refraction holds steady at fourteen degrees, {playerName}. Always trust a compass over a desert shimmer!",
+        replies: [
+          {
+            id: 'leila_chat_cistern',
+            label: 'How dangerous is the Sunken Mirage Cistern?',
+            playerLine: "What lurks inside the hidden lair to the southeast?",
+            npcReaction: "Mirage Sirens, Canyon Wyverns, and the Lv.75 Cistern Leviathan—bring healing and interrupt its tide surge!"
+          },
+          {
+            id: 'leila_chat_wyvern',
+            label: 'Any tips for fighting Canyon Wyverns?',
+            playerLine: "What are Canyon Wyverns weak against?",
+            npcReaction: "Frost and pierce strikes clip their wings cleanly—don’t let them corner you against the red spires!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_obelisk_scholar_farid: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Marvelous timing, {playerName}! I am Obelisk Scholar Farid. Look around this sunken amphitheater—every monolith here was built to channel the Fourth Starloom Anchor!",
+        replies: [
+          {
+            id: 'farid_meet_monoliths',
+            label: 'Why are the Obelisk Sentinels hostile?',
+            playerLine: "Are these stone guardians protecting the ruins or serving Vesper?",
+            npcReaction: "Vesper’s Solar Acolytes corrupted their resonance glyphs—now both Sentinel and Acolyte strike anyone approaching the southern causeway."
+          },
+          {
+            id: 'farid_meet_crypt',
+            label: 'What lies down the southeastern crypt stairs?',
+            playerLine: "Is that an entrance to a buried tomb in the southeast?",
+            npcReaction: "The Sunspire Pharaoh Crypt! An ancient Lv.78 Pharaoh Shade commands Anubis tomb-guards down there—enter well prepared."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Every obelisk tells half a century of Lutik’s forgotten history, {playerName}. Have you tried the Solar Starloom Altar in the court?",
+        replies: [
+          {
+            id: 'farid_chat_altar',
+            label: 'Can I craft high-tier runes right here?',
+            playerLine: "Does the Sunken Solar Altar work for Enchanting?",
+            npcReaction: "Aye! Two Pure Astral Essence pillars stand right beside it—ideal for crafting Sunspire Zenith Imbue Runes!"
+          },
+          {
+            id: 'farid_chat_south',
+            label: 'Is Sunspire Approaches directly south?',
+            playerLine: "How far is the Pyramid Raid Gate from here?",
+            npcReaction: "Just past the southern sandstone arch! Pyramid Warden Kadir is staging raiding squads at the top of the causeway."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_sunspire_raid_herald: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Halt and behold the Sunspire, {playerName}! I am Pyramid Warden Kadir, keeper of the 8-Player Sunspire Vault Guild Raid Gate.",
+        replies: [
+          {
+            id: 'kadir_meet_bosses',
+            label: 'What bosses guard the Sunspire Vault?',
+            playerLine: "Who are the major guardians inside the Sunspire Vault Raid?",
+            npcReaction: "Chamber 3 pits your company against Solar Sentinel Khepri and his Twin Solar Prism Pylons; Chamber 5 unleashes 3-Phase Archon Solarius!"
+          },
+          {
+            id: 'kadir_meet_solarius',
+            label: 'How do we survive Archon Solarius’s Phase 3?',
+            playerLine: "Any tactics for defeating Archon Solarius?",
+            npcReaction: "Break his Solar Ward at 50% HP, interrupt Zenith Solar Supernova below 25% HP, and race into the 60s Gilded Sunspire Treasury once he falls!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "The golden gates of Sunspire Vault await your banner, {playerName}. Speak with me anytime to muster up to 8 guildmates!",
+        replies: [
+          {
+            id: 'kadir_chat_weekly',
+            label: 'When does the weekly Raid Core lockout reset?',
+            playerLine: "How often can I earn a guaranteed Heart of the Sunspire Archon?",
+            npcReaction: "Every Monday at 00:00 UTC! Even after claiming your weekly Core, repeat clears still advance your 3/10/25 Sunspire Archon milestones."
+          },
+          {
+            id: 'kadir_chat_weapons',
+            label: 'Where do I craft the Lv.78 Raid Masterworks?',
+            playerLine: "Who forges the Sunspire Solarblade, Prismstaff, and Miragebow?",
+            npcReaction: "Bring your Heart of the Sunspire Archon to Sun-Smith Khalil’s Tier 3 Oasis Sunforge in Sunspire Oasis!"
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -8936,6 +9432,842 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Ascend as Eclipse Pathfinder!",
           playerLine: "We'll carry the whole raid's momentum across the dunes!",
           npcReaction: "Swift steps and sharp arrows, Pathfinder!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 4: Act 4 Main Storyline (5 Chapters) ===
+  'accept:quest_e4_ch1_oasis_sanctuary': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "The Sunfire Compass points north to Sunspire Oasis, {playerName}! Travel up the caravan road to meet Dune Scout Nadia, thin the Dune Hyenas harassing our water-bearers, and report to Sun-Herald Tariq.",
+      replies: [
+        {
+          id: 'e4_ch1_acc_1',
+          label: "I'll secure the oasis road right away.",
+          playerLine: "I'll march north to Sunspire Oasis and drive off those Dune Hyenas.",
+          npcReaction: "Safe footing beneath the palms—Nadia is watching the plaza!"
+        },
+        {
+          id: 'e4_ch1_acc_2',
+          label: 'Is Sunspire Oasis a full safe hub?',
+          playerLine: "Can I bank, forge, and cook inside Sunspire Oasis?",
+          npcReaction: "Aye! Caravanserai Vault, Tier 3 Sunforge, and Tier 3 Spice Hall all stand safe inside its walls!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch1_oasis_sanctuary:meet_nadia_oasis': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Dune Scout Nadia! Nomad Sage Zahra sent me north with word of Vesper’s flight into the desert."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Welcome to Sunspire Oasis, {playerName}! Before we chase Vesper east along the aqueduct, packs of Dune Hyenas are snapping at our water carts south of the gate. Clear 6 Dune Hyenas in Sunscorched Dunes and report to Sun-Herald Tariq!",
+      replies: [
+        {
+          id: 'e4_ch1_st1_1',
+          label: 'Consider the hyena packs cleared.',
+          playerLine: "I'll head back south into the dunes and thin out six hyenas right now.",
+          npcReaction: "Keep your waterskin full—Tariq will be waiting by the spring!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch1_oasis_sanctuary:report_tariq_oasis': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sun-Herald Tariq! Six Dune Hyenas are down and the water carts are rolling safely into Sunspire Oasis."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Splendid steel, {playerName}! Take this Oasis Nomad Tunic and spiced tagines—next, Dune Scout Nadia has urgent word from the eastern Caravan Road!",
+      replies: [
+        {
+          id: 'e4_ch1_st2_1',
+          label: "I'll speak with Nadia for Chapter 2.",
+          playerLine: "Thank you, Tariq—I'll check in with Nadia right away.",
+          npcReaction: "Walk in sunlight, Steward!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_ch2_caravan_ambush': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Trouble east on Dune Caravan Road, {playerName}! Brigands ambushed Caravan Master Rashid’s spice train and woke the old Sandstone Automatons beneath the aqueduct arches!",
+      replies: [
+        {
+          id: 'e4_ch2_acc_1',
+          label: "I'll ride east and relieve Rashid’s caravan.",
+          playerLine: "I'm heading through the east gate to Dune Caravan Road immediately.",
+          npcReaction: "Rashid holds the northern stone overlook—strike fast!"
+        },
+        {
+          id: 'e4_ch2_acc_2',
+          label: 'Are Vesper’s agents behind the brigands?',
+          playerLine: "Do you think Vesper paid off those brigands to choke our supply line?",
+          npcReaction: "Guaranteed—reopen the aqueduct and see what orders their captain carried!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch2_caravan_ambush:meet_rashid_road': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Caravan Master Rashid! Dune Scout Nadia sent me from Sunspire Oasis—how bad is the ambush?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Two cracked axles and awakened stone giants, {playerName}! Drive off 6 Caravan Brigands and dismantle 5 Sandstone Automatons so my wagons can clear the aqueduct!",
+      replies: [
+        {
+          id: 'e4_ch2_st1_1',
+          label: "Hold the overlook—I'll clear the road.",
+          playerLine: "Six brigands and five Sandstone Automatons—consider the road reopened.",
+          npcReaction: "May your blows ring louder than sandstone!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch2_caravan_ambush:report_rashid_road': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The brigands scattered and the Sandstone Automatons are rubble, Rashid—Dune Caravan Road is clear!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "You saved a season’s spice harvest, {playerName}! And look what the brigands dropped—prism-lens orders pointing south into Mirage Canyon! Take this Caravan Outrider Coat and speak with me again to aid Surveyor Leila.",
+      replies: [
+        {
+          id: 'e4_ch2_st2_1',
+          label: 'South to Mirage Canyon next.',
+          playerLine: "We're closing in on Vesper's trail—thank you for the coat, Rashid!",
+          npcReaction: "Fair winds across the red gorge, hero!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_ch3_mirage_lenses': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Mirage Surveyor Leila sent up a mirror-flare from Mirage Canyon south of the aqueduct, {playerName}. Canyon Wyverns and Mirage Sirens are twisting the desert sun into lethal traps!",
+      replies: [
+        {
+          id: 'e4_ch3_acc_1',
+          label: "I'll head south into Mirage Canyon.",
+          playerLine: "I'll find Surveyor Leila on the red canyon rim and dispel the mirages.",
+          npcReaction: "Trust your blade over the heat-shimmer down there!"
+        },
+        {
+          id: 'e4_ch3_acc_2',
+          label: 'What is Leila trying to locate?',
+          playerLine: "Why are those canyon mirrors so important to finding Anchor #4?",
+          npcReaction: "Once aligned, they shoot a beam straight toward the buried solar monoliths!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch3_mirage_lenses:meet_leila_canyon': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Mirage Surveyor Leila! Rashid sent me south—what’s distorting your solar lenses?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Canyon Wyverns clipped my tripod and Mirage Sirens are singing the lenses out of phase, {playerName}! Defeat 5 Canyon Wyverns and 5 Mirage Sirens so I can lock the sightline!",
+      replies: [
+        {
+          id: 'e4_ch3_st1_1',
+          label: "I'll clear the cliffs and silence the sirens.",
+          playerLine: "Keep your tripod steady—five wyverns and five sirens coming right up.",
+          npcReaction: "Watch the red spires when the wyverns swoop!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch3_mirage_lenses:report_leila_canyon': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The mirages cleared, Leila—five Canyon Wyverns and five Mirage Sirens are down!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Look at that clean golden beam, {playerName}—it aims straight into Sunken Obelisk Basin! Wear this Mirage Weaver Silk Robe, and speak with me again when you're ready to carry my triangulation to Scholar Farid.",
+      replies: [
+        {
+          id: 'e4_ch3_st2_1',
+          label: 'Onward to Sunken Obelisk Basin.',
+          playerLine: "Anchor #4 can't hide much longer—thank you, Leila!",
+          npcReaction: "Clear lenses and steady steps, Steward!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_ch4_sunken_obelisks': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "My mirror-triangulation confirms Vesper’s Solar Acolytes have already seized Sunken Obelisk Basin, {playerName}! Ride east past Dune Caravan Road to meet Obelisk Scholar Farid before they lock the pyramid gate!",
+      replies: [
+        {
+          id: 'e4_ch4_acc_1',
+          label: "I'll race to Sunken Obelisk Basin.",
+          playerLine: "I'll deliver your mirror readings to Scholar Farid immediately.",
+          npcReaction: "Farid camps along the north ridge overlooking the sunken court!"
+        },
+        {
+          id: 'e4_ch4_acc_2',
+          label: 'What opens the Sunspire Raid Gate?',
+          playerLine: "Does Farid know how to unbar the Sunspire Pyramid?",
+          npcReaction: "Aye—the basin monoliths hold the Solar Key-Cipher Pyramid Warden Kadir needs!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch4_sunken_obelisks:meet_farid_basin': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Obelisk Scholar Farid! Mirage Surveyor Leila sent her solar mirror triangulation from Mirage Canyon."
+    },
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Brilliant accuracy, {playerName}! Every monolith in this court links to the Sunspire Pyramid south of us—clear 6 Obelisk Sentinels and 6 Solar Acolytes so I can copy the Solar Cipher for Warden Kadir!",
+      replies: [
+        {
+          id: 'e4_ch4_st1_1',
+          label: "I'll sweep the obelisk court.",
+          playerLine: "Six Sentinels and six Solar Acolytes—have that cipher parchment ready!",
+          npcReaction: "Beware the acolytes’ solar lances—they burn fierce!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch4_sunken_obelisks:report_kadir_approaches': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Pyramid Warden Kadir! I cleared Sunken Obelisk Basin and brought Scholar Farid’s Solar Key-Cipher."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The gilded gates of Sunspire Vault groan open, {playerName}! Equip this Obelisk Warden Amulet and Sunspire Zenith Elixirs—speak with me again when your 8-player raiding company is ready to topple Archon Solarius!",
+      replies: [
+        {
+          id: 'e4_ch4_st2_1',
+          label: 'We are ready for the Sunspire Vault Finale.',
+          playerLine: "Anchor #4 will be ours, Warden Kadir!",
+          npcReaction: "Rally your guildmates—Chapter 5 awaits!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_ch5_fourth_anchor': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "This is the climax of the desert war, {playerName}! Sunspire Archon Solarius is scorching the Fourth Starloom Anchor inside the 8-Player Sunspire Vault Raid. Conquer all six chambers, report to Sun-Herald Tariq, and bring word to Sage Zahra!",
+      replies: [
+        {
+          id: 'e4_ch5_acc_1',
+          label: "I'll lead the breach into Sunspire Vault!",
+          playerLine: "Shatter the Twin Prism Pylons and topple Archon Solarius—count on me.",
+          npcReaction: "Glory to your banner, Steward! Open the Raid Finder with me or Tariq whenever you're ready!"
+        },
+        {
+          id: 'e4_ch5_acc_2',
+          label: 'Where did Vesper flee?',
+          playerLine: "Will Vesper be waiting inside the Apex Sanctuary?",
+          npcReaction: "Solarius holds the rear guard while Vesper slips north toward Frostpeak’s glaciers—stabilize Anchor #4 first!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch5_fourth_anchor:deliver_anchor_tariq': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sun-Herald Tariq! Solar Sentinel Khepri and Sunspire Archon Solarius have fallen—Anchor #4 is stabilized!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Hear the cheers across the oasis, {playerName}! Take this Heart of the Sunspire Archon south to Nomad Sage Zahra in Sunscorched Dunes—she says the northern trail to Frostpeak is calling!",
+      replies: [
+        {
+          id: 'e4_ch5_st1_1',
+          label: "I'll bring the good news to Sage Zahra.",
+          playerLine: "Four Anchors steady—onward to Sage Zahra in the dunes!",
+          npcReaction: "Sunspire Oasis will sing your name for ages!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_ch5_fourth_anchor:handoff_zahra_frostpeak': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Nomad Sage Zahra! Archon Solarius is vanquished and the Fourth Starloom Anchor burns clear and gentle."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Blessings upon your blade, {playerName}! The desert breathes in peace—and look at the Sunfire Compass trembling north toward Frostpeak Summit. Whenever you’re ready for Era 5, speak with me to begin Crown of Frostpeak!",
+      replies: [
+        {
+          id: 'e4_ch5_st2_1',
+          label: 'Act 4 complete—to Frostpeak next!',
+          playerLine: "Thank you for guiding me across the sands, Sage Zahra.",
+          npcReaction: "May cool winds carry you up the frozen peaks, Steward!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 4: 12 Regional, Lair, Skilling & Raid Side Quests ===
+  'accept:quest_e4_scarab_vault_delve': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Sun Scarabs carved a hidden catacomb beneath southeastern Sunscorched Dunes, {playerName}! Descend into the Buried Scarab Vault, clear 6 Sun Scarabs, and slay the Scarab Broodmother.",
+      replies: [
+        {
+          id: 'e4_scarab_acc_1',
+          label: "I'll clear out the Scarab Vault.",
+          playerLine: "I'll find the hidden entrance in the southeast dunes and stop the Broodmother.",
+          npcReaction: "Bring heavy strikes—her chitin gleams like bronze!"
+        },
+        {
+          id: 'e4_scarab_acc_2',
+          label: 'What reward are the nomad armorers offering?',
+          playerLine: "Will the armorers craft gear from the chitin?",
+          npcReaction: "A full Lv.68 Scarab Carapace Breastplate awaits you!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_scarab_vault_delve:report_zahra_scarab': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Scarab Broodmother is defeated and the Buried Scarab Vault is quiet, Sage Zahra."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Our saffron beds are safe at last, {playerName}! Wear this gilded Scarab Carapace Breastplate with our gratitude.",
+      replies: [
+        {
+          id: 'e4_scarab_fin_1',
+          label: 'Glad to protect the oasis fields.',
+          playerLine: "This carapace armor feels tough as sandstone—thank you!",
+          npcReaction: "Peace walk beside you across the dunes!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_oasis_palm_circuit': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Think you’ve got desert legs, {playerName}? Run 1 clean lap of our 3-post Sunspire Palm Circuit inside Sunspire Oasis and I’ll award you Oasis Nomad Sandals!",
+      replies: [
+        {
+          id: 'e4_palm_acc_1',
+          label: "Watch me fly across all three posts.",
+          playerLine: "Posts I, II, and III in order—easy work!",
+          npcReaction: "Keep your stride crisp around the caravan awnings!"
+        },
+        {
+          id: 'e4_palm_acc_2',
+          label: 'Does it award Wayfaring XP too?',
+          playerLine: "Will this circuit help level my Wayfaring skill?",
+          npcReaction: "Huge Lv.62 Wayfaring XP plus a guaranteed Wayfarer Mark every lap!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_oasis_palm_circuit:report_nadia_circuit': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "One full lap of the Sunspire Palm Circuit complete, Nadia—barely kicked up dust!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Fastest run I’ve clocked all month, {playerName}! Lace up these Oasis Nomad Sandals and enjoy the bonus Wayfaring XP.",
+      replies: [
+        {
+          id: 'e4_palm_fin_1',
+          label: 'Great training course!',
+          playerLine: "These sandals feel weightless—thanks, Nadia!",
+          npcReaction: "Stay quick out on the aqueduct!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_amara_sun_salve': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Our oasis infirmary is nearly out of saffron cooling salve, {playerName}. Could you gather 4 Desert Saffron tufts and brew 1 elixir at our Oasis Spice Cauldron?",
+      replies: [
+        {
+          id: 'e4_salve_acc_1',
+          label: "I'll gather the saffron and brew a batch.",
+          playerLine: "Four Desert Saffron and one cauldron brew—I'm on it, Amara.",
+          npcReaction: "Thank you, dear friend—I’ll share three Oasis Mirage Tonics in return!"
+        },
+        {
+          id: 'e4_salve_acc_2',
+          label: 'Where does Desert Saffron grow?',
+          playerLine: "Where are the closest saffron tufts?",
+          npcReaction: "Right outside the south gate in Sunscorched Dunes and east along Dune Caravan Road!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_amara_sun_salve:report_amara_salve': [
+    {
+      speaker: 'player',
+      mood: 'warm',
+      text: "Fresh Desert Saffron harvested and distilled at the cauldron, Amara!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Pure golden aroma, {playerName}! That will soothe every scout returning from the canyons—take these three Oasis Mirage Tonics for your pack!",
+      replies: [
+        {
+          id: 'e4_salve_fin_1',
+          label: 'Happy to keep the infirmary stocked.',
+          playerLine: "These Mirage Tonics will come in handy on the pyramid causeway!",
+          npcReaction: "May the oasis spring cool your journey!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_chef_spice_feast': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Step up to my Tier 3 Spice Hall Kitchen, {playerName}! Cook 2 hot dishes for our raiding caravans and I’ll gift you three Sunspire Raid Feasts!",
+      replies: [
+        {
+          id: 'e4_chef_acc_1',
+          label: "Let's fire up the Tier 3 clay ovens!",
+          playerLine: "Two hot dishes coming right off your Spice Hall range, Layla.",
+          npcReaction: "Add a pinch of saffron if you want the raiders to weep with joy!"
+        },
+        {
+          id: 'e4_chef_acc_2',
+          label: 'Can I cook Oasis Spiced Tagines here?',
+          playerLine: "What desert specialties can I cook at your Tier 3 kitchen?",
+          npcReaction: "Lv.64 Oasis Spiced Tagines and Lv.74 Sunspire Raid Feasts—zero hassle!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_chef_spice_feast:report_layla_feast': [
+    {
+      speaker: 'player',
+      mood: 'warm',
+      text: "Two steaming dishes cooked fresh at your Tier 3 Spice Hall Kitchen, Chef Layla!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Masterful timing and spice, {playerName}! Pack these three Sunspire Raid Feasts before you face Archon Solarius!",
+      replies: [
+        {
+          id: 'e4_chef_fin_1',
+          label: 'Best kitchen in the desert!',
+          playerLine: "Thank you, Layla—my party is going to love these feasts.",
+          npcReaction: "Come back hungry anytime!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_smith_sunsteel_temper': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "My Tier 3 solar mirrors are white-hot and hungry for desert ore, {playerName}! Mine 4 ore veins across the desert and bring me a purity report here in Oasis Sunforge.",
+      replies: [
+        {
+          id: 'e4_smith_acc_1',
+          label: "I'll mine four veins for the Sunforge.",
+          playerLine: "Give me a few minutes with my pickaxe and I'll bring your ore survey.",
+          npcReaction: "Strike true—I'll hammer out a Scarab Carapace Greathelm while you're out!"
+        },
+        {
+          id: 'e4_smith_acc_2',
+          label: 'Which zones have the best veins?',
+          playerLine: "Where can I find Mithril and Starlight veins nearby?",
+          npcReaction: "Dune Caravan Road, Mirage Canyon, and Sunken Obelisk Basin are brimming with seams!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_smith_sunsteel_temper:report_khalil_sunsteel': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Four desert ore veins mined and surveyed, Sun-Smith Khalil—plenty of Mithril and Starlight out there!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Music to a smith’s ears, {playerName}! Take this Scarab Carapace Greathelm—and remember my Tier 3 Sunforge whenever you win a Heart of the Sunspire Archon!",
+      replies: [
+        {
+          id: 'e4_smith_fin_1',
+          label: "I'll be back with Raid Cores soon.",
+          playerLine: "Appreciate the Greathelm, Khalil!",
+          npcReaction: "Keep your edge mirror-bright!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_rashid_aqueduct_toll': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Dune Flameweavers are still torching caravan tarps along the eastern aqueduct arches, {playerName}! Defeat 6 Dune Flameweavers on Dune Caravan Road for a Caravan Outrider Signet.",
+      replies: [
+        {
+          id: 'e4_rashid_acc_1',
+          label: "I'll put out those Flameweavers.",
+          playerLine: "Six Dune Flameweavers on Dune Caravan Road—consider it handled.",
+          npcReaction: "Watch their fire-waves along the narrow stone piers!"
+        },
+        {
+          id: 'e4_rashid_acc_2',
+          label: 'Does the Signet complete the Outrider set?',
+          playerLine: "Is that ring part of the Caravan Outrider set?",
+          npcReaction: "Aye! Pairs right with the Caravan Outrider Coat and Gloves!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_rashid_aqueduct_toll:report_rashid_flames': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six Dune Flameweavers extinguished along the aqueduct, Rashid!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Cool shade and safe wagons at last, {playerName}! Slip on this Caravan Outrider Signet—you earned every carat of it.",
+      replies: [
+        {
+          id: 'e4_rashid_fin_1',
+          label: 'Safe travels along the aqueduct.',
+          playerLine: "Thank you, Rashid—keep the spice trains rolling!",
+          npcReaction: "We owe the whole route to you, hero!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_leila_mirage_cistern': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Beneath southeastern Mirage Canyon lies the Sunken Mirage Cistern, {playerName}—and a monstrous Cistern Leviathan guards its prism waters! Clear 4 Mirage Sirens and slay the Cistern Leviathan.",
+      replies: [
+        {
+          id: 'e4_cistern_acc_1',
+          label: "I'll delve into the Mirage Cistern.",
+          playerLine: "I'll find the lair breach in southeastern Mirage Canyon and hunt the Leviathan.",
+          npcReaction: "Stay nimble when its pressurized tide surges!"
+        },
+        {
+          id: 'e4_cistern_acc_2',
+          label: 'Are there Starlight veins inside the cistern?',
+          playerLine: "Is it worth bringing my pickaxe into the lair?",
+          npcReaction: "Definitely—there’s a gleaming Starlight seam and Pure Essence spire inside!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_leila_mirage_cistern:report_leila_cistern': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Cistern Leviathan is defeated and the Mirage Cistern waters are calm, Leila!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The heat-haze dropped ten degrees the moment it fell, {playerName}! Accept this Mirage Weaver Prism Veil!",
+      replies: [
+        {
+          id: 'e4_cistern_fin_1',
+          label: 'A worthy battle beneath the canyon.',
+          playerLine: "Thank you, Leila—this Prism Veil pairs cleanly with the Silk Robe!",
+          npcReaction: "Clear skies across the red gorge!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_farid_obelisk_glyphs': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Howling Sandstorm Elementals keep ripping my obelisk rubbings right out of my hands, {playerName}! Disperse 6 Sandstorm Elementals in Sunken Obelisk Basin so I can finish transcribing the monoliths.",
+      replies: [
+        {
+          id: 'e4_storm_acc_1',
+          label: "I'll calm the basin sandstorms.",
+          playerLine: "Six Sandstorm Elementals dispersed—hold onto your parchment, Farid.",
+          npcReaction: "Wonderful! I found a pair of Sandstorm Stalker Boots saved just for you!"
+        },
+        {
+          id: 'e4_storm_acc_2',
+          label: 'What are Sandstorm Elementals weak against?',
+          playerLine: "Any tactical advice for fighting those living sandstorms?",
+          npcReaction: "Ice and arcane strikes crystallize their swirling grit in seconds!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_farid_obelisk_glyphs:report_farid_storm': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six Sandstorm Elementals dispersed—the air across Sunken Obelisk Basin is calm, Farid!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Not a stray grain of grit on my ink, {playerName}! Please take these Sandstorm Stalker Boots as my thanks.",
+      replies: [
+        {
+          id: 'e4_storm_fin_1',
+          label: 'Happy translating, Scholar.',
+          playerLine: "These Stalker Boots fit like a charm—thank you, Farid!",
+          npcReaction: "May wisdom light every obelisk you pass!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_sunspire_crypt_seals': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "An ancient Crypt Pharaoh Shade has awakened inside Sunspire Pharaoh Crypt beneath southeastern Obelisk Basin, {playerName}! Slay 4 Anubis Guards and lay the Pharaoh Shade to rest.",
+      replies: [
+        {
+          id: 'e4_crypt_acc_1',
+          label: "I'll cleanse the Pharaoh Crypt.",
+          playerLine: "I'll descend the southeastern crypt steps and banish the Pharaoh Shade.",
+          npcReaction: "He commands fierce solar curses—keep your cooldowns sharp!"
+        },
+        {
+          id: 'e4_crypt_acc_2',
+          label: 'Will this weaken the pyramid defenses?',
+          playerLine: "Does clearing the crypt help squads marching to Sunspire Approaches?",
+          npcReaction: "Yes—it severs his necromantic tether to the pyramid garrison!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_sunspire_crypt_seals:report_farid_crypt': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Crypt Pharaoh Shade has faded into golden dust and the crypt is cleansed, Farid!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "A millennia-old shadow laid gently to rest, {playerName}! Accept this Obelisk Warden Sun-Crown—no hero in Lutik deserves it more.",
+      replies: [
+        {
+          id: 'e4_crypt_fin_1',
+          label: 'Honor to the fallen dynasty.',
+          playerLine: "Thank you, Farid—this Sun-Crown radiates pure Starloom power!",
+          npcReaction: "Walk proudly toward the Sunspire!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_archivist_starloom_scrolls': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "I uncovered papyri detailing the Era 4 Sunspire Zenith Imbue Rune, {playerName}! Cross-check my harmonic notes with Scholar Farid in Sunken Obelisk Basin, attune 2 runes at any Starloom Altar, and I’ll gift you a finished Zenith Imbue Rune!",
+      replies: [
+        {
+          id: 'e4_papyri_acc_1',
+          label: "I'll verify the papyri with Farid.",
+          playerLine: "I'll run these notes east to Obelisk Scholar Farid and test the resonance.",
+          npcReaction: "A finished Sunspire Zenith Imbue Rune awaits your return!"
+        },
+        {
+          id: 'e4_papyri_acc_2',
+          label: 'Which Starloom Altar is closest?',
+          playerLine: "Can I attune the runes right in Sunspire Oasis or Obelisk Basin?",
+          npcReaction: "Either! Both Sunspire Oasis and Sunken Obelisk Basin boast live Starloom Altars!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_archivist_starloom_scrolls:consult_farid_papyri': [
+    {
+      speaker: 'player',
+      mood: 'curious',
+      text: "Scholar Farid! Archivist Samir asked me to cross-check these Fourth Anchor imbue papyri against your basin monoliths."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Samir’s ratios match the sunken plinths to the decimal, {playerName}! Attune 2 runes at any Starloom Altar to verify the resonance, then carry my seal back to Samir in Sunspire Caravanserai!",
+      replies: [
+        {
+          id: 'e4_papyri_st1_1',
+          label: "I'll attune two runes and return to Samir.",
+          playerLine: "There's a Solar Altar right in the center of the court—I'll test it now!",
+          npcReaction: "Brilliant! Give Samir my warm regards!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_archivist_starloom_scrolls:report_samir_papyri': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Farid verified your cipher and the Starloom resonance held across two fresh runes, Archivist Samir!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Magnificent scholarship, {playerName}! Socket this Sunspire Zenith Imbue Rune into your finest Lv.75+ gear—+28 ATK/MAG and +10% Crit!",
+      replies: [
+        {
+          id: 'e4_papyri_fin_1',
+          label: 'Incredible imbue power—thank you!',
+          playerLine: "This Zenith Imbue Rune will melt Archon Solarius’s Solar Ward!",
+          npcReaction: "May knowledge and steel prevail together!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_tariq_raid_muster': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Raiding companies marching down Sunspire Approaches keep getting ambushed before they reach the Raid Gate, {playerName}! Clear 5 Anubis Guards and 5 Sunspire Pyromancers on the causeway, then report to Pyramid Warden Kadir.",
+      replies: [
+        {
+          id: 'e4_muster_acc_1',
+          label: "I'll sweep the pyramid causeway.",
+          playerLine: "Five Anubis Guards and five Pyromancers—I'll clear the road for the guild squads.",
+          npcReaction: "Kadir stands at the top of the steps with Sunspire Templar Gauntlets waiting!"
+        },
+        {
+          id: 'e4_muster_acc_2',
+          label: 'Which direction reaches Sunspire Approaches?',
+          playerLine: "How do I reach Sunspire Approaches from here?",
+          npcReaction: "Go east through Mirage Canyon or south from Sunken Obelisk Basin!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_tariq_raid_muster:report_kadir_muster': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Pyramid Warden Kadir! Five Anubis Guards and five Sunspire Pyromancers are down—the causeway is open."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Clean sweep, {playerName}! Guild banners can march unopposed to the Raid Gate now—equip these Sunspire Templar Gauntlets before you step inside!",
+      replies: [
+        {
+          id: 'e4_muster_fin_1',
+          label: 'The causeway is ours.',
+          playerLine: "Thank you, Kadir—see you inside the Sunspire Vault!",
+          npcReaction: "Strike down Khepri and Solarius!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e4_archon_core_legacy': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Sun-Smith Khalil needs firsthand observations of Archon Solarius’s Zenith Supernova to perfect Tier-3 Sunspire forging, {playerName}! Vanquish Sunspire Archon Solarius inside the 8-Player Sunspire Vault Raid and report back to Khalil in Oasis Sunforge.",
+      replies: [
+        {
+          id: 'e4_legacy_acc_1',
+          label: "I'll bring Solarius down for Khalil.",
+          playerLine: "Once Archon Solarius falls in Chamber 5, I'll head straight to Oasis Sunforge.",
+          npcReaction: "Watch his Phase 3 Solar Ward below 25% HP—interrupt Zenith Supernova!"
+        },
+        {
+          id: 'e4_legacy_acc_2',
+          label: 'Can this be completed alongside Act 4 Ch. 5?',
+          playerLine: "Will one Sunspire Vault Raid clear count for both quests?",
+          npcReaction: "Yes! Slaying Solarius inside the raid advances both in a single triumphant run!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e4_archon_core_legacy:report_khalil_archon': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sun-Smith Khalil! We broke Archon Solarius’s Zenith Supernova and vanquished him inside the Apex Sanctuary."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By the twin suns—that golden quench rhythm solves every mystery of Tier-3 Sunsteel, {playerName}! Accept this Sunspire Templar Signet and five Starlight Stones!",
+      replies: [
+        {
+          id: 'e4_legacy_fin_1',
+          label: 'Time to forge a Tier-3 Masterwork!',
+          playerLine: "Thank you, Khalil—let's put your Tier 3 Sunforge to work!",
+          npcReaction: "Strike hot and strike true, Champion of the Sunspire!"
         }
       ]
     }

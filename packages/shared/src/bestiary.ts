@@ -567,6 +567,92 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     weaknesses: ['poison', 'piercing'],
     resistances: [],
     tacticTip: 'Weave between its 4-arrow venom fan and out-tempo its Blightstorm bursts.'
+  },
+  // === Era 4 Sunscorched Desert Parity Roster & Raid #2 Bosses ===
+  dune_hyena: {
+    weaknesses: ['fire', 'bleed'],
+    resistances: [],
+    tacticTip: 'Cleave fast when pack-stalkers close distance across open dunes.'
+  },
+  sun_scarab: {
+    weaknesses: ['heavy', 'frost'],
+    resistances: ['fire'],
+    tacticTip: 'Heavy melee blows and frost shatter golden scarab carapaces.'
+  },
+  scarab_broodmother: {
+    weaknesses: ['frost', 'heavy'],
+    resistances: ['poison'],
+    tacticTip: 'Step clear of Carapace Quake rings and break her chitin armor with frost & heavy hits.'
+  },
+  caravan_brigand: {
+    weaknesses: ['bleed', 'piercing'],
+    resistances: [],
+    tacticTip: 'Out-range highway cutthroats or stun them out of their flank lunges.'
+  },
+  sandstone_automaton: {
+    weaknesses: ['heavy', 'magic'],
+    resistances: ['bleed', 'poison'],
+    tacticTip: 'Sandstone constructs shrug off bleed and poison—use heavy blows or arcane bursts.'
+  },
+  dune_flameweaver: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Sidestep sun-glass bolts and chill Pyre Nomads to cut their tempo.'
+  },
+  canyon_wyvern: {
+    weaknesses: ['piercing', 'frost'],
+    resistances: ['fire'],
+    tacticTip: 'Piercing arrows and frost spells ground canyon wyverns quickly.'
+  },
+  mirage_siren: {
+    weaknesses: ['heavy', 'radiant'],
+    resistances: ['magic'],
+    tacticTip: 'Close the gap quickly—mirage bolts punish stationary casters.'
+  },
+  cistern_leviathan: {
+    weaknesses: ['fire', 'piercing'],
+    resistances: ['frost'],
+    tacticTip: 'Dodge Mirage Deluge rings inside the sunken cistern and burn it down during recovery.'
+  },
+  obelisk_sentinel: {
+    weaknesses: ['heavy', 'frost'],
+    resistances: ['bleed'],
+    tacticTip: 'Break Starloom obelisk armor with heavy melee and frost shatters.'
+  },
+  solar_acolyte: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire', 'radiant'],
+    tacticTip: 'Interrupt Choir Solar Acolytes before they stack sunlit salvos.'
+  },
+  sandstorm_elemental: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['piercing'],
+    tacticTip: 'Chill sandstorm elementals to slow their vortex orbits and punish cleanly.'
+  },
+  sunspire_anubis_guard: {
+    weaknesses: ['radiant', 'heavy'],
+    resistances: ['poison'],
+    tacticTip: 'Radiant bursts and heavy cleaves stagger Sunspire Jackal-Guards.'
+  },
+  crypt_pharaoh_shade: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['poison', 'bleed'],
+    tacticTip: 'Step clear of Pharaoh Curse Nova telegraphs and hammer it with radiant & solar magic.'
+  },
+  sunspire_pyromancer: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Focus Sunspire Hierophants first in pyramid pulls—frost shatters their solar wards.'
+  },
+  raid_solar_sentinel: {
+    weaknesses: ['frost', 'heavy'],
+    resistances: ['fire'],
+    tacticTip: 'Shatter BOTH Twin Solar Prism Pylons first to strip Khepri’s 60% damage shield!'
+  },
+  raid_sunspire_archon: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire'],
+    tacticTip: 'Break Solarius’s Phase 2 Solar Ward shield at 50% HP for a massive stagger window, then survive Phase 3 Zenith Supernova at 25% HP!'
   }
 };
 
@@ -884,7 +970,14 @@ const ZONE_TAG_LABELS: Record<string, string> = {
   lair_ash_reliquary: 'Sealed Ash Reliquary (Citadel Lair)',
   pq_ashen_citadel_raid: 'Ashen Citadel Guild Raid (8P)',
   sunscorched_dunes: 'Sunscorched Dunes',
+  lair_scarab_vault: 'Buried Scarab Vault (Dunes Lair)',
+  dune_caravan_road: 'Dune Caravan Road',
   mirage_canyon: 'Mirage Canyon',
+  lair_mirage_cistern: 'Sunken Mirage Cistern (Canyon Lair)',
+  sunken_obelisk_basin: 'Sunken Obelisk Basin',
+  lair_sunspire_crypt: 'Sunspire Pharaoh Crypt (Basin Lair)',
+  sunspire_approaches: 'Sunspire Approaches',
+  pq_sunspire_vault_raid: 'Sunspire Vault Guild Raid (8P)',
   frostpeak_summit: 'Frostpeak Summit',
   glacier_ridge: 'Glacier Ridge',
   obsidian_caldera: 'Obsidian Caldera',
@@ -925,7 +1018,14 @@ const ZONE_SORT_ORDER: Record<string, number> = {
   lair_ash_reliquary: 9.2,
   pq_ashen_citadel_raid: 9.5,
   sunscorched_dunes: 10,
-  mirage_canyon: 11,
+  lair_scarab_vault: 10.2,
+  dune_caravan_road: 10.4,
+  mirage_canyon: 10.6,
+  lair_mirage_cistern: 10.8,
+  sunken_obelisk_basin: 11.0,
+  lair_sunspire_crypt: 11.2,
+  sunspire_approaches: 11.4,
+  pq_sunspire_vault_raid: 11.6,
   frostpeak_summit: 12,
   glacier_ridge: 13,
   obsidian_caldera: 14,
