@@ -186,6 +186,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const hasSunbrookDiary = claimedDiaries.includes('diary_sunbrook');
   const hasIronpeakDepthsDiary = claimedDiaries.includes('diary_ironpeak_depths');
   const hasBlightwoodDiary = claimedDiaries.includes('diary_blightwood');
+  const hasBarrowsDiary = claimedDiaries.includes('diary_bonechill_barrows');
+  const hasIronfangFortressDiary = claimedDiaries.includes('diary_ironfang_fortress');
 
   // Core stat allocation bonuses (scaled from points invested above base 4)
   const strPts = Math.max(0, core.str - DEFAULT_CORE_STATS.str);
@@ -216,7 +218,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
       apHp +
       talents.maxHpFlat +
       milestones.maxHpFlat +
-      (hasBlightwoodDiary ? 20 : 0)
+      (hasBlightwoodDiary ? 20 : 0) +
+      (hasBarrowsDiary ? 25 : 0)
   );
   const maxMp = Math.round(cls.baseMp * beginnerVitalMult + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
@@ -259,7 +262,11 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     : isUnarmed
       ? 1.45
       : Number((baseRange + talents.attackRangeBonus).toFixed(2));
-  const rawCritDmg = 1.5 + (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 + (hasFrostpeakDiary ? 0.08 : 0);
+  const rawCritDmg =
+    1.5 +
+    (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 +
+    (hasFrostpeakDiary ? 0.08 : 0) +
+    (hasIronfangFortressDiary ? 0.04 : 0);
   const critDamageMultiplier = Number(Math.min(2.15, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));

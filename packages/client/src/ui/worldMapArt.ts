@@ -15,6 +15,7 @@ import {
 import { getZoneBuildings, type WorldBuildingPlacement } from '../scenery';
 import worldMapParchmentUrl from '../assets/lutik-world-map.webp';
 import heartlandRegionParchmentUrl from '../assets/region-heartland-valleys.webp';
+import frontierRegionParchmentUrl from '../assets/region-frontier-crypts.webp';
 
 export const ATLAS_MAP_W = 1312;
 export const ATLAS_MAP_H = 720;
@@ -23,7 +24,8 @@ export const ZONE_CANVAS_W = 1640;
 export const ZONE_CANVAS_H = 900;
 
 const REGION_ART_BY_ID: Record<string, string> = {
-  heartland_valleys: heartlandRegionParchmentUrl
+  heartland_valleys: heartlandRegionParchmentUrl,
+  frontier_crypts: frontierRegionParchmentUrl
 };
 
 const preloadedAtlasImages: HTMLImageElement[] = [];
@@ -33,7 +35,7 @@ let atlasBackdropsPreloaded = false;
 export function preloadAtlasBackdropImages(): void {
   if (atlasBackdropsPreloaded || typeof Image === 'undefined') return;
   atlasBackdropsPreloaded = true;
-  for (const url of [worldMapParchmentUrl, heartlandRegionParchmentUrl]) {
+  for (const url of [worldMapParchmentUrl, heartlandRegionParchmentUrl, frontierRegionParchmentUrl]) {
     const img = new Image();
     img.decoding = 'async';
     img.src = url;

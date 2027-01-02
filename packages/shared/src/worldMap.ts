@@ -148,7 +148,7 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
       'ironfang_fortress',
       'sunken_catacombs'
     ],
-    cropBox: { x0: 45, y0: 48, span: 42 },
+    hasCustomArtwork: true,
     borderExits: [
       {
         targetRegionId: 'heartland_valleys',
@@ -156,8 +156,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'goblin_outpost',
         label: 'Frontier Gate → Heartland',
         arrow: '↑',
-        x: 54,
-        y: 12
+        x: 59.5,
+        y: 7.5
       },
       {
         targetRegionId: 'ashen_borderlands',
@@ -165,8 +165,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'sunken_catacombs',
         label: 'Ashen Borderlands',
         arrow: '←',
-        x: 11,
-        y: 52
+        x: 9.5,
+        y: 57.5
       }
     ]
   },
@@ -771,8 +771,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 56,
     mapY: 70,
-    regionX: 25.0,
-    regionY: 42.0,
+    regionX: 24.0,
+    regionY: 44.5,
     activities: ['Era 2 • 2nd Job (Lv.30+) Undead Crypts', 'Sealed Bone Reliquary Lair (Lv.35–40)', 'West Passage to Ashen Ruins (Lv.41–50)']
   },
   {
@@ -787,8 +787,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 74,
     mapY: 63,
-    regionX: 50.0,
-    regionY: 32.0,
+    regionX: 44.5,
+    regionY: 26.5,
     activities: ['Era 2 • Hub Bounty Board, Captain Dren & Slayer Initiation (Lv.20+)', 'Goblin War-Tunnel Lair (Lv.24–28)', 'East Gate to Frontier Bastion (Safe Hub)']
   },
   {
@@ -804,7 +804,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     mapX: 84,
     mapY: 60,
     regionX: 76.0,
-    regionY: 32.0,
+    regionY: 30.5,
     activities: ['Safe Hub • Vaultkeeper Holt & Tier 3 Field Foundry', 'The Iron Mug Mess Hall (Shop + Tier 2 Kitchen)', 'Ironfang Warfront 6-Zone PQ (Lv.26–36)']
   },
   {
@@ -819,8 +819,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 91,
     mapY: 69,
-    regionX: 78.0,
-    regionY: 62.0,
+    regionX: 82.0,
+    regionY: 66.5,
     activities: ['Era 2 • Willow/Elderwood, Mithril & Spear Fishing', 'Collapsed Ironfang Drift Lair (Lv.27–32)', 'West Road to Ironfang Fortress (Lv.33–40)']
   },
   {
@@ -835,8 +835,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 62,
     mapY: 79,
-    regionX: 46.0,
-    regionY: 58.0,
+    regionX: 43.0,
+    regionY: 59.0,
     activities: ['Era 2 • Gravewarden Orla & Barrow Rune Monolith', 'Mithril Cairns & Emberroot Patches', 'South Gate to Ironfang Fortress (Lv.33–40)']
   },
   {
@@ -851,8 +851,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 82,
     mapY: 71,
-    regionX: 54.0,
-    regionY: 82.0,
+    regionX: 57.5,
+    regionY: 80.5,
     activities: ['Era 2 World Boss • Warlord Krag (Lv.36)', 'Warlord Ironfang Core & Apex Mithril Veins', 'Elites: Warhounds, Legionnaires & Reavers (Lv.35–39)']
   },
 

@@ -1113,9 +1113,15 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawEyewear24('cracked');
     case 'sovereign_ironfang_visor':
       return drawEyewear24('gilded');
-    // Era 2 Frontier Bastion Diary Cape, Warlord Krag Boss Core, Crafted Gear & Set Pieces
+    // Era 2 Frontier Diary Capes, Warlord Krag Boss Core, Crafted Gear & Set Pieces
     case 'frontier_bastion_diary_cape':
+    case 'goblin_outpost_diary_cape':
+    case 'timberlands_diary_cape':
       return drawCape24('gatherer');
+    case 'bonechill_barrows_diary_cape':
+      return drawCape24('crypt');
+    case 'ironfang_fortress_diary_cape':
+      return drawCape24('crimson');
     case 'warlord_ironfang_core':
       return drawOre24('magma');
     case 'frontier_artisan_hood':
