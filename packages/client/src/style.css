@@ -2752,6 +2752,12 @@ button {
   outline-offset: 1px;
 }
 
+.music-jukebox-controls .is-boss-preview-active {
+  background: rgba(185, 28, 28, 0.85);
+  border-color: #fca5a5;
+  color: #fff7ed;
+}
+
 .char-core-strip {
   display: flex;
   flex-direction: column;
