@@ -12,6 +12,21 @@ import { getPetSpriteCanvas, type PetPose } from '../petSprites';
 export const STAGE_SLOTS_PER_PAGE = 5;
 export const STAGE_LOGICAL_WIDTH = 620;
 export const STAGE_LOGICAL_HEIGHT = 336;
+export const STAGE_MIN_LOGICAL_HEIGHT = 312;
+export const STAGE_MAX_LOGICAL_HEIGHT = 448;
+
+/**
+ * Computes an aspect-matched logical canvas height (keeping logical width fixed at 620)
+ * so all 5 hilltop pedestals remain fully visible horizontally without pixel stretching
+ * while extra height naturally opens up more scenic sky above the characters.
+ */
+export function computeAdaptiveStageHeight(boxWidth: number, boxHeight: number): number {
+  if (!Number.isFinite(boxWidth) || !Number.isFinite(boxHeight) || boxWidth <= 0 || boxHeight <= 0) {
+    return STAGE_LOGICAL_HEIGHT;
+  }
+  const ideal = Math.round((STAGE_LOGICAL_WIDTH * boxHeight) / boxWidth);
+  return Math.max(STAGE_MIN_LOGICAL_HEIGHT, Math.min(STAGE_MAX_LOGICAL_HEIGHT, ideal));
+}
 
 export type StageBiomeMood = 'dawn' | 'forest' | 'frost' | 'ashen' | 'twilight' | 'desert';
 
@@ -519,6 +534,7 @@ export class MapleCharacterStage {
   private flourishStartedAt = 0;
   private lastClickSlot: number | null = null;
   private lastClickAt = 0;
+  private logicalHeight = STAGE_LOGICAL_HEIGHT;
   private fireflies = createFireflies(18, STAGE_LOGICAL_WIDTH, STAGE_LOGICAL_HEIGHT);
 
   constructor(
@@ -526,7 +542,7 @@ export class MapleCharacterStage {
     private readonly callbacks: MapleCharacterStageCallbacks
   ) {
     this.canvas.width = STAGE_LOGICAL_WIDTH;
-    this.canvas.height = STAGE_LOGICAL_HEIGHT;
+    this.canvas.height = this.logicalHeight;
     this.ctx = this.canvas.getContext('2d');
     if (this.ctx) {
       this.ctx.imageSmoothingEnabled = false;
@@ -535,6 +551,24 @@ export class MapleCharacterStage {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
     this.canvas.addEventListener('click', this.handleClick);
+  }
+
+  private syncLogicalHeight(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+    const nextHeight = computeAdaptiveStageHeight(rect.width, rect.height);
+    if (Math.abs(nextHeight - this.logicalHeight) >= 2) {
+      this.logicalHeight = nextHeight;
+      this.canvas.height = nextHeight;
+      this.fireflies = createFireflies(18, STAGE_LOGICAL_WIDTH, nextHeight);
+      if (this.ctx) {
+        this.ctx.imageSmoothingEnabled = false;
+      }
+    }
+  }
+
+  private getPedestalYOffset(): number {
+    return Math.round((this.logicalHeight - STAGE_LOGICAL_HEIGHT) * 0.85);
   }
 
   public setData(characters: CharacterSlotSummary[], maxSlots: number, selectedSlot: number): void {
@@ -594,19 +628,21 @@ export class MapleCharacterStage {
   private getSlotAtCanvasPos(logicalX: number, logicalY: number): number | null {
     const pageStart = this.pageIndex * STAGE_SLOTS_PER_PAGE;
     const slotsOnPage = Math.min(STAGE_SLOTS_PER_PAGE, this.maxSlots - pageStart);
+    const yShift = this.getPedestalYOffset();
     let bestSlot: number | null = null;
     let bestDist = Infinity;
 
     for (let i = 0; i < slotsOnPage; i++) {
       const slotIdx = pageStart + i;
       const p = PEDESTAL_LAYOUT[i];
+      const basePy = p.y + yShift;
       const isSelected = slotIdx === this.selectedSlot;
       const centerX = p.x;
-      const centerY = p.y - (isSelected ? 36 : 30);
+      const centerY = basePy - (isSelected ? 36 : 30);
       const dx = logicalX - centerX;
       const dy = logicalY - centerY;
       // Generous vertical bounding box around hero + nameplate + pedestal
-      if (Math.abs(dx) <= 50 && logicalY >= p.y - 108 && logicalY <= p.y + 42) {
+      if (Math.abs(dx) <= 50 && logicalY >= basePy - 108 && logicalY <= basePy + 42) {
         const dist = Math.hypot(dx, dy * 0.7);
         if (dist < bestDist) {
           bestDist = dist;
@@ -618,9 +654,10 @@ export class MapleCharacterStage {
   }
 
   private mapPointerToLogical(ev: PointerEvent | MouseEvent): { x: number; y: number } {
+    this.syncLogicalHeight();
     const rect = this.canvas.getBoundingClientRect();
     const scaleX = STAGE_LOGICAL_WIDTH / Math.max(1, rect.width);
-    const scaleY = STAGE_LOGICAL_HEIGHT / Math.max(1, rect.height);
+    const scaleY = this.logicalHeight / Math.max(1, rect.height);
     return {
       x: (ev.clientX - rect.left) * scaleX,
       y: (ev.clientY - rect.top) * scaleY
@@ -675,14 +712,17 @@ export class MapleCharacterStage {
   private renderFrame(nowMs: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    this.syncLogicalHeight();
     ctx.imageSmoothingEnabled = false;
     const t = nowMs / 1000;
+    const stageH = this.logicalHeight;
+    const yShift = this.getPedestalYOffset();
 
     const selectedChar = this.charactersBySlot.get(this.selectedSlot);
     const mood = getStageBiomeMood(selectedChar?.zoneId);
     const palette = MOOD_PALETTES[mood];
 
-    drawScenicBackdrop(ctx, STAGE_LOGICAL_WIDTH, STAGE_LOGICAL_HEIGHT, t, palette, this.fireflies, false);
+    drawScenicBackdrop(ctx, STAGE_LOGICAL_WIDTH, stageH, t, palette, this.fireflies, false);
 
     const pageStart = this.pageIndex * STAGE_SLOTS_PER_PAGE;
     const slotsOnPage = Math.min(STAGE_SLOTS_PER_PAGE, this.maxSlots - pageStart);
@@ -700,18 +740,19 @@ export class MapleCharacterStage {
       const isHovered = slotIdx === this.hoveredSlot;
       const stepForwardY = isSelected ? 6 : isHovered ? 2 : 0;
       const px = p.x;
-      const py = p.y + stepForwardY;
+      const py = p.y + yShift + stepForwardY;
 
       // Spotlight shaft behind selected hero
       if (isSelected) {
-        const beamGrad = ctx.createLinearGradient(px, 28, px, py + 12);
+        const beamTop = Math.max(24, 24 + Math.round(yShift * 0.45));
+        const beamGrad = ctx.createLinearGradient(px, beamTop + 4, px, py + 12);
         beamGrad.addColorStop(0, 'rgba(255, 224, 138, 0.0)');
         beamGrad.addColorStop(0.45, 'rgba(255, 220, 128, 0.14)');
         beamGrad.addColorStop(1, 'rgba(255, 206, 98, 0.24)');
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
-        ctx.moveTo(px - 22, 24);
-        ctx.lineTo(px + 22, 24);
+        ctx.moveTo(px - 22, beamTop);
+        ctx.lineTo(px + 22, beamTop);
         ctx.lineTo(px + 48, py + 10);
         ctx.lineTo(px - 48, py + 10);
         ctx.closePath();
@@ -893,16 +934,16 @@ export class MapleCharacterStage {
     // Subtle atmospheric vignette framing the diorama
     const vig = ctx.createRadialGradient(
       STAGE_LOGICAL_WIDTH / 2,
-      STAGE_LOGICAL_HEIGHT / 2,
+      stageH / 2,
       STAGE_LOGICAL_WIDTH * 0.28,
       STAGE_LOGICAL_WIDTH / 2,
-      STAGE_LOGICAL_HEIGHT / 2,
+      stageH / 2,
       STAGE_LOGICAL_WIDTH * 0.62
     );
     vig.addColorStop(0, 'rgba(0,0,0,0)');
     vig.addColorStop(1, 'rgba(8, 6, 5, 0.34)');
     ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, STAGE_LOGICAL_WIDTH, STAGE_LOGICAL_HEIGHT);
+    ctx.fillRect(0, 0, STAGE_LOGICAL_WIDTH, stageH);
   }
 }
 

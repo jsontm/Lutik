@@ -287,6 +287,9 @@ const btnStagePagePrev = document.getElementById('btn-stage-page-prev') as HTMLB
 const btnStagePageNext = document.getElementById('btn-stage-page-next') as HTMLButtonElement | null;
 const charStagePageLabel = document.getElementById('char-stage-page-label');
 const charInspectorCard = document.getElementById('char-inspector-card');
+const charDockActions = document.getElementById('char-dock-actions');
+const btnCharMusicToggle = document.getElementById('btn-char-music-toggle') as HTMLButtonElement | null;
+const charMusicLabel = document.getElementById('char-music-label');
 const characterSlotsGrid = document.getElementById('character-slots-grid')!;
 const rosterError = document.getElementById('roster-error')!;
 const rosterNotice = document.getElementById('roster-notice')!;
@@ -3555,7 +3558,7 @@ function installUiFeedbackSfx(): void {
     if (ctrl instanceof HTMLButtonElement && ctrl.disabled) return;
     if (
       ctrl.matches(
-        '.window-x-btn, .modal-close, .rpg-window-menu-back, #btn-menu-toggle, #lobby-music-btn, .char-stage-nav, .char-stage-page-btn, .char-strip-pill, .char-insp-enter-btn, #create-char-submit, .class-card, [data-preview-sting], [data-fanfare-preview], [data-modal]'
+        '.window-x-btn, .modal-close, .rpg-window-menu-back, #btn-menu-toggle, #lobby-music-btn, #btn-char-music-toggle, .char-stage-nav, .char-stage-page-btn, .char-strip-pill, .char-insp-enter-btn, #create-char-submit, .class-card, [data-preview-sting], [data-fanfare-preview], [data-modal]'
       )
     ) {
       return;
@@ -3602,6 +3605,7 @@ function showLobbyView(view: 'login' | 'characters' | 'create'): void {
   viewLogin.hidden = view !== 'login';
   viewCharacters.hidden = view !== 'characters';
   viewCreateCharacter.hidden = view !== 'create';
+  authScreen.classList.toggle('is-char-select-screen', view === 'characters');
   authCard.classList.toggle('is-char-select', view === 'characters');
   authCard.classList.toggle('is-create-char', view === 'create');
   ensureLobbyStages();
@@ -4523,9 +4527,10 @@ function renderCharacterSelect(): void {
     characterSlotsGrid.appendChild(pill);
   }
 
-  // 2. Render MapleStory-style Character Stats Parchment beside the stage
+  // 2. Render frosted MapleStory-style Character Stats Scroll + docked bottom actions
   if (!charInspectorCard) return;
   charInspectorCard.innerHTML = '';
+  if (charDockActions) charDockActions.innerHTML = '';
   const selectedChar = bySlot.get(selectedSlot);
 
   if (!selectedChar) {
@@ -4536,13 +4541,18 @@ function renderCharacterSelect(): void {
       <h3>Empty Pedestal</h3>
       <p>Forge a new Knight, Wizard, or Bowman to stand on Valenhold Hilltop and set sail for Starfall Isle.</p>
     `;
+    charInspectorCard.appendChild(emptyWrap);
+
     const createBtn = document.createElement('button');
     createBtn.type = 'button';
     createBtn.className = 'btn-primary char-insp-enter-btn';
-    createBtn.textContent = `+ Create Hero in Slot #${selectedSlot + 1}`;
+    createBtn.textContent = `+ Create Hero (Slot #${selectedSlot + 1})`;
     createBtn.addEventListener('click', () => openCreateHeroForSlot(selectedSlot));
-    emptyWrap.appendChild(createBtn);
-    charInspectorCard.appendChild(emptyWrap);
+    if (charDockActions) {
+      charDockActions.appendChild(createBtn);
+    } else {
+      emptyWrap.appendChild(createBtn);
+    }
     return;
   }
 
@@ -4631,13 +4641,13 @@ function renderCharacterSelect(): void {
     `<span class="char-gear-pill is-weapon" title="Equipped Weapon">${escapeHudHtml(weaponName)}</span>`
   ];
   if (armorName) {
-    pillsHtml.push(`<span class="char-gear-pill" title="Equipped Armor">${escapeHudHtml(armorName)}</span>`);
+    pillsHtml.push(`<span class="char-gear-pill is-armor" title="Equipped Armor">${escapeHudHtml(armorName)}</span>`);
   }
   if (offhandName) {
-    pillsHtml.push(`<span class="char-gear-pill" title="Equipped Offhand">${escapeHudHtml(offhandName)}</span>`);
+    pillsHtml.push(`<span class="char-gear-pill is-offhand" title="Equipped Offhand">${escapeHudHtml(offhandName)}</span>`);
   }
   if (petName) {
-    pillsHtml.push(`<span class="char-gear-pill" title="Active Companion Pet">Pet: ${escapeHudHtml(petName)}</span>`);
+    pillsHtml.push(`<span class="char-gear-pill is-pet" title="Active Companion Pet">Pet: ${escapeHudHtml(petName)}</span>`);
   }
   gearList.innerHTML = pillsHtml.join('');
 
@@ -4651,32 +4661,10 @@ function renderCharacterSelect(): void {
   if (stats.questsCompleted > 0) metaChips.push(`${stats.questsCompleted} Quests`);
   metaRow.innerHTML = metaChips.map((txt) => `<span class="stat-tag">${escapeHudHtml(txt)}</span>`).join('');
 
-  const actionsEl = document.createElement('div');
-  actionsEl.className = 'char-insp-actions';
+  charInspectorCard.append(headEl, xpWrap, statsGrid, coreRow, gearList, metaRow);
 
-  const playBtn = document.createElement('button');
-  playBtn.type = 'button';
-  playBtn.className = 'btn-primary char-insp-enter-btn';
-  playBtn.textContent = 'Enter Realm';
-  playBtn.addEventListener('click', () => {
-    pendingDeleteCharId = null;
-    pendingStarfallIntroCharId = null;
-    playBtn.disabled = true;
-    playBtn.textContent = 'Entering Realm...';
-    audio.playEnterWorld();
-    hapticTap(true);
-    void enterWorldWithCharacter(selectedChar).catch((err) => {
-      showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
-      playBtn.disabled = false;
-      playBtn.textContent = 'Enter Realm';
-    });
-  });
-
-  actionsEl.appendChild(playBtn);
-
-  const secRow = document.createElement('div');
-  secRow.className = 'char-insp-secondary-row';
-
+  // 3. Docked bottom-right primary Enter Realm + compact Delete/Confirm controls
+  const dockHost = charDockActions ?? charInspectorCard;
   if (pendingDeleteCharId === selectedChar.id) {
     const confirmWrap = document.createElement('div');
     confirmWrap.className = 'char-delete-confirm-inline';
@@ -4705,27 +4693,39 @@ function renderCharacterSelect(): void {
     });
 
     confirmWrap.append(confirmLabel, cancelBtn, confirmBtn);
-    secRow.appendChild(confirmWrap);
+    dockHost.appendChild(confirmWrap);
   } else {
-    const slotTag = document.createElement('span');
-    slotTag.className = 'stat-tag';
-    slotTag.textContent = `Slot #${selectedSlot + 1} / ${maxSlots}`;
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'btn-primary char-insp-enter-btn';
+    playBtn.textContent = '▶ Enter Realm';
+    playBtn.addEventListener('click', () => {
+      pendingDeleteCharId = null;
+      pendingStarfallIntroCharId = null;
+      playBtn.disabled = true;
+      playBtn.textContent = 'Entering Realm...';
+      audio.playEnterWorld();
+      hapticTap(true);
+      void enterWorldWithCharacter(selectedChar).catch((err) => {
+        showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+        playBtn.disabled = false;
+        playBtn.textContent = '▶ Enter Realm';
+      });
+    });
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
-    delBtn.className = 'btn-danger btn-xs';
+    delBtn.className = 'btn-danger char-dock-delete-btn';
     delBtn.title = `Delete ${selectedChar.name}`;
-    delBtn.textContent = 'Delete Hero';
+    delBtn.setAttribute('aria-label', `Delete ${selectedChar.name}`);
+    delBtn.innerHTML = '<span aria-hidden="true">🗑</span>';
     delBtn.addEventListener('click', () => {
       pendingDeleteCharId = selectedChar.id;
       renderCharacterSelect();
     });
 
-    secRow.append(slotTag, delBtn);
+    dockHost.append(playBtn, delBtn);
   }
-  actionsEl.appendChild(secRow);
-
-  charInspectorCard.append(headEl, xpWrap, statsGrid, coreRow, gearList, metaRow, actionsEl);
 }
 
 async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
@@ -7011,6 +7011,15 @@ function syncMusicUi(): void {
   if (lobbyMusicLabel) {
     lobbyMusicLabel.textContent = music.enabled ? track.title : 'Music Off';
   }
+  if (btnCharMusicToggle) {
+    btnCharMusicToggle.classList.toggle('active', music.enabled);
+    btnCharMusicToggle.title = music.enabled
+      ? `Now Playing: ${track.title} (Click to Mute)`
+      : 'Music Off (Click to Unmute)';
+  }
+  if (charMusicLabel) {
+    charMusicLabel.textContent = music.enabled ? track.title : 'Music Off';
+  }
 }
 
 // HUD button wiring
@@ -7044,6 +7053,14 @@ onInstantTap(dockMusic, () => {
 
 if (lobbyMusicBtn) {
   lobbyMusicBtn.addEventListener('click', () => {
+    music.setEnabled(!music.enabled);
+    syncMusicUi();
+    hapticTap(false);
+  });
+}
+
+if (btnCharMusicToggle) {
+  btnCharMusicToggle.addEventListener('click', () => {
     music.setEnabled(!music.enabled);
     syncMusicUi();
     hapticTap(false);
