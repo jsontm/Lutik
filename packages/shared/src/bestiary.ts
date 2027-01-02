@@ -283,6 +283,96 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     resistances: ['poison'],
     tacticTip: 'Coordinate party interrupts on Blight Slam and ignite its bark.'
   },
+  wb_goblin_warlord: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['bleed', 'fire'],
+    tacticTip: 'Interrupt Ironfang Sovereign Quake, weave through radial dagger rings, and chill his iron warplate.'
+  },
+  goblin_bruiser: {
+    weaknesses: ['magic', 'piercing'],
+    resistances: ['heavy'],
+    tacticTip: 'Step clear of Ironfang Cleave windups and punish with ranged or arcane bursts.'
+  },
+  frontier_direwolf: {
+    weaknesses: ['fire', 'heavy'],
+    resistances: ['frost'],
+    tacticTip: 'Sidestep its Dire Lunge lane before it inflicts Rending Bleed.'
+  },
+  ironfang_sapper: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Close the distance quickly or chill its powder fuses to break its bomb volleys.'
+  },
+  goblin_shaman: {
+    weaknesses: ['bleed', 'piercing'],
+    resistances: ['poison', 'magic'],
+    tacticTip: 'Sidestep its 3-bolt venom fan and pressure its fragile cloth defense.'
+  },
+  frontier_grizzly: {
+    weaknesses: ['fire', 'piercing'],
+    resistances: ['heavy'],
+    tacticTip: 'Watch for Timberland Maul telegraphs and punish during its recovery beat.'
+  },
+  ironfang_siegebreaker: {
+    weaknesses: ['magic', 'frost'],
+    resistances: ['heavy', 'piercing'],
+    tacticTip: 'Dodge its Siege Ram lane and burn through its thick iron shield with magic.'
+  },
+  mine_crawler_hulk: {
+    weaknesses: ['fire', 'heavy'],
+    resistances: ['poison'],
+    tacticTip: 'Bring Purity Cleanse or fire bursts to melt its chitin inside Collapsed Ironfang Drift.'
+  },
+  barrow_ghoul: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['poison', 'bleed'],
+    tacticTip: 'Radiant and Fire strikes tear cleanly through restless barrow flesh.'
+  },
+  crypt_wraith: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['frost', 'bleed'],
+    tacticTip: 'Weave between dual frost bolts and melt its spectral chill with Fire or Radiant.'
+  },
+  bone_necromancer: {
+    weaknesses: ['radiant', 'piercing'],
+    resistances: ['magic', 'poison'],
+    tacticTip: 'Close in past its 3-orb dark fan before it chains curses.'
+  },
+  ironfang_warhound: {
+    weaknesses: ['fire', 'heavy'],
+    resistances: ['bleed'],
+    tacticTip: 'Sidestep Ironfang Pounce and counter with heavy melee or fire cleave.'
+  },
+  dread_legionnaire: {
+    weaknesses: ['radiant', 'magic'],
+    resistances: ['piercing', 'bleed'],
+    tacticTip: 'Bait out Legion Halberd Sweep, then strike with arcane or radiant bursts.'
+  },
+  catacomb_gargoyle: {
+    weaknesses: ['heavy', 'magic'],
+    resistances: ['piercing', 'bleed'],
+    tacticTip: 'Step out of its targeted Stone Dive ring and shatter its granite wings with heavy blows.'
+  },
+  ossuary_reaver: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['frost', 'poison'],
+    tacticTip: 'Dodge Reaver Dash cleanly and unload Radiant or Fire bursts during its recovery.'
+  },
+  warfront_sapper: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Ambush saboteurs spring from rigged munitions crates — burn them down fast.'
+  },
+  ironfang_siege_captain: {
+    weaknesses: ['magic', 'frost'],
+    resistances: ['heavy'],
+    tacticTip: 'Shatter both West & East Shield Pylons first to strip his 60% damage barrier!'
+  },
+  overlord_vragh_boss: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire', 'bleed'],
+    tacticTip: 'Dodge Warfront Mortar Barrage rings and weave between his 5-shot fire fans.'
+  },
   wb_ember_titan: {
     weaknesses: ['frost', 'magic'],
     resistances: ['fire'],
@@ -620,7 +710,14 @@ const ZONE_TAG_LABELS: Record<string, string> = {
   blightwood_glade: 'Blightwood Glade',
   lair_blight_burrow: 'Blighted Root Cavern (Blightwood Lair)',
   goblin_outpost: 'Goblin Outpost',
+  lair_goblin_war_tunnel: 'Goblin War-Tunnel (Outpost Lair)',
+  ironfang_timberlands: 'Ironfang Timberlands',
+  lair_ironfang_mine: 'Collapsed Ironfang Drift (Timberlands Lair)',
+  bonechill_barrows: 'Bonechill Barrows',
   sunken_catacombs: 'Sunken Catacombs',
+  lair_bone_reliquary: 'Sealed Bone Reliquary (Catacombs Lair)',
+  ironfang_fortress: 'Ironfang Fortress',
+  pq_warfront: 'Ironfang Warfront PQ',
   ruins: 'Ashen Ruins',
   ashen_citadel: 'Ashen Citadel',
   sunscorched_dunes: 'Sunscorched Dunes',
@@ -647,7 +744,14 @@ const ZONE_SORT_ORDER: Record<string, number> = {
   blightwood_glade: 5,
   lair_blight_burrow: 5.3,
   goblin_outpost: 6,
+  lair_goblin_war_tunnel: 6.2,
+  ironfang_timberlands: 6.4,
+  lair_ironfang_mine: 6.6,
+  bonechill_barrows: 6.8,
   sunken_catacombs: 7,
+  lair_bone_reliquary: 7.2,
+  ironfang_fortress: 7.5,
+  pq_warfront: 7.8,
   ruins: 8,
   ashen_citadel: 9,
   sunscorched_dunes: 10,

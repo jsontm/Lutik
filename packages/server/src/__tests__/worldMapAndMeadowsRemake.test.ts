@@ -100,8 +100,8 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     }
   });
 
-  it('positions all 21 World Map landmarks cleanly on the illustrated continent with valid roads and spacing', () => {
-    expect(WORLD_MAP_ZONES.length).toBe(21);
+  it('positions all 25 World Map landmarks cleanly on the illustrated continent with valid roads and spacing', () => {
+    expect(WORLD_MAP_ZONES.length).toBe(25);
 
     for (const z of WORLD_MAP_ZONES) {
       expect(z.mapX, `${z.id} mapX bounds`).toBeGreaterThanOrEqual(5);

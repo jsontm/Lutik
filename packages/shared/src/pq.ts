@@ -401,6 +401,128 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
       }
     ]
   },
+  ironfang_warfront: {
+    id: 'ironfang_warfront',
+    name: 'Ironfang Warfront PQ',
+    minLevel: 26,
+    recommendedLevelRange: 'Lv.26–36',
+    recommendedParty: 'Solo or 1–4 Players',
+    durationMs: 22 * 60 * 1000,
+    mapTemplateId: 'pq_warfront',
+    multiZone: true,
+    description:
+      'Era 2 Flagship 6-Zone One-Way Siege Expedition (Lv.26–36): smash the Outer Siege Barricade, raid the Munitions Cache Yard, shatter Twin Shield Pylons to topple Siege-Captain Grak, silence 3 War-Horn Beacons, vanquish Overlord Vragh, and plunder the 45s Ironfang Spoils Vault!',
+    rewardXp: 11400,
+    rewardGold: 860,
+    rewardStones: 6,
+    rewardTokens: 7,
+    guaranteedMinRarity: 'epic',
+    milestones: [
+      {
+        id: 'warfront_goggles_3',
+        requiredClears: 3,
+        templateId: 'ironfang_scout_goggles',
+        title: '3 Clears — Ironfang Scout Goggles',
+        note: 'Rare Era 2 Eyewear (+12 ATK/MAG, +10 DEF, +95 HP, +5% Crit, +5% SPD • 5 Scroll Slots)'
+      },
+      {
+        id: 'warfront_visor_10',
+        requiredClears: 10,
+        repeatableEvery: 10,
+        templateId: 'warfront_tactician_visor',
+        title: '10 Clears — Warfront Tactician Visor',
+        note: 'Signature Epic Eyewear (+20 ATK/MAG, +15 DEF, +155 HP, +8% Crit/SPD, 7 Scroll Slots + ★ Aspect • Repeatable every 10 clears!)'
+      },
+      {
+        id: 'warfront_sovereign_25',
+        requiredClears: 25,
+        templateId: 'sovereign_ironfang_visor',
+        title: '25 Clears — Sovereign Ironfang Visor',
+        note: 'Mythic Era 2 Veteran Eyewear (+28 ATK/MAG, +22 DEF, +225 HP, +11% Crit/SPD, 7 Scroll Slots + ★ Aspect)'
+      }
+    ],
+    stages: [
+      {
+        title: 'Stage 1: Outer Siege Barricade',
+        roomName: 'Outer Siege Barricade (1/6)',
+        objectiveText: 'Breach the Ironfang barricade and defeat 10 Ironfang Bruisers, Sappers & Shamans',
+        kind: 'kill_count',
+        goal: 10,
+        spawns: [
+          { templateId: 'goblin_bruiser', x: 5, y: 10 },
+          { templateId: 'goblin_bruiser', x: 8, y: 9 },
+          { templateId: 'goblin_bruiser', x: 15, y: 9 },
+          { templateId: 'goblin_bruiser', x: 18, y: 10 },
+          { templateId: 'ironfang_sapper', x: 7, y: 6 },
+          { templateId: 'ironfang_sapper', x: 16, y: 6 },
+          { templateId: 'goblin_shaman', x: 5, y: 4 },
+          { templateId: 'goblin_shaman', x: 11, y: 5 },
+          { templateId: 'goblin_shaman', x: 18, y: 4 },
+          { templateId: 'goblin_bruiser', x: 12, y: 8 },
+          { templateId: 'ironfang_sapper', x: 9, y: 4 },
+          { templateId: 'ironfang_sapper', x: 14, y: 4 }
+        ]
+      },
+      {
+        title: 'Stage 2: Munitions Cache Yard',
+        roomName: 'Munitions Cache Yard (2/6)',
+        objectiveText: 'Search Ironfang Munitions Crates to recover 5 Siege Detonators (beware rigged trap-ambushers!)',
+        kind: 'search_reliquaries',
+        goal: 5,
+        spawns: [
+          { templateId: 'ironfang_sapper', x: 10, y: 8 },
+          { templateId: 'ironfang_sapper', x: 13, y: 8 }
+        ]
+      },
+      {
+        title: 'Stage 3: Siege Engine Foundry',
+        roomName: 'Siege Engine Foundry (3/6)',
+        objectiveText: 'Shatter the 2 Shield Pylons to break his 60% barrier, then defeat Siege-Captain Grak!',
+        kind: 'defeat_miniboss',
+        goal: 1,
+        spawns: [
+          { templateId: 'ironfang_siege_captain', x: 13, y: 5 },
+          { templateId: 'ironfang_siegebreaker', x: 7, y: 8 },
+          { templateId: 'ironfang_siegebreaker', x: 18, y: 8 },
+          { templateId: 'goblin_shaman', x: 13, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 4: War-Horn Ramparts',
+        roomName: 'War-Horn Ramparts (4/6)',
+        objectiveText: 'Silence all 3 Ironfang War-Beacons while fighting off Warhound & Shaman reinforcements!',
+        kind: 'activate_obelisks',
+        goal: 3,
+        spawns: [
+          { templateId: 'ironfang_warhound', x: 6, y: 8 },
+          { templateId: 'ironfang_warhound', x: 19, y: 8 },
+          { templateId: 'goblin_shaman', x: 10, y: 5 },
+          { templateId: 'goblin_shaman', x: 16, y: 5 },
+          { templateId: 'ironfang_sapper', x: 13, y: 9 }
+        ]
+      },
+      {
+        title: "Stage 5: Warlord's Bastion Hall (Final Boss)",
+        roomName: "Warlord's Bastion Hall (5/6)",
+        objectiveText: 'Vanquish Overlord Vragh, Siege-Master of Ironfang to unlock the 45s Ironfang Spoils Vault!',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'overlord_vragh_boss', x: 14, y: 6 },
+          { templateId: 'ironfang_siegebreaker', x: 8, y: 9 },
+          { templateId: 'ironfang_siegebreaker', x: 19, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 6: Ironfang Spoils Vault (Bonus)',
+        roomName: 'Ironfang Spoils Vault (6/6)',
+        objectiveText: 'Plunder as many Golden War-Chests as you can before the 45s Bonus Timer expires!',
+        kind: 'bonus_room',
+        goal: 10,
+        spawns: []
+      }
+    ]
+  },
   desert_temple: {
     id: 'desert_temple',
     name: 'Sunlit Temple PQ',
@@ -637,6 +759,7 @@ export const PQ_LIST: PqDefinition[] = [
   PQ_DEFINITIONS.fractured_belfry,
   PQ_DEFINITIONS.moonlit_crypt,
   PQ_DEFINITIONS.kerning_vault,
+  PQ_DEFINITIONS.ironfang_warfront,
   PQ_DEFINITIONS.sunken_sanctum,
   PQ_DEFINITIONS.ashen_bastion,
   PQ_DEFINITIONS.desert_temple,

@@ -103,6 +103,7 @@ import {
   buildGuildHallMap,
   createBelfryStageMap,
   createPqMapTemplate,
+  createWarfrontStageMap,
   distanceToPortal,
   findBestResourceGatherSpot,
   getResourceNodeCollider,
@@ -5097,9 +5098,9 @@ export class GameWorld {
     if (sourceSpellId && sp.state.classId === 'wizard' && (sp.starlightEmpoweredUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.1;
     }
-    // Fractured Belfry Stage 3: Brass Automaton Captain's twin Aegis Pylons absorb 60% damage until shattered
+    // Multi-Zone PQ Stage 3: Miniboss Twin Shield Pylons absorb 60% damage until shattered
     if (
-      mon.templateId === 'brass_automaton_captain' &&
+      (mon.templateId === 'brass_automaton_captain' || mon.templateId === 'ironfang_siege_captain') &&
       zone.pq?.isMultiZone &&
       zone.obelisks.some((o) => o.kind === 'pylon' && !o.activated)
     ) {
@@ -6355,7 +6356,14 @@ export class GameWorld {
     const isFrontierZone = FRONTIER_EXPEDITION_ZONES.has(zone.id);
     const isEra2Or3Zone =
       zone.id === 'goblin_outpost' ||
+      zone.id === 'frontier_outpost' ||
+      zone.id === 'ironfang_timberlands' ||
+      zone.id === 'bonechill_barrows' ||
+      zone.id === 'ironfang_fortress' ||
       zone.id === 'sunken_catacombs' ||
+      zone.id === 'lair_goblin_war_tunnel' ||
+      zone.id === 'lair_ironfang_mine' ||
+      zone.id === 'lair_bone_reliquary' ||
       zone.id === 'ruins' ||
       zone.id === 'ashen_citadel';
     for (const member of recipients) {
@@ -6484,6 +6492,8 @@ export class GameWorld {
     const dunesGoldMult = hasDiaryPerk(killer.state, 'dunes_desert_bounty') ? 1.15 : 1;
     const heartlandGoldMult = hasDiaryPerk(killer.state, 'heartland_frontier_valor') ? 1.08 : 1;
     const catacombsGoldMult = hasDiaryPerk(killer.state, 'catacombs_undead_ward') ? 1.1 : 1;
+    const frontierBastionGoldMult =
+      (mon.isBoss || Boolean(zone.pq)) && hasDiaryPerk(killer.state, 'frontier_bastion_valor') ? 1.08 : 1;
     const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
     const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
     const citadelBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'citadel_siege_prowess') ? 1.1 : 1;
@@ -6499,6 +6509,7 @@ export class GameWorld {
         dunesGoldMult *
         heartlandGoldMult *
         catacombsGoldMult *
+        frontierBastionGoldMult *
         combatEventLootMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
@@ -6613,7 +6624,12 @@ export class GameWorld {
         const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
         const stage = zone.pq.def.stages[zone.pqStageIdx];
         if (sr && stage && !sr.cleared) {
-          if (stage.kind === 'pass_collect') {
+          if (stage.kind === 'kill_count') {
+            sr.progress = Math.min(stage.goal, sr.progress + 1);
+            if (sr.progress >= stage.goal) {
+              this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+            }
+          } else if (stage.kind === 'pass_collect') {
             const pass = createItemInstance('belfry_pass', { id: generateId(), quantity: 1 });
             this.spawnGroundLoot(
               zone,
@@ -6632,7 +6648,10 @@ export class GameWorld {
               this.spawnMonsterInZone(zone, 'clockwork_rat', 7, 7, { hpScale });
               this.spawnMonsterInZone(zone, 'clockwork_rat', 16, 7, { hpScale });
             }
-          } else if (stage.kind === 'defeat_miniboss' && mon.templateId === 'brass_automaton_captain') {
+          } else if (
+            stage.kind === 'defeat_miniboss' &&
+            (mon.templateId === 'brass_automaton_captain' || mon.templateId === 'ironfang_siege_captain')
+          ) {
             sr.progress = 1;
             this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
           } else if (stage.kind === 'lantern_hunt' && mon.templateId === 'shadow_lurker') {
@@ -12222,10 +12241,11 @@ export class GameWorld {
       const stage = zone.pq.def.stages[zone.pqStageIdx];
       if (!sr || !stage) return;
 
-      // Stage 2: Reliquary Caskets (5 Passes / 3 Trapped Mimics)
+      // Stage 2: Reliquary Caskets / Munitions Crates (5 Passes/Detonators, 3 Trapped Ambushes)
       if (stage.kind === 'search_reliquaries' && obelisk.kind === 'reliquary') {
         if (obelisk.activated || sr.cleared) return;
         obelisk.activated = true;
+        const isWarfront = zone.pq.def.id === 'ironfang_warfront';
         const outcome = sr.reliquaryRewards?.[obelisk.id] ?? 'pass';
         if (outcome === 'pass') {
           obelisk.stateTag = 'correct';
@@ -12236,13 +12256,17 @@ export class GameWorld {
             fromY: obelisk.y,
             toX: sp.state.x,
             toY: sp.state.y,
-            text: `PASS FOUND! (${sr.progress}/${stage.goal})`,
+            text: isWarfront
+              ? `DETONATOR FOUND! (${sr.progress}/${stage.goal})`
+              : `PASS FOUND! (${sr.progress}/${stage.goal})`,
             color: '#fde047',
             timestamp: nowMs
           });
           this.broadcastZoneToast(
             zone.id,
-            `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
+            isWarfront
+              ? `✦ ${sp.state.name} raided ${obelisk.label} and recovered a Siege Detonator (${sr.progress}/${stage.goal})!`
+              : `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
             'success'
           );
           if (sr.progress >= stage.goal) {
@@ -12251,8 +12275,9 @@ export class GameWorld {
         } else {
           obelisk.stateTag = 'wrong';
           const hpScale = getGroupHpMultiplier(zone.pq.participantCount);
-          const s1 = this.spawnMonsterInZone(zone, 'belfry_specter', Math.max(2, obelisk.x - 1), obelisk.y + 1, { hpScale });
-          const s2 = this.spawnMonsterInZone(zone, 'belfry_specter', Math.min(zone.map.width - 3, obelisk.x + 1), obelisk.y + 1, { hpScale });
+          const ambushTpl = isWarfront ? 'warfront_sapper' : 'belfry_specter';
+          const s1 = this.spawnMonsterInZone(zone, ambushTpl, Math.max(2, obelisk.x - 1), obelisk.y + 1, { hpScale });
+          const s2 = this.spawnMonsterInZone(zone, ambushTpl, Math.min(zone.map.width - 3, obelisk.x + 1), obelisk.y + 1, { hpScale });
           if (s1) this.addMonsterThreat(s1, sp, 50, nowMs, zone);
           if (s2) this.addMonsterThreat(s2, sp, 50, nowMs, zone);
           this.emitEffect(zone.id, {
@@ -12262,24 +12287,27 @@ export class GameWorld {
             toX: obelisk.x,
             toY: obelisk.y,
             radius: 2.0,
-            text: 'MIMIC TRAP!',
-            color: '#a855f7',
+            text: isWarfront ? 'RIGGED TRAP!' : 'MIMIC TRAP!',
+            color: isWarfront ? '#f97316' : '#a855f7',
             timestamp: nowMs
           });
           this.broadcastZoneToast(
             zone.id,
-            `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
+            isWarfront
+              ? `⚠ ${obelisk.label} was rigged! Ironfang Saboteurs ambushed ${sp.state.name}!`
+              : `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
             'warning'
           );
         }
         return;
       }
 
-      // Stage 3: Twin Brass Aegis Pylons (shattering both breaks Captain's 60% shield!)
+      // Stage 3: Twin Shield / Aegis Pylons (shattering both breaks the miniboss's 60% barrier!)
       if (stage.kind === 'defeat_miniboss' && obelisk.kind === 'pylon') {
         if (obelisk.activated || sr.cleared) return;
         obelisk.activated = true;
         obelisk.stateTag = 'shattered';
+        const isWarfront = zone.pq.def.id === 'ironfang_warfront';
         const remaining = zone.obelisks.filter((o) => o.kind === 'pylon' && !o.activated).length;
         this.emitEffect(zone.id, {
           kind: 'aoe',
@@ -12294,23 +12322,55 @@ export class GameWorld {
         });
         if (remaining === 0) {
           for (const mon of zone.monsters.values()) {
-            if (mon.templateId === 'brass_automaton_captain' && mon.hp > 0) {
+            if (
+              (mon.templateId === 'brass_automaton_captain' || mon.templateId === 'ironfang_siege_captain') &&
+              mon.hp > 0
+            ) {
               mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + 4500);
             }
           }
-          sr.hint = 'Aegis Shield SHATTERED — burn down the Brass Automaton Captain!';
+          const bossLabel = isWarfront ? 'Siege-Captain Grak' : 'Brass Automaton Captain';
+          sr.hint = `Shield SHATTERED — burn down ${bossLabel}!`;
           this.broadcastZoneToast(
             zone.id,
-            `⚡ ${sp.state.name} shattered the final Aegis Pylon! Brass Automaton Captain’s shield is BROKEN (+25% dmg)!`,
+            `⚡ ${sp.state.name} shattered the final Shield Pylon! ${bossLabel}’s barrier is BROKEN (+25% dmg)!`,
             'success'
           );
         } else {
-          sr.hint = `${remaining} Aegis Pylon remaining — shatter it to break Captain’s shield!`;
+          sr.hint = `${remaining} Shield Pylon remaining — shatter it to break the Captain’s barrier!`;
           this.broadcastZoneToast(
             zone.id,
             `${sp.state.name} shattered ${obelisk.label}! (${remaining} pylon left)`,
             'info'
           );
+        }
+        return;
+      }
+
+      // Multi-Zone Obelisk Activation (e.g. Ironfang Warfront Stage 4 War-Beacons)
+      if (stage.kind === 'activate_obelisks' && (!obelisk.kind || obelisk.kind === 'obelisk')) {
+        if (obelisk.activated || sr.cleared) return;
+        obelisk.activated = true;
+        obelisk.stateTag = 'lit';
+        sr.progress = Math.min(stage.goal, sr.progress + 1);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: obelisk.x,
+          fromY: obelisk.y,
+          toX: obelisk.x,
+          toY: obelisk.y,
+          radius: 2.2,
+          text: `SILENCED (${sr.progress}/${stage.goal})`,
+          color: '#fde047',
+          timestamp: nowMs
+        });
+        this.broadcastZoneToast(
+          zone.id,
+          `✦ ${sp.state.name} deactivated ${obelisk.label} (${sr.progress}/${stage.goal})!`,
+          'success'
+        );
+        if (sr.progress >= stage.goal) {
+          this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
         }
         return;
       }
@@ -12864,6 +12924,7 @@ export class GameWorld {
     const activeEvent = this.getActiveMiniEventFor(zone.id, skillKey);
     const eventMult = activeEvent ? 1 + activeEvent.bonusXpPct / 100 : 1;
     const depthsSkillMult = hasDiaryPerk(sp.state, 'ironpeak_depths_mastery') ? 1.1 : 1;
+    const bastionSkillMult = hasDiaryPerk(sp.state, 'frontier_bastion_valor') ? 1.1 : 1;
     const citadelSmithMineMult =
       (skillKey === 'mining' || skillKey === 'smithing') && hasDiaryPerk(sp.state, 'citadel_siege_prowess')
         ? 1.1
@@ -12877,6 +12938,7 @@ export class GameWorld {
           petSkillMult *
           eventMult *
           depthsSkillMult *
+          bastionSkillMult *
           citadelSmithMineMult *
           this.getEffectiveSkillXpMult(sp.state)
       )
@@ -17824,7 +17886,10 @@ export class GameWorld {
         const zId = stageZoneIds[idx]!;
         const nextZId = idx + 1 < def.stages.length ? stageZoneIds[idx + 1]! : null;
         const nextRoomLabel = idx + 1 < def.stages.length ? def.stages[idx + 1]?.roomName : undefined;
-        const bp = createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
+        const bp =
+          def.mapTemplateId === 'pq_warfront'
+            ? createWarfrontStageMap(idx, zId, nextZId, nextRoomLabel)
+            : createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
         if (idx === 0) entryBp = bp;
         const stageRuntimeZone: ZoneRuntime = {
           id: zId,
@@ -17861,7 +17926,7 @@ export class GameWorld {
         );
         member.send({
           type: 'toast',
-          text: `Entered ${def.name} (9 Connected Chambers) — ${def.stages[0]!.title}!`,
+          text: `Entered ${def.name} (${def.stages.length} Connected Chambers) — ${def.stages[0]!.title}!`,
           tone: 'info'
         });
       }
@@ -24092,6 +24157,8 @@ export class GameWorld {
       mon.templateId === 'briar_spider' ||
       mon.templateId === 'dune_scorpion' ||
       mon.templateId === 'wb_blightwood_elder' ||
+      mon.templateId === 'mine_crawler_hulk' ||
+      (mon.templateId === 'goblin_shaman' && this.rng() < 0.45) ||
       (mon.templateId === 'mirage_stalker' && this.rng() < 0.45) ||
       (mon.templateId === 'goblin_scout' && this.rng() < 0.45)
     ) {
@@ -24106,7 +24173,13 @@ export class GameWorld {
         description: `Toxic venom dealing ${tickDmg} Poison damage every 2s.`,
         sourceName: `Inflicted by ${mon.name}`
       };
-    } else if (mon.templateId === 'timber_wolf' && this.rng() < 0.35) {
+    } else if (
+      (mon.templateId === 'timber_wolf' ||
+        mon.templateId === 'frontier_direwolf' ||
+        mon.templateId === 'ironfang_warhound' ||
+        mon.templateId === 'wb_goblin_warlord') &&
+      this.rng() < 0.38
+    ) {
       const tickDmg = Math.max(5, Math.round(4 + mon.level * 0.75));
       debuff = {
         id: 'debuff_bleed',
@@ -24120,12 +24193,14 @@ export class GameWorld {
       };
     } else if (
       mon.templateId === 'ember_imp' ||
+      mon.templateId === 'overlord_vragh_boss' ||
       mon.templateId === 'caldera_magma_hound' ||
       mon.templateId === 'caldera_pyro_acolyte' ||
       mon.templateId === 'caldera_infernal_behemoth' ||
       mon.templateId === 'wb_ember_titan' ||
       mon.templateId === 'wb_caldera_wyrm' ||
       mon.templateId === 'obsidian_overlord_boss' ||
+      (mon.templateId === 'ironfang_sapper' && this.rng() < 0.35) ||
       (mon.templateId === 'caldera_ash_sentinel' && this.rng() < 0.5) ||
       (mon.templateId === 'pharaoh_archon_boss' && this.rng() < 0.5) ||
       mon.affixes?.includes('molten') ||
@@ -24144,6 +24219,7 @@ export class GameWorld {
       };
     } else if (
       mon.templateId === 'crypt_skeleton' ||
+      mon.templateId === 'crypt_wraith' ||
       mon.templateId === 'abyssal_archlich_boss' ||
       mon.templateId === 'frost_berserker' ||
       mon.templateId === 'glacier_wyrm' ||

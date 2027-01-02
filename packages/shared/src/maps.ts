@@ -4537,6 +4537,14 @@ function buildGoblinOutpost(): ZoneBlueprint {
     [0, 9],
     [7, 9]
   ], 2, 'path');
+  paintWindingPath(tiles, [
+    [20, 9],
+    [27, 9]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [13, 14],
+    [13, 19]
+  ], 2, 'path');
 
   // Palisade timber barricades
   tiles[5][9] = 'wall';
@@ -4546,17 +4554,21 @@ function buildGoblinOutpost(): ZoneBlueprint {
   tiles[14][9] = 'wall';
   tiles[14][19] = 'wall';
 
-  // Open north (Briarwood Thicket) and west (Sunken Catacombs) exits
+  // Open north (Briarwood Thicket), west (Sunken Catacombs), east (Frontier Bastion) & south (Bonechill Barrows) exits
   tiles[0][13] = 'path';
   tiles[0][14] = 'path';
   tiles[9][0] = 'path';
   tiles[10][0] = 'path';
+  tiles[9][27] = 'path';
+  tiles[10][27] = 'path';
+  tiles[19][13] = 'path';
+  tiles[19][14] = 'path';
 
   return {
     map: {
       id: 'goblin_outpost',
       name: 'Goblin Outpost',
-      subtitle: 'Era 2 Raider Stockade • Lv. 21–30 Goblin Footmen & Raiders',
+      subtitle: 'Era 2 Raider Stockade • Lv. 21–30 Goblin Footmen, Bruisers, Shamans & Raiders',
       width: w,
       height: h,
       isSafeZone: false,
@@ -4572,7 +4584,7 @@ function buildGoblinOutpost(): ZoneBlueprint {
           y: 3,
           sprite: 'npc_instructor_ranger',
           dialogue:
-            'Keep your head low, traveler. Goblin raiders hold the timber stockade south of here, and the western tunnel drops straight into Sunken Catacombs.'
+            'Keep your head low, traveler. Goblin raiders hold the timber stockade south of here, Frontier Bastion lies east, Bonechill Barrows sprawl south, and the western tunnel drops straight into Sunken Catacombs.'
         },
         {
           id: 'board_goblin_outpost',
@@ -4582,7 +4594,7 @@ function buildGoblinOutpost(): ZoneBlueprint {
           y: 3,
           sprite: 'quest_board',
           dialogue:
-            'Era 2 frontier contracts, Goblin Outpost raider sweeps, and Sunken Catacombs undead warrants.'
+            'Era 2 Frontier & Crypts Hub Board — daily warrants & regional local requests across Frontier Bastion, Timberlands, Goblin Outpost, Bonechill Barrows, Sunken Catacombs & Ironfang Fortress.'
         }
       ],
       resourceNodes: [
@@ -4630,17 +4642,727 @@ function buildGoblinOutpost(): ZoneBlueprint {
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
+        },
+        {
+          id: 'portal_goblin_frontier',
+          x: 26,
+          y: 9,
+          label: 'Frontier Bastion (Safe Hub • Lv. 21–40)',
+          targetZoneId: 'frontier_outpost',
+          targetX: 2,
+          targetY: 11,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        },
+        {
+          id: 'portal_goblin_barrows',
+          x: 13,
+          y: 18,
+          label: 'Bonechill Barrows (Lv. 31–38)',
+          targetZoneId: 'bonechill_barrows',
+          targetX: 17,
+          targetY: 2,
+          rect: { minX: 12.9, maxX: 15.1, minY: 19.1, maxY: 20 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_goblin_war_tunnel',
+          x: 20,
+          y: 17,
+          label: 'Goblin War-Tunnel (Lv. 24–28 Lair)',
+          targetZoneId: 'lair_goblin_war_tunnel',
+          targetX: 10,
+          targetY: 12,
+          rect: { minX: 19.6, maxX: 21.4, minY: 16.6, maxY: 17.8 },
+          style: 'lair'
         }
       ]
     },
     spawns: [
-      // Focused 2-type goblin camp (4 melee vs 2 ranged)
+      // Focused goblin camp (7 calm spawns, 3 species, melee-dominant: 4 Cutthroats, 2 Bruisers, 1 Scout)
       { templateId: 'goblin_cutthroat', x: 8, y: 7 },
       { templateId: 'goblin_cutthroat', x: 19, y: 7 },
       { templateId: 'goblin_cutthroat', x: 10, y: 13 },
       { templateId: 'goblin_cutthroat', x: 19, y: 13 },
-      { templateId: 'goblin_scout', x: 23, y: 9 },
-      { templateId: 'goblin_scout', x: 15, y: 15 }
+      { templateId: 'goblin_bruiser', x: 7, y: 16 },
+      { templateId: 'goblin_bruiser', x: 22, y: 12 },
+      { templateId: 'goblin_scout', x: 23, y: 9 }
+    ]
+  };
+}
+
+function buildFrontierOutpost(): ZoneBlueprint {
+  const w = 36;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'grass', 'cliff');
+
+  // Fortified cobbled plaza & stone garrison avenues
+  paintRect(tiles, 4, 3, 31, 20, 'path');
+  paintRect(tiles, 6, 7, 29, 17, 'stone');
+  paintWindingPath(tiles, [
+    [0, 11],
+    [6, 11]
+  ], 2, 'stone');
+  paintWindingPath(tiles, [
+    [17, 17],
+    [17, 23]
+  ], 2, 'stone');
+
+  // Solid 2-row building footprints matching FRONTIER_OUTPOST_BUILDINGS in scenery.ts
+  // 1. Command Hall & Vault (4x2 at x=6..9, y=4..5, door at x=8, y=6)
+  paintRect(tiles, 6, 4, 9, 5, 'wall');
+  // 2. Ironfang Field Foundry (3x2 at x=16..18, y=4..5, door at x=17, y=6)
+  paintRect(tiles, 16, 4, 18, 5, 'wall');
+  // 3. The Iron Mug Mess Hall (3x2 at x=25..27, y=4..5, door at x=26, y=6)
+  paintRect(tiles, 25, 4, 27, 5, 'wall');
+
+  // Central healing fountain centerpiece
+  tiles[12][17] = 'fountain';
+  tiles[12][18] = 'fountain';
+
+  // Open west (Goblin Outpost) & south (Ironfang Timberlands) garrison gates
+  tiles[11][0] = 'stone';
+  tiles[12][0] = 'stone';
+  tiles[23][17] = 'stone';
+  tiles[23][18] = 'stone';
+
+  return {
+    map: {
+      id: 'frontier_outpost',
+      name: 'Frontier Bastion',
+      subtitle: 'Era 2 Forward Garrison Hub (Safe) • Vault, Master Foundry, Mess Hall & Warfront Command',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 17,
+      spawnY: 14,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_frontier_healer',
+          name: 'Sister Lydia',
+          role: 'healer',
+          x: 13,
+          y: 12,
+          sprite: 'npc_healer',
+          dialogue:
+            'Rest beside the Bastion waters, traveler. I tend the wounded coming off the Ironfang line and mend curses from the Barrows.'
+        },
+        {
+          id: 'npc_frontier_pq_guide',
+          name: 'Sergeant Torv',
+          role: 'pq_guide',
+          x: 22,
+          y: 12,
+          sprite: 'npc_pq',
+          dialogue:
+            'Need real battle pay? Rally a squad—or march solo—into our 6-chamber Ironfang Warfront PQ or the Sunken Sanctum trial!'
+        },
+        {
+          id: 'npc_frontier_archivist',
+          name: 'Archivist Mira',
+          role: 'librarian',
+          x: 18,
+          y: 17,
+          sprite: 'npc_librarian',
+          dialogue:
+            'Every banner, bone-seal, and ironfang totem tells a story. Study the Bestiary or ask me about the restless barrows to the southwest.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'campfire_frontier_plaza',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Bastion Courtyard Hearth',
+          x: 10,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        makeTreeNode('tree_frontier_birch_nw', 'birch_tree', 3, 4),
+        makeTreeNode('tree_frontier_willow_ne', 'willow_tree', 32, 4),
+        makeTreeNode('tree_frontier_birch_sw', 'birch_tree', 3, 19),
+        makeTreeNode('tree_frontier_willow_se', 'willow_tree', 32, 19)
+      ],
+      portals: [
+        {
+          id: 'portal_frontier_goblin',
+          x: 1,
+          y: 11,
+          label: 'Goblin Outpost (Lv. 21–30)',
+          targetZoneId: 'goblin_outpost',
+          targetX: 25,
+          targetY: 9,
+          rect: { minX: 0, maxX: 0.9, minY: 10.9, maxY: 13.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_frontier_timberlands',
+          x: 17,
+          y: 22,
+          label: 'Ironfang Timberlands (Lv. 22–30)',
+          targetZoneId: 'ironfang_timberlands',
+          targetX: 19,
+          targetY: 2,
+          rect: { minX: 16.9, maxX: 19.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_frontier_barracks',
+          x: 8,
+          y: 6,
+          label: 'Bastion Command Hall & Vault',
+          targetZoneId: 'frontier_outpost_barracks',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 7.4, maxX: 8.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_frontier_smithy',
+          x: 17,
+          y: 6,
+          label: 'Ironfang Field Foundry',
+          targetZoneId: 'frontier_outpost_smithy',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 16.4, maxX: 17.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_frontier_tavern',
+          x: 26,
+          y: 6,
+          label: 'The Iron Mug Mess Hall',
+          targetZoneId: 'frontier_outpost_tavern',
+          targetX: 8.5,
+          targetY: 11,
+          rect: { minX: 25.4, maxX: 26.8, minY: 5.7, maxY: 6.8 },
+          edge: 'north',
+          style: 'door'
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
+function buildIronfangTimberlands(): ZoneBlueprint {
+  const w = 40;
+  const h = 26;
+  const tiles = makeGrid(w, h, 'grass', 'cliff');
+
+  // Winding logging trails connecting Frontier Bastion (north) and Ironfang Fortress (west)
+  paintWindingPath(tiles, [
+    [19, 0],
+    [19, 12],
+    [0, 12]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [19, 12],
+    [28, 12],
+    [33, 6]
+  ], 2, 'path');
+  paintOrganicEllipse(tiles, 12, 18, 6.5, 4.2, 'path');
+
+  // Cold frontier logging river on east side (2 tiles wide so every water tile borders a walkable bank)
+  paintRect(tiles, 28, 2, 29, 23, 'water');
+  paintRect(tiles, 28, 11, 29, 13, 'bridge');
+  paintRect(tiles, 28, 18, 29, 19, 'bridge');
+
+  // Open north (Frontier Bastion) and west (Ironfang Fortress) roads
+  tiles[0][19] = 'path';
+  tiles[0][20] = 'path';
+  tiles[12][0] = 'path';
+  tiles[13][0] = 'path';
+
+  return {
+    map: {
+      id: 'ironfang_timberlands',
+      name: 'Ironfang Timberlands',
+      subtitle: 'Era 2 Frontier Wilds • Lv. 22–30 Direwolves, Grizzlies, Bruisers, Sappers & Rich Timber/Ore',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 19,
+      spawnY: 2,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_tracker_halen',
+          name: 'Tracker Halen',
+          role: 'explorer',
+          x: 16,
+          y: 4,
+          sprite: 'npc_woodsman',
+          dialogue:
+            'Watch the tree line! Ironfang logging gangs pushed deep into these woods, and Direwolf packs prowl the southern clearing. There is a sealed Ironfang Mine across the east bridge too.'
+        }
+      ],
+      resourceNodes: [
+        makeTreeNode('tree_timberlands_birch_1', 'birch_tree', 5, 4),
+        makeTreeNode('tree_timberlands_birch_2', 'birch_tree', 11, 5),
+        makeTreeNode('tree_timberlands_willow_1', 'willow_tree', 24, 5),
+        makeTreeNode('tree_timberlands_willow_2', 'willow_tree', 25, 16),
+        makeTreeNode('tree_timberlands_willow_3', 'willow_tree', 7, 21),
+        makeTreeNode('tree_timberlands_elder_1', 'elderwood_tree', 35, 15),
+        makeTreeNode('tree_timberlands_elder_2', 'elderwood_tree', 35, 21),
+        {
+          id: 'ore_timberlands_iron_1',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Timberland Iron Seam (Lv.12)',
+          x: 4,
+          y: 9,
+          reqLevel: 12,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_timberlands_mithril_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Ironfang Bluff Mithril (Lv.30)',
+          x: 35,
+          y: 10,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'fish_timberlands_fly_1',
+          kind: 'fishing_spot',
+          tierId: 'fly_fish',
+          name: 'Timberland Trout Run (Lv.10 • Fly Rod)',
+          x: 28,
+          y: 7,
+          reqLevel: 10,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_timberlands_spear_1',
+          kind: 'fishing_spot',
+          tierId: 'spear_fish',
+          name: 'Ironfang Rapid Shoal (Lv.28 • Spear)',
+          x: 28,
+          y: 16,
+          reqLevel: 28,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'herb_timberlands_moonpetal',
+          kind: 'herb_patch',
+          tierId: 'moonpetal_patch',
+          name: 'Forest Moonpetal Patch (Lv.12)',
+          x: 23,
+          y: 21,
+          reqLevel: 12,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'herb_timberlands_emberroot',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Ironfang Emberroot Patch (Lv.25)',
+          x: 15,
+          y: 22,
+          reqLevel: 25,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_timberlands_frontier',
+          x: 19,
+          y: 1,
+          label: 'Frontier Bastion (Safe Hub)',
+          targetZoneId: 'frontier_outpost',
+          targetX: 17,
+          targetY: 21,
+          rect: { minX: 18.9, maxX: 21.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_timberlands_fortress',
+          x: 1,
+          y: 12,
+          label: 'Ironfang Fortress (Lv. 33–40)',
+          targetZoneId: 'ironfang_fortress',
+          targetX: 35,
+          targetY: 12,
+          rect: { minX: 0, maxX: 0.9, minY: 11.9, maxY: 14.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_ironfang_mine',
+          x: 33,
+          y: 5,
+          label: 'Collapsed Ironfang Drift (Lv. 27–32 Lair)',
+          targetZoneId: 'lair_ironfang_mine',
+          targetX: 10,
+          targetY: 12,
+          rect: { minX: 32.6, maxX: 34.4, minY: 4.6, maxY: 5.8 },
+          style: 'lair'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'goblin_bruiser', x: 10, y: 8 },
+      { templateId: 'goblin_bruiser', x: 14, y: 15 },
+      { templateId: 'frontier_direwolf', x: 7, y: 15 },
+      { templateId: 'frontier_direwolf', x: 12, y: 19 },
+      { templateId: 'frontier_direwolf', x: 21, y: 18 },
+      { templateId: 'ironfang_sapper', x: 23, y: 9 },
+      { templateId: 'ironfang_sapper', x: 33, y: 13 },
+      { templateId: 'goblin_shaman', x: 17, y: 18 },
+      { templateId: 'goblin_shaman', x: 33, y: 18 },
+      { templateId: 'frontier_grizzly', x: 8, y: 19 },
+      { templateId: 'frontier_grizzly', x: 23, y: 14 }
+    ]
+  };
+}
+
+function buildBonechillBarrows(): ZoneBlueprint {
+  const w = 36;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'floor_crypt', 'cliff');
+
+  // Misty hillside tomb roads & terraced stone cairns
+  paintOrganicEllipse(tiles, 17.5, 11.5, 12.5, 8.0, 'path');
+  paintRect(tiles, 16, 1, 19, 22, 'stone');
+  paintRect(tiles, 1, 10, 19, 13, 'stone');
+  paintRect(tiles, 7, 5, 12, 8, 'floor_crypt');
+  paintRect(tiles, 23, 5, 28, 8, 'floor_crypt');
+  paintRect(tiles, 7, 15, 12, 19, 'floor_crypt');
+  paintRect(tiles, 23, 15, 28, 19, 'floor_crypt');
+
+  // Ancient weathered barrow monolith walls
+  tiles[6][9] = 'wall';
+  tiles[6][26] = 'wall';
+  tiles[17][9] = 'wall';
+  tiles[17][26] = 'wall';
+
+  // Open north (Goblin Outpost), west (Sunken Catacombs) & south (Ironfang Fortress) passages
+  tiles[0][17] = 'stone';
+  tiles[0][18] = 'stone';
+  tiles[11][0] = 'stone';
+  tiles[12][0] = 'stone';
+  tiles[23][17] = 'stone';
+  tiles[23][18] = 'stone';
+
+  return {
+    map: {
+      id: 'bonechill_barrows',
+      name: 'Bonechill Barrows',
+      subtitle: 'Era 2 Mist-Shrouded Tombs • Lv. 31–38 Barrow Ghouls, Wraiths, Necromancers & Gargoyles',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 17,
+      spawnY: 2,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_gravewarden_orla',
+          name: 'Gravewarden Orla',
+          role: 'explorer',
+          x: 14,
+          y: 3,
+          sprite: 'npc_zahra',
+          dialogue:
+            'Keep your lantern lit, traveler. The Bonechill cairns stirred when Warlord Krag broke the southern crypt seals—help us quiet these barrows before the dead spill north.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'essence_barrows_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Barrow Rune Monolith (Lv.1)',
+          x: 31,
+          y: 12,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'ore_barrows_mithril_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Barrow Cairn Mithril (Lv.30)',
+          x: 4,
+          y: 6,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_barrows_mithril_2',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'South Cairn Mithril (Lv.30)',
+          x: 31,
+          y: 19,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'herb_barrows_emberroot_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Barrow Emberroot (Lv.25)',
+          x: 5,
+          y: 18,
+          reqLevel: 25,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        makeTreeNode('tree_barrows_willow_1', 'willow_tree', 31, 4),
+        makeTreeNode('tree_barrows_willow_2', 'willow_tree', 4, 21)
+      ],
+      portals: [
+        {
+          id: 'portal_barrows_goblin',
+          x: 17,
+          y: 1,
+          label: 'Goblin Outpost (Lv. 21–30)',
+          targetZoneId: 'goblin_outpost',
+          targetX: 13,
+          targetY: 17,
+          rect: { minX: 16.9, maxX: 19.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_barrows_catacombs',
+          x: 1,
+          y: 11,
+          label: 'Sunken Catacombs (Lv. 31–40)',
+          targetZoneId: 'sunken_catacombs',
+          targetX: 16,
+          targetY: 17,
+          rect: { minX: 0, maxX: 0.9, minY: 10.9, maxY: 13.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_barrows_fortress',
+          x: 17,
+          y: 22,
+          label: 'Ironfang Fortress (Lv. 33–40)',
+          targetZoneId: 'ironfang_fortress',
+          targetX: 18,
+          targetY: 2,
+          rect: { minX: 16.9, maxX: 19.1, minY: 23.1, maxY: 24 },
+          edge: 'south',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'barrow_ghoul', x: 8, y: 8 },
+      { templateId: 'barrow_ghoul', x: 24, y: 8 },
+      { templateId: 'barrow_ghoul', x: 11, y: 16 },
+      { templateId: 'crypt_wraith', x: 22, y: 11 },
+      { templateId: 'crypt_wraith', x: 8, y: 14 },
+      { templateId: 'crypt_wraith', x: 27, y: 15 },
+      { templateId: 'bone_necromancer', x: 25, y: 18 },
+      { templateId: 'bone_necromancer', x: 12, y: 19 },
+      { templateId: 'catacomb_gargoyle', x: 22, y: 6 },
+      { templateId: 'catacomb_gargoyle', x: 13, y: 9 }
+    ]
+  };
+}
+
+function buildIronfangFortress(): ZoneBlueprint {
+  const w = 38;
+  const h = 26;
+  const tiles = makeGrid(w, h, 'stone', 'wall');
+
+  // Fortified siege yard with inner Warlord Arena dais & perimeter walkways
+  paintRect(tiles, 3, 3, 34, 22, 'path');
+  paintRect(tiles, 12, 7, 26, 19, 'stone');
+  paintRect(tiles, 15, 10, 23, 16, 'floor_sanctum');
+  paintRect(tiles, 17, 1, 20, 10, 'stone');
+  paintRect(tiles, 24, 11, 36, 14, 'stone');
+
+  // Inner fortress rampart corner bastions (wide siege lanes all around)
+  tiles[8][12] = 'wall';
+  tiles[8][26] = 'wall';
+  tiles[18][12] = 'wall';
+  tiles[18][26] = 'wall';
+
+  // Open north (Bonechill Barrows) and east (Ironfang Timberlands) gates
+  tiles[0][18] = 'stone';
+  tiles[0][19] = 'stone';
+  tiles[12][37] = 'stone';
+  tiles[13][37] = 'stone';
+
+  return {
+    map: {
+      id: 'ironfang_fortress',
+      name: 'Ironfang Fortress',
+      subtitle: 'Era 2 Apex Siege Keep • Lv. 33–40 Elites & Warlord Krag World Boss Arena (Lv. 36)',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 18,
+      spawnY: 2,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_siegebreaker_garrik',
+          name: 'Siege-Breaker Garrik',
+          role: 'explorer',
+          x: 15,
+          y: 3,
+          sprite: 'npc_instructor_knight',
+          dialogue:
+            'Steel up, hero! Beyond these ramparts stands the Ironfang Siege Yard where Warlord Krag rallies his vanguard. Hold the line when the war-horns sound!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'campfire_ironfang_fortress',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Vanguard Siege Campfire',
+          x: 12,
+          y: 4,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ore_fortress_mithril_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Fortress Wall Mithril (Lv.30)',
+          x: 5,
+          y: 6,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_fortress_mithril_2',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Siege Yard Mithril (Lv.30)',
+          x: 32,
+          y: 20,
+          reqLevel: 30,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_fortress_iron_1',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Fortress Iron Seam (Lv.12)',
+          x: 5,
+          y: 20,
+          reqLevel: 12,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'herb_fortress_emberroot',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Scorched Emberroot (Lv.25)',
+          x: 32,
+          y: 5,
+          reqLevel: 25,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_fortress_barrows',
+          x: 18,
+          y: 1,
+          label: 'Bonechill Barrows (Lv. 31–38)',
+          targetZoneId: 'bonechill_barrows',
+          targetX: 17,
+          targetY: 21,
+          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_fortress_timberlands',
+          x: 36,
+          y: 12,
+          label: 'Ironfang Timberlands (Lv. 22–30)',
+          targetZoneId: 'ironfang_timberlands',
+          targetX: 2,
+          targetY: 12,
+          rect: { minX: 37.1, maxX: 38, minY: 11.9, maxY: 14.1 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'ironfang_siegebreaker', x: 9, y: 10 },
+      { templateId: 'ironfang_siegebreaker', x: 29, y: 9 },
+      { templateId: 'ironfang_warhound', x: 8, y: 15 },
+      { templateId: 'ironfang_warhound', x: 29, y: 16 },
+      { templateId: 'ironfang_warhound', x: 16, y: 21 },
+      { templateId: 'dread_legionnaire', x: 14, y: 12 },
+      { templateId: 'dread_legionnaire', x: 24, y: 12 },
+      { templateId: 'dread_legionnaire', x: 22, y: 21 },
+      { templateId: 'ossuary_reaver', x: 19, y: 15 },
+      { templateId: 'ossuary_reaver', x: 11, y: 20 }
     ]
   };
 }
@@ -4654,6 +5376,7 @@ function buildSunkenCatacombs(): ZoneBlueprint {
   paintRect(tiles, 1, 9, 26, 10, 'stone');
   paintRect(tiles, 6, 4, 21, 15, 'floor_crypt');
   paintRect(tiles, 12, 7, 15, 12, 'stone');
+  paintRect(tiles, 16, 15, 17, 19, 'stone');
 
   // Crypt columns
   tiles[6][9] = 'wall';
@@ -4661,17 +5384,19 @@ function buildSunkenCatacombs(): ZoneBlueprint {
   tiles[13][9] = 'wall';
   tiles[13][18] = 'wall';
 
-  // Open east (Goblin Outpost) and west (Ashen Ruins) dungeon passages
+  // Open east (Goblin Outpost), west (Ashen Ruins) & south (Bonechill Barrows) dungeon passages
   tiles[9][27] = 'stone';
   tiles[10][27] = 'stone';
   tiles[9][0] = 'stone';
   tiles[10][0] = 'stone';
+  tiles[19][16] = 'stone';
+  tiles[19][17] = 'stone';
 
   return {
     map: {
       id: 'sunken_catacombs',
       name: 'Sunken Catacombs',
-      subtitle: 'Era 2 Undead Crypts • Lv. 31–40 Skeleton Swordsmen, Crypt Guards & Archers',
+      subtitle: 'Era 2 Undead Crypts • Lv. 31–40 Skeleton Swordsmen, Wraiths, Necromancers & Bone Archers',
       width: w,
       height: h,
       isSafeZone: false,
@@ -4744,11 +5469,34 @@ function buildSunkenCatacombs(): ZoneBlueprint {
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
+        },
+        {
+          id: 'portal_catacombs_barrows',
+          x: 16,
+          y: 18,
+          label: 'Bonechill Barrows (Lv. 31–38)',
+          targetZoneId: 'bonechill_barrows',
+          targetX: 2,
+          targetY: 11,
+          rect: { minX: 15.9, maxX: 18.1, minY: 19.1, maxY: 20 },
+          edge: 'south',
+          style: 'path'
+        },
+        {
+          id: 'portal_enter_lair_bone_reliquary',
+          x: 14,
+          y: 2,
+          label: 'Sealed Bone Reliquary (Lv. 35–40 Lair)',
+          targetZoneId: 'lair_bone_reliquary',
+          targetX: 10,
+          targetY: 12,
+          rect: { minX: 13.6, maxX: 15.4, minY: 1.6, maxY: 2.8 },
+          style: 'lair'
         }
       ]
     },
     spawns: [
-      // Dedicated Skeleton Dungeon area (3 skeleton archetypes: 5 melee vs 2 ranged)
+      // Dedicated Skeleton Dungeon area (7 calm spawns, 3 species, melee-dominant: 3 Skeletons, 2 Crypt Skeletons, 2 Bone Archers)
       { templateId: 'meadow_skeleton', x: 14, y: 9 },
       { templateId: 'meadow_skeleton', x: 7, y: 6 },
       { templateId: 'meadow_skeleton', x: 20, y: 6 },
@@ -7007,6 +7755,318 @@ function buildLairBlightBurrow(): ZoneBlueprint {
   });
 }
 
+function buildFrontierOutpostBarracksInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'frontier_outpost_barracks',
+    'Bastion Command Hall & Vault',
+    'Frontier Garrison Vault & War Room • Speak with Vaultkeeper Holt or Marshal Vance',
+    18,
+    14,
+    'stone',
+    8,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 6, 9, 12, 'bridge');
+      paintRect(tiles, 3, 2, 14, 5, 'floor_sanctum');
+    },
+    [
+      {
+        id: 'npc_frontier_banker',
+        name: 'Vaultkeeper Holt',
+        role: 'banker',
+        x: 6,
+        y: 4,
+        sprite: 'npc_banker',
+        dialogue:
+          'Frontier Bastion’s iron vault links straight to Valenhold’s Royal Ledger! Store your loot, ores, and Boss Cores safely before pushing into the Barrows or Fortress.'
+      },
+      {
+        id: 'npc_marshal_vance',
+        name: 'Marshal Vance',
+        role: 'explorer',
+        x: 11,
+        y: 4,
+        sprite: 'npc_instructor_knight',
+        dialogue:
+          'Hold the line, hero! I command Frontier Bastion’s garrison against Warlord Krag’s Ironfang host and the undead waking in Bonechill Barrows.'
+      }
+    ],
+    [],
+    { zoneId: 'frontier_outpost', label: 'Exit to Frontier Bastion' }
+  );
+}
+
+function buildFrontierOutpostSmithyInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'frontier_outpost_smithy',
+    'Ironfang Field Foundry',
+    'Era 2 Master Foundry (Tier 3) • Mithril Smelting, Boss-Core Masterworks & Gear Enhancing',
+    18,
+    14,
+    'stone',
+    17,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 8, 9, 12, 'bridge');
+      paintRect(tiles, 3, 3, 6, 7, 'path');
+      tiles[2][3] = 'lava_crack';
+      tiles[2][14] = 'lava_crack';
+    },
+    [
+      {
+        id: 'npc_frontier_smith',
+        name: 'Forgemaster Kora',
+        role: 'blacksmith',
+        x: 5,
+        y: 5,
+        sprite: 'npc_blacksmith',
+        dialogue:
+          'Sparks flying and steel singing! My Field Foundry runs as hot as Orin’s in Valenhold—smelt Mithril, forge Warlord Masterworks, or temper your gear up to +10 right here!'
+      }
+    ],
+    [
+      {
+        id: 'anvil_frontier_foundry',
+        kind: 'anvil',
+        tierId: 'foundry_t3',
+        name: "Kora's Field Foundry (Tier 3)",
+        x: 11,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ],
+    { zoneId: 'frontier_outpost', label: 'Exit to Frontier Bastion' }
+  );
+}
+
+function buildFrontierOutpostTavernInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'frontier_outpost_tavern',
+    'The Iron Mug Mess Hall',
+    'Frontier Provisioner & Garrison Kitchen (Tier 2) • Potions, Supplies & Hot Rations',
+    18,
+    14,
+    'path',
+    26,
+    8,
+    (tiles) => {
+      paintRect(tiles, 8, 7, 9, 12, 'bridge');
+      paintRect(tiles, 3, 3, 14, 6, 'stone');
+    },
+    [
+      {
+        id: 'npc_frontier_merchant',
+        name: 'Quartermaster Bren',
+        role: 'merchant',
+        x: 5,
+        y: 5,
+        sprite: 'npc_merchant',
+        dialogue:
+          'Pull up a stool! I stock healing potions, cleanse draughts, arrows, and frontier gear—and you can cook fresh rations over our Brick Kitchen range beside me.'
+      }
+    ],
+    [
+      {
+        id: 'campfire_frontier_kitchen',
+        kind: 'campfire',
+        tierId: 'kitchen_t2',
+        name: 'Iron Mug Mess Kitchen (Tier 2)',
+        x: 12,
+        y: 5,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ],
+    { zoneId: 'frontier_outpost', label: 'Exit to Frontier Bastion' }
+  );
+}
+
+function buildLairGoblinWarTunnel(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_goblin_war_tunnel',
+    name: 'Goblin War-Tunnel',
+    subtitle: 'Smoky Sapper Burrow • Lv. 24–28 Ironfang Bruisers, Sappers & Hex-Shamans',
+    w: 22,
+    h: 16,
+    floorTile: 'path',
+    exitFloorTile: 'path',
+    parentZoneId: 'goblin_outpost',
+    parentLabel: 'Goblin Outpost',
+    exitX: 18,
+    exitY: 17,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'stone');
+      tiles[5][5] = 'wall';
+      tiles[5][16] = 'wall';
+      tiles[10][5] = 'wall';
+      tiles[10][16] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'campfire_goblin_war_tunnel',
+        kind: 'campfire',
+        tierId: 'campfire',
+        name: 'Sapper Powder Brazier',
+        x: 11,
+        y: 7,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      },
+      {
+        id: 'ore_goblin_war_tunnel_iron',
+        kind: 'ore_vein',
+        tierId: 'iron_vein',
+        name: 'Tunnel Iron Seam (Lv.12)',
+        x: 4,
+        y: 3,
+        reqLevel: 12,
+        hp: 4,
+        maxHp: 4,
+        depletedUntil: 0,
+        respawnMs: 18_000
+      }
+    ],
+    spawns: [
+      { templateId: 'goblin_bruiser', x: 7, y: 9 },
+      { templateId: 'goblin_bruiser', x: 14, y: 9 },
+      { templateId: 'ironfang_sapper', x: 7, y: 5 },
+      { templateId: 'ironfang_sapper', x: 14, y: 5 },
+      { templateId: 'goblin_shaman', x: 11, y: 4 },
+      { templateId: 'goblin_shaman', x: 11, y: 10 }
+    ]
+  });
+}
+
+function buildLairIronfangMine(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_ironfang_mine',
+    name: 'Collapsed Ironfang Drift',
+    subtitle: 'Reinforced Raider Mine • Lv. 27–32 Sappers, Siegebreakers & Deep-Drift Broodlings',
+    w: 22,
+    h: 16,
+    floorTile: 'floor_crypt',
+    exitFloorTile: 'stone',
+    parentZoneId: 'ironfang_timberlands',
+    parentLabel: 'Ironfang Timberlands',
+    exitX: 33,
+    exitY: 8,
+    customize: (tiles) => {
+      paintRect(tiles, 8, 3, 13, 13, 'stone');
+      paintRect(tiles, 4, 6, 17, 9, 'stone');
+      tiles[5][6] = 'wall';
+      tiles[5][15] = 'wall';
+      tiles[11][6] = 'wall';
+      tiles[11][15] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'ore_ironfang_mine_iron',
+        kind: 'ore_vein',
+        tierId: 'iron_vein',
+        name: 'Raider Drift Iron (Lv.12)',
+        x: 4,
+        y: 4,
+        reqLevel: 12,
+        hp: 4,
+        maxHp: 4,
+        depletedUntil: 0,
+        respawnMs: 18_000
+      },
+      {
+        id: 'ore_ironfang_mine_mithril',
+        kind: 'ore_vein',
+        tierId: 'mithril_vein',
+        name: 'Deep Drift Mithril (Lv.30)',
+        x: 17,
+        y: 4,
+        reqLevel: 30,
+        hp: 5,
+        maxHp: 5,
+        depletedUntil: 0,
+        respawnMs: 24_000
+      }
+    ],
+    spawns: [
+      { templateId: 'ironfang_sapper', x: 6, y: 8 },
+      { templateId: 'ironfang_sapper', x: 15, y: 8 },
+      { templateId: 'ironfang_siegebreaker', x: 11, y: 8 },
+      { templateId: 'mine_crawler_hulk', x: 8, y: 4 },
+      { templateId: 'mine_crawler_hulk', x: 14, y: 4 },
+      { templateId: 'mine_crawler_hulk', x: 11, y: 3 }
+    ]
+  });
+}
+
+function buildLairBoneReliquary(): ZoneBlueprint {
+  return makeMicroLairRoom({
+    id: 'lair_bone_reliquary',
+    name: 'Sealed Bone Reliquary',
+    subtitle: 'Subterranean Ossuary Sanctum • Lv. 35–40 Wraiths, Necromancers & Ossuary Reavers',
+    w: 22,
+    h: 16,
+    floorTile: 'floor_crypt',
+    exitFloorTile: 'stone',
+    parentZoneId: 'sunken_catacombs',
+    parentLabel: 'Sunken Catacombs',
+    exitX: 14,
+    exitY: 4,
+    customize: (tiles) => {
+      paintRect(tiles, 6, 4, 15, 11, 'floor_sanctum');
+      paintRect(tiles, 9, 3, 12, 13, 'stone');
+      tiles[5][6] = 'wall';
+      tiles[5][15] = 'wall';
+      tiles[10][6] = 'wall';
+      tiles[10][15] = 'wall';
+    },
+    resourceNodes: [
+      {
+        id: 'essence_bone_reliquary',
+        kind: 'rune_essence_rock',
+        tierId: 'rune_essence_rock',
+        name: 'Reliquary Rune Obelisk (Lv.1)',
+        x: 4,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 14_000
+      },
+      {
+        id: 'herb_bone_reliquary_emberroot',
+        kind: 'herb_patch',
+        tierId: 'emberroot_patch',
+        name: 'Reliquary Emberroot (Lv.25)',
+        x: 17,
+        y: 11,
+        reqLevel: 25,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 20_000
+      }
+    ],
+    spawns: [
+      { templateId: 'crypt_wraith', x: 6, y: 8 },
+      { templateId: 'crypt_wraith', x: 15, y: 8 },
+      { templateId: 'bone_necromancer', x: 8, y: 4 },
+      { templateId: 'bone_necromancer', x: 14, y: 4 },
+      { templateId: 'ossuary_reaver', x: 11, y: 6 },
+      { templateId: 'ossuary_reaver', x: 11, y: 3 }
+    ]
+  });
+}
+
 export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialIsland();
 export const TUTORIAL_GROVE_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialGrove();
 export const TUTORIAL_RUINS_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialRuins();
@@ -7034,7 +8094,10 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ 
   valenhold_archery_tower: buildValenholdArcheryTowerInterior(),
   mirrorlake_boathouse: buildMirrorlakeBoathouseInterior(),
   meadows_old_mill: buildMeadowsOldMillInterior(),
-  briarwood_chapel: buildBriarwoodChapelInterior()
+  briarwood_chapel: buildBriarwoodChapelInterior(),
+  frontier_outpost_barracks: buildFrontierOutpostBarracksInterior(),
+  frontier_outpost_smithy: buildFrontierOutpostSmithyInterior(),
+  frontier_outpost_tavern: buildFrontierOutpostTavernInterior()
 });
 
 export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({
@@ -7044,7 +8107,10 @@ export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ sync
   lair_prospector_shaft: buildLairProspectorShaft(),
   lair_goblin_hut: buildLairGoblinHut(),
   lair_spider_hollow: buildLairSpiderHollow(),
-  lair_blight_burrow: buildLairBlightBurrow()
+  lair_blight_burrow: buildLairBlightBurrow(),
+  lair_goblin_war_tunnel: buildLairGoblinWarTunnel(),
+  lair_ironfang_mine: buildLairIronfangMine(),
+  lair_bone_reliquary: buildLairBoneReliquary()
 });
 
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({
@@ -7060,6 +8126,10 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/
   briarwood_thicket: buildBriarwoodThicket(),
   blightwood_glade: buildBlightwoodGlade(),
   goblin_outpost: buildGoblinOutpost(),
+  frontier_outpost: buildFrontierOutpost(),
+  ironfang_timberlands: buildIronfangTimberlands(),
+  bonechill_barrows: buildBonechillBarrows(),
+  ironfang_fortress: buildIronfangFortress(),
   sunken_catacombs: buildSunkenCatacombs(),
   ruins: buildRuins(),
   ashen_citadel: buildAshenCitadel(),
@@ -7489,6 +8559,282 @@ export function createBelfryStageMap(
       id: zoneId,
       name: 'The Gilded Bell-Vault (9/9)',
       subtitle: 'Fractured Belfry PQ • 45s Bonus Vault',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      isInstance: true,
+      spawnX: 12,
+      spawnY: 13,
+      tiles,
+      npcs: [],
+      portals: [makeExitPortal(w, h)],
+      obelisks: []
+    },
+    spawns: []
+  };
+}
+
+/**
+ * Builds one of the 6 strictly one-way connected chambers of the Era 2 Lv.26–36 Ironfang Warfront PQ.
+ * Every stage `0..4` features a sealed North Breach Gate that unlocks upon clearing its objective and
+ * leads forward into the next warfront bastion, culminating in the 45s Ironfang Spoils Vault!
+ */
+export function createWarfrontStageMap(
+  stageIndex: number,
+  zoneId: string,
+  nextZoneId: string | null,
+  nextRoomLabel?: string
+): ZoneBlueprint {
+  const makeNorthPortal = (
+    x: number,
+    targetZoneId: string,
+    targetX: number,
+    targetY: number,
+    lockedHint: string,
+    label?: string
+  ): PortalState => ({
+    id: 'portal_pq_next',
+    x,
+    y: 1,
+    label: label ?? (nextRoomLabel ? `Advance → ${nextRoomLabel}` : 'Advance to Next Bastion →'),
+    targetZoneId,
+    targetX,
+    targetY,
+    rect: { minX: x - 1.35, maxX: x + 1.35, minY: 0.65, maxY: 2.25 },
+    edge: 'north',
+    style: 'orb',
+    locked: true,
+    lockedHint
+  });
+
+  const makeExitPortal = (w: number, h: number): PortalState => ({
+    id: 'portal_pq_exit',
+    x: Math.floor(w / 2),
+    y: h - 2,
+    label: 'Return to Frontier Bastion',
+    targetZoneId: 'frontier_outpost',
+    targetX: 17,
+    targetY: 14,
+    rect: { minX: Math.floor(w / 2) - 1.1, maxX: Math.floor(w / 2) + 1.1, minY: h - 1.9, maxY: h - 0.9 },
+    edge: 'south',
+    style: 'path'
+  });
+
+  // Stage 0: Outer Siege Barricade (1/6) — Kill Count Breach
+  if (stageIndex === 0) {
+    const w = 24;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'path', 'wall');
+    paintRect(tiles, 10, 1, 13, 14, 'stone');
+    paintRect(tiles, 3, 4, 8, 11, 'stone');
+    paintRect(tiles, 15, 4, 20, 11, 'stone');
+    tiles[6][6] = 'wall';
+    tiles[6][17] = 'wall';
+    tiles[11][6] = 'wall';
+    tiles[11][17] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Outer Siege Barricade (1/6)',
+        subtitle: 'Ironfang Warfront PQ • Stage 1 Breach',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 12,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: [
+          makeExitPortal(w, h),
+          ...(nextZoneId
+            ? [makeNorthPortal(12, nextZoneId, 12, 13, 'Defeat 10 Ironfang Barricade Defenders to breach the North Gate!')]
+            : [])
+        ],
+        obelisks: []
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 1: Munitions Cache Yard (2/6) — Search 8 Supply Crates (5 Siege Detonators, 3 Rigged Traps)
+  if (stageIndex === 1) {
+    const w = 24;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'stone', 'wall');
+    paintRect(tiles, 10, 1, 13, 14, 'path');
+    paintRect(tiles, 2, 2, 8, 6, 'path');
+    paintRect(tiles, 15, 2, 21, 6, 'path');
+    paintRect(tiles, 2, 8, 8, 13, 'path');
+    paintRect(tiles, 15, 8, 21, 13, 'path');
+    tiles[4][9] = 'wall';
+    tiles[5][9] = 'wall';
+    tiles[4][14] = 'wall';
+    tiles[5][14] = 'wall';
+    tiles[10][9] = 'wall';
+    tiles[11][9] = 'wall';
+    tiles[10][14] = 'wall';
+    tiles[11][14] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Munitions Cache Yard (2/6)',
+        subtitle: 'Ironfang Warfront PQ • Stage 2 Sabotage',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 12,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(12, nextZoneId, 13, 13, 'Recover 5 Siege Detonators from the Ironfang Supply Crates!')]
+          : [],
+        obelisks: [
+          { id: 'reliquary_1', x: 4, y: 4, activated: false, label: 'Munitions Crate #1', kind: 'reliquary', badge: '1' },
+          { id: 'reliquary_2', x: 7, y: 4, activated: false, label: 'Munitions Crate #2', kind: 'reliquary', badge: '2' },
+          { id: 'reliquary_3', x: 16, y: 4, activated: false, label: 'Munitions Crate #3', kind: 'reliquary', badge: '3' },
+          { id: 'reliquary_4', x: 19, y: 4, activated: false, label: 'Munitions Crate #4', kind: 'reliquary', badge: '4' },
+          { id: 'reliquary_5', x: 4, y: 10, activated: false, label: 'Munitions Crate #5', kind: 'reliquary', badge: '5' },
+          { id: 'reliquary_6', x: 7, y: 10, activated: false, label: 'Munitions Crate #6', kind: 'reliquary', badge: '6' },
+          { id: 'reliquary_7', x: 16, y: 10, activated: false, label: 'Munitions Crate #7', kind: 'reliquary', badge: '7' },
+          { id: 'reliquary_8', x: 19, y: 10, activated: false, label: 'Munitions Crate #8', kind: 'reliquary', badge: '8' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 2: Siege Engine Foundry (3/6) — Miniboss Siege-Captain Grak + Twin Ironfang Shield Pylons
+  if (stageIndex === 2) {
+    const w = 26;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'stone', 'wall');
+    paintRect(tiles, 10, 1, 15, 14, 'path');
+    paintRect(tiles, 3, 4, 22, 11, 'floor_crypt');
+    paintRect(tiles, 10, 3, 15, 11, 'stone');
+    tiles[5][7] = 'wall';
+    tiles[5][18] = 'wall';
+    tiles[11][7] = 'wall';
+    tiles[11][18] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Siege Engine Foundry (3/6)',
+        subtitle: 'Ironfang Warfront PQ • Stage 3 Miniboss',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 13, 13, 'Shatter the Shield Pylons & defeat Siege-Captain Grak!')]
+          : [],
+        obelisks: [
+          { id: 'pylon_west', x: 4, y: 6, activated: false, label: 'West Shield Pylon', kind: 'pylon', badge: 'W' },
+          { id: 'pylon_east', x: 21, y: 6, activated: false, label: 'East Shield Pylon', kind: 'pylon', badge: 'E' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 3: War-Horn Ramparts (4/6) — Silence 3 Goblin War-Beacons while fighting off Shaman reinforcements
+  if (stageIndex === 3) {
+    const w = 26;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'path', 'wall');
+    paintRect(tiles, 11, 1, 14, 14, 'stone');
+    paintRect(tiles, 3, 4, 22, 10, 'stone');
+    tiles[6][8] = 'wall';
+    tiles[6][17] = 'wall';
+    tiles[11][8] = 'wall';
+    tiles[11][17] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'War-Horn Ramparts (4/6)',
+        subtitle: 'Ironfang Warfront PQ • Stage 4 Signal Disruption',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 14, 14, 'Silence all 3 Ironfang War-Beacons to breach the Warlord’s Hall!')]
+          : [],
+        obelisks: [
+          { id: 'war_beacon_west', x: 4, y: 6, activated: false, label: 'West War-Beacon', kind: 'obelisk', badge: 'I' },
+          { id: 'war_beacon_north', x: 13, y: 4, activated: false, label: 'North War-Beacon', kind: 'obelisk', badge: 'II' },
+          { id: 'war_beacon_east', x: 21, y: 6, activated: false, label: 'East War-Beacon', kind: 'obelisk', badge: 'III' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 4: Warlord's Bastion Hall (5/6) — Final Boss Overlord Vragh, Siege-Master of Ironfang
+  if (stageIndex === 4) {
+    const w = 28;
+    const h = 18;
+    const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+    paintRect(tiles, 11, 1, 16, 16, 'stone');
+    paintRect(tiles, 4, 4, 23, 13, 'floor_sanctum');
+    paintRect(tiles, 9, 5, 18, 12, 'stone');
+    tiles[6][6] = 'wall';
+    tiles[6][21] = 'wall';
+    tiles[12][6] = 'wall';
+    tiles[12][21] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: "Warlord's Bastion Hall (5/6)",
+        subtitle: 'Ironfang Warfront PQ • Final Boss Arena',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 14,
+        spawnY: 14,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [
+              makeNorthPortal(
+                14,
+                nextZoneId,
+                12,
+                13,
+                'Vanquish Overlord Vragh to unlock the 45s Ironfang Spoils Vault!',
+                'Enter Ironfang Spoils Vault (Bonus!)'
+              )
+            ]
+          : [],
+        obelisks: []
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 5: Ironfang Spoils Vault (6/6) — 45s Bonus Treasure Room (10 Golden War-Chests!)
+  const w = 24;
+  const h = 16;
+  const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+  paintRect(tiles, 10, 2, 13, 14, 'bridge');
+  paintRect(tiles, 3, 3, 20, 12, 'stone');
+  paintRect(tiles, 10, 2, 13, 14, 'bridge');
+  return {
+    map: {
+      id: zoneId,
+      name: 'Ironfang Spoils Vault (6/6)',
+      subtitle: 'Ironfang Warfront PQ • 45s Bonus Vault',
       width: w,
       height: h,
       isSafeZone: true,

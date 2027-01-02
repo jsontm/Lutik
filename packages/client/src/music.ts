@@ -1573,6 +1573,8 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (
     z === 'valenhold' ||
     z.startsWith('valenhold_') ||
+    z === 'frontier_outpost' ||
+    z.startsWith('frontier_outpost_') ||
     z.startsWith('guild_hall_') ||
     z.includes('town') ||
     z.includes('haven')
@@ -1585,6 +1587,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     z === 'briarwood_thicket' ||
     z === 'blightwood_glade' ||
     z === 'goblin_outpost' ||
+    z === 'ironfang_timberlands' ||
     z.includes('briar') ||
     z.includes('blight') ||
     z.includes('outpost')
@@ -1603,8 +1606,8 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || z.includes('desert') || z.includes('sand') || z.includes('dune') || z.includes('mirage') || z.includes('oasis')) {
     return 'desert';
   }
-  if (z === 'ironpeak' || z === 'ironpeak_depths' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
-  if (z === 'ruins' || z === 'ashen_citadel') {
+  if (z === 'ironpeak' || z === 'ironpeak_depths' || z === 'lair_ironfang_mine' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
+  if (z === 'ruins' || z === 'ashen_citadel' || z === 'ironfang_fortress') {
     return 'ruins';
   }
   if (z === 'obsidian_caldera' || z === 'caldera_core' || z.includes('caldera') || z.includes('crucible') || z.includes('ash')) {
@@ -1612,9 +1615,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   }
   if (z === 'lair_prospector_shaft') return 'ironpeak';
   if (z === 'lair_whisper_hollow') return 'whisperwood';
-  if (z === 'lair_spider_hollow' || z === 'lair_blight_burrow') return 'briarwood';
+  if (z === 'lair_spider_hollow' || z === 'lair_blight_burrow' || z === 'lair_goblin_war_tunnel') return 'briarwood';
+  if (z === 'lair_bone_reliquary') return 'sunken_sanctum';
   if (z.startsWith('lair_')) return 'dungeon';
-  if (z === 'sunken_catacombs' || z.includes('sunken')) return 'sunken_sanctum';
+  if (z === 'sunken_catacombs' || z === 'bonechill_barrows' || z.includes('sunken') || z.includes('barrow')) return 'sunken_sanctum';
   if (z.startsWith('rift') || z.includes('rift')) return 'rift';
   if (z.startsWith('pq') || z.includes('crypt') || z.includes('vault') || z.includes('catacomb') || z.includes('dungeon')) return 'dungeon';
   return 'meadows';

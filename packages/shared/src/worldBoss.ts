@@ -40,6 +40,27 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     signatureDropIds: ['briarstalker_jerkin', 'emerald_band', 'signet_of_lutik']
   },
   {
+    templateId: 'wb_goblin_warlord',
+    name: 'Warlord Krag, Ironfang Sovereign',
+    title: 'Ironfang Siege Overlord',
+    zoneId: 'ironfang_fortress',
+    zoneName: 'Ironfang Fortress',
+    spawnX: 19,
+    spawnY: 13,
+    level: 36,
+    accentColor: '#fb7185',
+    rewardGold: 680,
+    rewardXp: 8800,
+    signatureMountId: 'arena_charger',
+    signatureDropIds: [
+      'warlord_ironfang_core',
+      'warlord_ironfang_crown',
+      'warlord_ironfang_warplate',
+      'warlord_ironfang_mantle',
+      'warlord_ironfang_signet'
+    ]
+  },
+  {
     templateId: 'wb_ember_titan',
     name: 'Emberforged Titan',
     title: 'Colossus of the Ashen Rift',

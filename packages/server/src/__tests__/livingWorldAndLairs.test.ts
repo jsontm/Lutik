@@ -58,9 +58,9 @@ describe('Living World Overhaul — Natural Borders, Mixed Choppable Trees, 7 Mi
     expect(TUTORIAL_ISLAND_BLUEPRINT.map.tiles[0][0]).toBe('water');
   });
 
-  it('validates all 7 enterable micro-lairs for reachable entrances, walkable interiors, zero bounce-back, and modest resource balance', () => {
+  it('validates all 10 enterable micro-lairs (7 Era 1 + 3 Era 2) for reachable entrances, walkable interiors, zero bounce-back, and modest resource balance', () => {
     const lairEntries = Object.entries(LAIR_BLUEPRINTS);
-    expect(lairEntries.length).toBe(7);
+    expect(lairEntries.length).toBe(10);
 
     for (const [lairId, lairBp] of lairEntries) {
       const parentId = LAIR_PARENT_ZONE[lairId];

@@ -217,6 +217,7 @@ import {
 import { hash2d } from './pixelArt';
 import {
   BRIARWOOD_BUILDINGS,
+  FRONTIER_OUTPOST_BUILDINGS,
   INTERIOR_PROPS,
   MEADOWS_BUILDINGS,
   MIRRORLAKE_BUILDINGS,
@@ -4663,20 +4664,22 @@ export class WorldRenderer {
       }
     }
 
-    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse, Meadows Old Mill, Briarwood Chapel & Starfall Outposts
+    // Medieval Valenhold Village Cottages, Frontier Bastion Garrison, Mirrorlake Boathouse, Meadows Old Mill, Briarwood Chapel & Starfall Outposts
     const zoneBuildings = isValenhold
       ? VALENHOLD_BUILDINGS
-      : this.map.id === 'mirrorlake'
-        ? MIRRORLAKE_BUILDINGS
-        : this.map.id === 'meadows'
-          ? MEADOWS_BUILDINGS
-          : this.map.id === 'briarwood_thicket'
-            ? BRIARWOOD_BUILDINGS
-            : this.map.id === 'tutorial_island'
-              ? STARFALL_LANDING_BUILDINGS
-              : this.map.id === 'tutorial_harbor'
-                ? STARFALL_HARBOR_BUILDINGS
-                : [];
+      : this.map.id === 'frontier_outpost'
+        ? FRONTIER_OUTPOST_BUILDINGS
+        : this.map.id === 'mirrorlake'
+          ? MIRRORLAKE_BUILDINGS
+          : this.map.id === 'meadows'
+            ? MEADOWS_BUILDINGS
+            : this.map.id === 'briarwood_thicket'
+              ? BRIARWOOD_BUILDINGS
+              : this.map.id === 'tutorial_island'
+                ? STARFALL_LANDING_BUILDINGS
+                : this.map.id === 'tutorial_harbor'
+                  ? STARFALL_HARBOR_BUILDINGS
+                  : [];
     if (zoneBuildings.length > 0) {
       const eavePadTiles = BUILDING_EAVE_PAD_TILES;
       for (const b of zoneBuildings) {
@@ -15663,6 +15666,7 @@ export class WorldRenderer {
     //    (In bright daytime, highlight the forge, wizard tower & sanctuary; full town window glow blooms at dusk/night!)
     if (
       this.map.id === 'valenhold' ||
+      this.map.id === 'frontier_outpost' ||
       this.map.id === 'mirrorlake' ||
       this.map.id === 'meadows' ||
       this.map.id === 'briarwood_thicket' ||
@@ -15672,15 +15676,17 @@ export class WorldRenderer {
       const litBuildings =
         this.map.id === 'valenhold'
           ? VALENHOLD_BUILDINGS
-          : this.map.id === 'mirrorlake'
-            ? MIRRORLAKE_BUILDINGS
-            : this.map.id === 'meadows'
-              ? MEADOWS_BUILDINGS
-              : this.map.id === 'briarwood_thicket'
-                ? BRIARWOOD_BUILDINGS
-                : this.map.id === 'tutorial_island'
-                  ? STARFALL_LANDING_BUILDINGS
-                  : STARFALL_HARBOR_BUILDINGS;
+          : this.map.id === 'frontier_outpost'
+            ? FRONTIER_OUTPOST_BUILDINGS
+            : this.map.id === 'mirrorlake'
+              ? MIRRORLAKE_BUILDINGS
+              : this.map.id === 'meadows'
+                ? MEADOWS_BUILDINGS
+                : this.map.id === 'briarwood_thicket'
+                  ? BRIARWOOD_BUILDINGS
+                  : this.map.id === 'tutorial_island'
+                    ? STARFALL_LANDING_BUILDINGS
+                    : STARFALL_HARBOR_BUILDINGS;
       const bldgAlpha = isDaytimeAccent ? 0.14 : Math.max(0.20, nightW * 0.48);
       for (const b of litBuildings) {
         const isForge = b.kind === 'cottage_forge';
@@ -18499,13 +18505,13 @@ export class WorldRenderer {
       if (isTutorialZoneId(id)) {
         return { colors: ['#fef08a', '#e0f2fe', '#fbcfe8'], vx: 15, vy: 10, count: 22, glow: true, shape: 'petal' };
       }
-      if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
+      if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost' || id === 'frontier_outpost') {
         return { colors: ['#fef08a', '#fffbeb', '#bbf7d0'], vx: 16, vy: 8, count: 24, glow: true, shape: 'pollen' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals') {
         return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
-      if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade') {
+      if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade' || id === 'ironfang_timberlands') {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'mote' };
       }
       if (id === 'obsidian_caldera' || id === 'caldera_core') {
@@ -19640,6 +19646,8 @@ export class WorldRenderer {
     if (
       id === 'ruins' ||
       id === 'sunken_catacombs' ||
+      id === 'bonechill_barrows' ||
+      id === 'ironfang_fortress' ||
       id === 'ashen_citadel' ||
       id.startsWith('pq_') ||
       id.startsWith('rift_') ||
@@ -19962,21 +19970,25 @@ export class WorldRenderer {
       isTutorialZoneId(this.map.id) ||
       this.map.id === 'briarwood_thicket' ||
       this.map.id === 'blightwood_glade' ||
-      this.map.id === 'goblin_outpost';
+      this.map.id === 'goblin_outpost' ||
+      this.map.id === 'frontier_outpost' ||
+      this.map.id === 'ironfang_timberlands';
 
     const zoneBuildings = isValenhold
       ? VALENHOLD_BUILDINGS
-      : this.map.id === 'mirrorlake'
-        ? MIRRORLAKE_BUILDINGS
-        : this.map.id === 'meadows'
-          ? MEADOWS_BUILDINGS
-          : this.map.id === 'briarwood_thicket'
-            ? BRIARWOOD_BUILDINGS
-            : this.map.id === 'tutorial_island'
-              ? STARFALL_LANDING_BUILDINGS
-              : this.map.id === 'tutorial_harbor'
-                ? STARFALL_HARBOR_BUILDINGS
-                : [];
+      : this.map.id === 'frontier_outpost'
+        ? FRONTIER_OUTPOST_BUILDINGS
+        : this.map.id === 'mirrorlake'
+          ? MIRRORLAKE_BUILDINGS
+          : this.map.id === 'meadows'
+            ? MEADOWS_BUILDINGS
+            : this.map.id === 'briarwood_thicket'
+              ? BRIARWOOD_BUILDINGS
+              : this.map.id === 'tutorial_island'
+                ? STARFALL_LANDING_BUILDINGS
+                : this.map.id === 'tutorial_harbor'
+                  ? STARFALL_HARBOR_BUILDINGS
+                  : [];
     const buildingBaseSet = new Set<string>();
     const buildingApronSet = new Set<string>();
     const steppingStoneWalkBuildings: typeof zoneBuildings = [];
