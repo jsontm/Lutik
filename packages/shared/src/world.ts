@@ -684,6 +684,8 @@ interface ServerProjectile extends ProjectileState {
   burstOnHitColor?: string;
   burstOnHitMultiplier?: number;
   onHitShield?: number;
+  /** Shared per-cast hit counter across fan_shot arrows so point-blank volleys diminish follow-up hits on the same target. */
+  volleyHitCounts?: Map<string, number>;
 }
 
 interface PqStageRuntime {
@@ -3976,9 +3978,11 @@ export class GameWorld {
         }
       }
 
-      // Paladin Purify — Rebuke holy knockback shockwave!
-      if (spell.id === 'paladin_aegis_consecration' && hasMutator(sp.state, 'pld_mut_purify_rebuke')) {
-        const rebukeRadius = 3.0 + stats.aoeRadiusBonus;
+      // Paladin Purify — Baseline radiant consecration pulse (125% ATK) upgraded by Rebuke rune (205% ATK + knockback)!
+      if (spell.id === 'paladin_aegis_consecration') {
+        const hasRebuke = hasMutator(sp.state, 'pld_mut_purify_rebuke');
+        const rebukeRadius = (hasRebuke ? 3.1 : 2.8) + stats.aoeRadiusBonus;
+        const rebukeMult = hasRebuke ? 2.05 : 1.25;
         this.emitEffect(zone.id, {
           kind: 'aoe',
           fromX: sp.state.x,
@@ -3986,7 +3990,7 @@ export class GameWorld {
           toX: sp.state.x,
           toY: sp.state.y,
           radius: rebukeRadius,
-          text: 'HOLY REBUKE!',
+          text: hasRebuke ? 'HOLY REBUKE!' : 'CONSECRATE!',
           color: '#fef08a',
           sourcePlayerId: sp.state.id,
           actionKind: utilAction?.kind,
@@ -3998,8 +4002,8 @@ export class GameWorld {
           if (mon.hp <= 0) continue;
           const dist = Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y);
           if (dist <= rebukeRadius + (mon.isBoss ? 0.5 : 0.25)) {
-            this.applyDamageToMonster(sp, zone, mon, 1.7, 0, '#fef08a', nowMs, false, true, false, spell.id);
-            if (mon.hp > 0 && !mon.isBoss && !mon.isTrainingDummy) {
+            this.applyDamageToMonster(sp, zone, mon, rebukeMult, 8, '#fef08a', nowMs, false, true, false, spell.id);
+            if (hasRebuke && mon.hp > 0 && !mon.isBoss && !mon.isTrainingDummy) {
               const nx = (mon.x - sp.state.x) / Math.max(0.01, dist);
               const ny = (mon.y - sp.state.y) / Math.max(0.01, dist);
               const targetX = mon.x + nx * 1.4;
@@ -4339,11 +4343,12 @@ export class GameWorld {
         }
         if (hasMutator(sp.state, 'wz_mut_well_nova')) pulseDmgMult = 1.45;
       } else if (spell.id === 'paladin_divine_aegis') {
+        pulseDmgMult = 1.15;
         if (hasMutator(sp.state, 'pld_mut_aegis_bastion')) {
           extraRadius += 0.9;
           extraShield += 60;
         }
-        if (hasMutator(sp.state, 'pld_mut_aegis_wrath')) pulseDmgMult = 1.8;
+        if (hasMutator(sp.state, 'pld_mut_aegis_wrath')) pulseDmgMult = 2.15;
       }
 
       if (spell.shieldAmount || extraShield > 0) {
@@ -4661,11 +4666,16 @@ export class GameWorld {
           effectiveExtraCrit += 25;
         }
         if (hasMutator(sp.state, 'snp_mut_deadeye_burst')) {
-          burstOnHitRadius = 2.0 + stats.aoeRadiusBonus;
+          burstOnHitRadius = 2.3 + stats.aoeRadiusBonus;
           burstOnHitColor = '#bef264';
-          burstOnHitMultiplier = effectivePower * 0.55;
+          burstOnHitMultiplier = effectivePower * 0.68;
         }
       } else if (spell.id === 'sniper_marked_barrage') {
+        // Baseline 2.1-tile shrapnel burst gives Marksman reliable Trial/Warfront pack clear while preserving full primary-target hit!
+        explodeAoeRadius = undefined;
+        burstOnHitRadius = (spell.aoeRadius > 0 ? spell.aoeRadius : 2.1) + stats.aoeRadiusBonus;
+        burstOnHitColor = '#d9f99d';
+        burstOnHitMultiplier = effectivePower * 0.65;
         if (hasMutator(sp.state, 'snp_mut_mark_pierce')) {
           pierce = true;
           maxRange += 1.6;
@@ -4745,6 +4755,7 @@ export class GameWorld {
       const baseAngle = Math.atan2(aimY, aimX);
       const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
       const speed = (spell.projectileSpeed ?? 14) * weightyProjMult;
+      const volleyHitCounts = new Map<string, number>();
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
         const ang = baseAngle + frac * spreadRad;
@@ -4767,7 +4778,8 @@ export class GameWorld {
           extraCrit: effectiveExtraCrit,
           attackPower: 0,
           pierce,
-          sourceSpellId: spell.id
+          sourceSpellId: spell.id,
+          volleyHitCounts
         });
       }
       return;
@@ -4809,7 +4821,7 @@ export class GameWorld {
           effectiveExtraCrit += 15;
         }
         if (hasMutator(sp.state, 'pyro_mut_meteor_refund')) {
-          effectivePower *= 1.25;
+          effectivePower *= 1.12;
           sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 22);
         }
       } else if (spell.id === 'pyro_cinder_nova') {
@@ -4821,7 +4833,7 @@ export class GameWorld {
           if (sp.state.spellCooldowns.pyro_inferno_meteor) {
             sp.state.spellCooldowns.pyro_inferno_meteor = Math.max(
               nowMs,
-              sp.state.spellCooldowns.pyro_inferno_meteor - 2000
+              sp.state.spellCooldowns.pyro_inferno_meteor - 1200
             );
           }
         }
@@ -5173,6 +5185,12 @@ export class GameWorld {
     }
     if (sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.25;
+    }
+    if (sourceSpellId === 'pyro_cinder_nova' && (mon.burningUntil ?? 0) > nowMs) {
+      aspectDmgMult *= 1.12;
+    }
+    if (sourceSpellId === 'sniper_deadeye_shot' && (mon.exposedUntil ?? 0) > nowMs) {
+      aspectDmgMult *= 1.10;
     }
     if (mon.isBoss || mon.isElite || mon.isSuperior) {
       const slayerBossBonus = computePlayerStats(sp.state, nowMs).skillMilestones.bossDamageBonusPct;
@@ -5567,6 +5585,69 @@ export class GameWorld {
             }
           }
         }
+      } else if (comboReady && sourceSpellId === 'pyro_cinder_nova' && (mon.burningUntil ?? 0) > nowMs) {
+        // Combo 1c: Cinder Nova + Burning -> SOLAR COMBUSTION! (Matches Cryo Ice Shatter solo/AoE tempo!)
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        const combDmg = Math.max(20, Math.round(roll.damage * 0.24));
+        mon.hp = Math.max(0, mon.hp - combDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, combDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          radius: 2.3,
+          value: combDmg,
+          text: `SOLAR COMBUSTION! -${combDmg}`,
+          color: '#fb923c',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Solar Combustion',
+          timestamp: nowMs
+        });
+        const emberSplash = Math.max(10, Math.round(combDmg * 0.55));
+        for (const other of zone.monsters.values()) {
+          if (other.id === mon.id || other.hp <= 0 || other.isTrainingDummy) continue;
+          if (Math.hypot(other.x - mon.x, other.y - mon.y) <= 2.3) {
+            other.hp = Math.max(0, other.hp - emberSplash);
+            other.burningUntil = Math.max(other.burningUntil ?? 0, nowMs + 4500);
+            this.emitEffect(zone.id, {
+              kind: 'damage',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: other.x,
+              toY: other.y,
+              value: emberSplash,
+              text: `${emberSplash}`,
+              color: '#fb923c',
+              sourcePlayerId: sp.state.id,
+              sourceLabel: 'Solar Combustion',
+              timestamp: nowMs
+            });
+            if (other.hp <= 0) this.handleMonsterDeath(sp, zone, other, nowMs);
+          }
+        }
+      } else if (comboReady && sourceSpellId === 'sniper_deadeye_shot' && (mon.exposedUntil ?? 0) > nowMs) {
+        // Combo 2b: Deadeye Snipe + Exposed (Hunter's Mark) -> DEADEYE HEADSHOT!
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        const headDmg = Math.max(22, Math.round(roll.damage * 0.24));
+        mon.hp = Math.max(0, mon.hp - headDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, headDmg);
+        this.emitEffect(zone.id, {
+          kind: 'damage',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          value: headDmg,
+          text: `HEADSHOT! -${headDmg}`,
+          color: '#bef264',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Deadeye Headshot',
+          timestamp: nowMs
+        });
       } else if (comboReady && (isFire || isArrowBurst) && (mon.bleedingUntil ?? 0) > nowMs) {
         // Combo 2: Bleed + Fire/Arrow -> HEMORRHAGE BURST!
         triggeredCombo = true;
@@ -5685,10 +5766,11 @@ export class GameWorld {
 
       // Apply elemental/bleed primers when not consumed by a detonation on this hit
       if (!triggeredCombo && mon.hp > 0) {
+        const dotBase = roll.isCrit ? Math.round(roll.damage / 1.75) : roll.damage;
         if (isFire) {
           mon.burningUntil = Math.max(mon.burningUntil ?? 0, nowMs + 6000);
           mon.burnSourcePlayerId = sp.state.id;
-          mon.burnDamage = Math.max(mon.burnDamage ?? 0, Math.max(6, Math.round(roll.damage * 0.14)));
+          mon.burnDamage = Math.max(mon.burnDamage ?? 0, Math.max(6, Math.round(dotBase * 0.12)));
         }
         if (isFrost) {
           mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 6000);
@@ -5696,14 +5778,14 @@ export class GameWorld {
         if (isPoison) {
           mon.poisonedUntil = Math.max(mon.poisonedUntil ?? 0, nowMs + 7000);
           mon.poisonSourcePlayerId = sp.state.id;
-          mon.poisonDamage = Math.max(mon.poisonDamage ?? 0, Math.max(6, Math.round(roll.damage * 0.12)));
+          mon.poisonDamage = Math.max(mon.poisonDamage ?? 0, Math.max(6, Math.round(dotBase * 0.12)));
         }
         if (isBleed) {
           const bleedDur =
             sourceSpellId === 'berserker_crimson_rend' && hasMutator(sp.state, 'bsk_mut_rend_artery') ? 9000 : 6000;
           mon.bleedingUntil = Math.max(mon.bleedingUntil ?? 0, nowMs + bleedDur);
           mon.bleedSourcePlayerId = sp.state.id;
-          mon.bleedDamage = Math.max(mon.bleedDamage ?? 0, Math.max(7, Math.round(roll.damage * 0.14)));
+          mon.bleedDamage = Math.max(mon.bleedDamage ?? 0, Math.max(7, Math.round(dotBase * 0.14)));
         }
       }
     }
@@ -22398,6 +22480,9 @@ export class GameWorld {
         if (Math.hypot(proj.x - mon.x, proj.y - mon.y) <= hitDist) {
           proj.hitIds.add(mon.id);
           if (proj.burstOnHitRadius) {
+            if (ownerSp.manualAimActive) {
+              ownerSp.state.targetId = mon.id;
+            }
             const bRadius = proj.burstOnHitRadius;
             const bColor = proj.burstOnHitColor ?? proj.color;
             const bMult = proj.burstOnHitMultiplier ?? proj.powerMultiplier;
@@ -22417,11 +22502,12 @@ export class GameWorld {
             for (const other of zone.monsters.values()) {
               if (other.hp <= 0) continue;
               if (Math.hypot(other.x - mon.x, other.y - mon.y) <= bRadius + (other.isBoss ? 0.5 : 0.25)) {
+                const hitMult = other.id === mon.id ? Math.max(proj.powerMultiplier, bMult) : bMult;
                 this.applyDamageToMonster(
                   ownerSp,
                   zone,
                   other,
-                  bMult,
+                  hitMult,
                   proj.extraCrit,
                   bColor,
                   nowMs,
@@ -22446,11 +22532,18 @@ export class GameWorld {
           if (ownerSp.manualAimActive) {
             ownerSp.state.targetId = mon.id;
           }
+          let effectiveProjMult = proj.powerMultiplier;
+          if (proj.volleyHitCounts) {
+            const priorHits = proj.volleyHitCounts.get(mon.id) ?? 0;
+            proj.volleyHitCounts.set(mon.id, priorHits + 1);
+            if (priorHits === 1) effectiveProjMult *= 0.35;
+            else if (priorHits >= 2) effectiveProjMult *= 0.15;
+          }
           const dealt = this.applyDamageToMonster(
             ownerSp,
             zone,
             mon,
-            proj.powerMultiplier,
+            effectiveProjMult,
             proj.extraCrit,
             proj.color,
             nowMs,
@@ -23201,6 +23294,9 @@ export class GameWorld {
         const burnActive = (mon.burningUntil ?? 0) > nowMs;
         const poisonActive = (mon.poisonedUntil ?? 0) > nowMs;
         const bleedActive = (mon.bleedingUntil ?? 0) > nowMs;
+        if (!burnActive && mon.burnDamage) mon.burnDamage = 0;
+        if (!poisonActive && mon.poisonDamage) mon.poisonDamage = 0;
+        if (!bleedActive && mon.bleedDamage) mon.bleedDamage = 0;
         if ((burnActive || poisonActive || bleedActive) && nowMs - (mon.lastStatusDotAt ?? 0) >= 1000) {
           mon.lastStatusDotAt = nowMs;
           let dotKiller: ServerPlayer | undefined;
