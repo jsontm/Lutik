@@ -119,6 +119,7 @@ import {
   createBelfryStageMap,
   createPqMapTemplate,
   createWarfrontStageMap,
+  createAshenRaidStageMap,
   distanceToPortal,
   findBestResourceGatherSpot,
   getResourceNodeCollider,
@@ -5201,9 +5202,11 @@ export class GameWorld {
     if (sourceSpellId && sp.state.classId === 'wizard' && (sp.starlightEmpoweredUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.1;
     }
-    // Multi-Zone PQ Stage 3: Miniboss Twin Shield Pylons absorb 60% damage until shattered
+    // Multi-Zone PQ / Raid Stage 3: Miniboss Twin Shield Pylons absorb 60% damage until shattered
     if (
-      (mon.templateId === 'brass_automaton_captain' || mon.templateId === 'ironfang_siege_captain') &&
+      (mon.templateId === 'brass_automaton_captain' ||
+        mon.templateId === 'ironfang_siege_captain' ||
+        mon.templateId === 'raid_crucible_warden') &&
       zone.pq?.isMultiZone &&
       zone.obelisks.some((o) => o.kind === 'pylon' && !o.activated)
     ) {
@@ -6671,8 +6674,21 @@ export class GameWorld {
       zone.id.startsWith('lair_goblin_') ||
       zone.id.startsWith('lair_ironfang_') ||
       zone.id.startsWith('lair_bone_');
+    const isAshenEra3Zone =
+      zone.id === 'ruins' ||
+      zone.id === 'vanguard_camp' ||
+      zone.id === 'cinder_flats' ||
+      zone.id === 'foundry_approach' ||
+      zone.id === 'slag_trenches' ||
+      zone.id === 'ashen_citadel' ||
+      zone.id === 'lair_cinder_vault' ||
+      zone.id === 'lair_slag_kiln' ||
+      zone.id === 'lair_ash_reliquary' ||
+      zone.id.startsWith('pq_ashen_citadel_raid');
     const goblinOutpostGoldMult =
       isFrontierEra2Zone && hasDiaryPerk(killer.state, 'goblin_outpost_plunder') ? 1.1 : 1;
+    const ruinsVanguardGoldMult =
+      isAshenEra3Zone && hasDiaryPerk(killer.state, 'ruins_vanguard_grit') ? 1.1 : 1;
     const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
     const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
     const fortressBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'ironfang_fortress_conqueror') ? 1.1 : 1;
@@ -6691,6 +6707,7 @@ export class GameWorld {
         catacombsGoldMult *
         frontierBastionGoldMult *
         goblinOutpostGoldMult *
+        ruinsVanguardGoldMult *
         combatEventLootMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
@@ -6832,7 +6849,9 @@ export class GameWorld {
             }
           } else if (
             stage.kind === 'defeat_miniboss' &&
-            (mon.templateId === 'brass_automaton_captain' || mon.templateId === 'ironfang_siege_captain')
+            (mon.templateId === 'brass_automaton_captain' ||
+              mon.templateId === 'ironfang_siege_captain' ||
+              mon.templateId === 'raid_crucible_warden')
           ) {
             sr.progress = 1;
             this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
@@ -6937,8 +6956,12 @@ export class GameWorld {
     const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
     const frostSlayerMult = hasDiaryPerk(killer.state, 'frostpeak_crit_mastery') ? 1.15 : 1;
     const timberlandsSlayerMult = hasDiaryPerk(killer.state, 'timberlands_wild_harvest') ? 1.1 : 1;
+    const trenchSlayerMult = hasDiaryPerk(killer.state, 'trench_siege_resolve') ? 1.12 : 1;
     const slayerXp = this.scaleSkillXp(
-      Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult * timberlandsSlayerMult)),
+      Math.max(
+        1,
+        Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult * timberlandsSlayerMult * trenchSlayerMult)
+      ),
       killer.state
     );
     const slayerLeveled = this.awardSkillXp(killer.state.skills.slayer, slayerXp);
@@ -12451,11 +12474,12 @@ export class GameWorld {
       const stage = zone.pq.def.stages[zone.pqStageIdx];
       if (!sr || !stage) return;
 
-      // Stage 2: Reliquary Caskets / Munitions Crates (5 Passes/Detonators, 3 Trapped Ambushes)
+      // Stage 2: Reliquary Caskets / Munitions Crates / Cinder Reliquaries (5 Keys/Passes/Detonators, 3 Traps)
       if (stage.kind === 'search_reliquaries' && obelisk.kind === 'reliquary') {
         if (obelisk.activated || sr.cleared) return;
         obelisk.activated = true;
         const isWarfront = zone.pq.def.id === 'ironfang_warfront';
+        const isAshenRaid = zone.pq.def.id === 'ashen_citadel_raid';
         const outcome = sr.reliquaryRewards?.[obelisk.id] ?? 'pass';
         if (outcome === 'pass') {
           obelisk.stateTag = 'correct';
@@ -12466,17 +12490,21 @@ export class GameWorld {
             fromY: obelisk.y,
             toX: sp.state.x,
             toY: sp.state.y,
-            text: isWarfront
-              ? `DETONATOR FOUND! (${sr.progress}/${stage.goal})`
-              : `PASS FOUND! (${sr.progress}/${stage.goal})`,
+            text: isAshenRaid
+              ? `IGNIS SEAL FOUND! (${sr.progress}/${stage.goal})`
+              : isWarfront
+                ? `DETONATOR FOUND! (${sr.progress}/${stage.goal})`
+                : `PASS FOUND! (${sr.progress}/${stage.goal})`,
             color: '#fde047',
             timestamp: nowMs
           });
           this.broadcastZoneToast(
             zone.id,
-            isWarfront
-              ? `✦ ${sp.state.name} raided ${obelisk.label} and recovered a Siege Detonator (${sr.progress}/${stage.goal})!`
-              : `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
+            isAshenRaid
+              ? `✦ ${sp.state.name} cracked ${obelisk.label} and claimed an Ignis Seal Key (${sr.progress}/${stage.goal})!`
+              : isWarfront
+                ? `✦ ${sp.state.name} raided ${obelisk.label} and recovered a Siege Detonator (${sr.progress}/${stage.goal})!`
+                : `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
             'success'
           );
           if (sr.progress >= stage.goal) {
@@ -12485,7 +12513,7 @@ export class GameWorld {
         } else {
           obelisk.stateTag = 'wrong';
           const hpScale = getGroupHpMultiplier(zone.pq.participantCount);
-          const ambushTpl = isWarfront ? 'warfront_sapper' : 'belfry_specter';
+          const ambushTpl = isAshenRaid ? 'cinder_pyromancer' : isWarfront ? 'warfront_sapper' : 'belfry_specter';
           const s1 = this.spawnMonsterInZone(zone, ambushTpl, Math.max(2, obelisk.x - 1), obelisk.y + 1, { hpScale });
           const s2 = this.spawnMonsterInZone(zone, ambushTpl, Math.min(zone.map.width - 3, obelisk.x + 1), obelisk.y + 1, { hpScale });
           if (s1) this.addMonsterThreat(s1, sp, 50, nowMs, zone);
@@ -12497,27 +12525,30 @@ export class GameWorld {
             toX: obelisk.x,
             toY: obelisk.y,
             radius: 2.0,
-            text: isWarfront ? 'RIGGED TRAP!' : 'MIMIC TRAP!',
-            color: isWarfront ? '#f97316' : '#a855f7',
+            text: isAshenRaid ? 'CHOIR AMBUSH!' : isWarfront ? 'RIGGED TRAP!' : 'MIMIC TRAP!',
+            color: isAshenRaid || isWarfront ? '#f97316' : '#a855f7',
             timestamp: nowMs
           });
           this.broadcastZoneToast(
             zone.id,
-            isWarfront
-              ? `⚠ ${obelisk.label} was rigged! Ironfang Saboteurs ambushed ${sp.state.name}!`
-              : `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
+            isAshenRaid
+              ? `⚠ ${obelisk.label} was trapped! Choir Cinder-Pyromancers ambushed ${sp.state.name}!`
+              : isWarfront
+                ? `⚠ ${obelisk.label} was rigged! Ironfang Saboteurs ambushed ${sp.state.name}!`
+                : `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
             'warning'
           );
         }
         return;
       }
 
-      // Stage 3: Twin Shield / Aegis Pylons (shattering both breaks the miniboss's 60% barrier!)
+      // Stage 3: Twin Shield / Aegis / Crucible Pylons (shattering both breaks the miniboss's 60% barrier!)
       if (stage.kind === 'defeat_miniboss' && obelisk.kind === 'pylon') {
         if (obelisk.activated || sr.cleared) return;
         obelisk.activated = true;
         obelisk.stateTag = 'shattered';
         const isWarfront = zone.pq.def.id === 'ironfang_warfront';
+        const isAshenRaid = zone.pq.def.id === 'ashen_citadel_raid';
         const remaining = zone.obelisks.filter((o) => o.kind === 'pylon' && !o.activated).length;
         this.emitEffect(zone.id, {
           kind: 'aoe',
@@ -12533,13 +12564,19 @@ export class GameWorld {
         if (remaining === 0) {
           for (const mon of zone.monsters.values()) {
             if (
-              (mon.templateId === 'brass_automaton_captain' || mon.templateId === 'ironfang_siege_captain') &&
+              (mon.templateId === 'brass_automaton_captain' ||
+                mon.templateId === 'ironfang_siege_captain' ||
+                mon.templateId === 'raid_crucible_warden') &&
               mon.hp > 0
             ) {
               mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + 4500);
             }
           }
-          const bossLabel = isWarfront ? 'Siege-Captain Grak' : 'Brass Automaton Captain';
+          const bossLabel = isAshenRaid
+            ? 'Crucible Warden Kael-Vorn'
+            : isWarfront
+              ? 'Siege-Captain Grak'
+              : 'Brass Automaton Captain';
           sr.hint = `Shield SHATTERED — burn down ${bossLabel}!`;
           this.broadcastZoneToast(
             zone.id,
@@ -13149,6 +13186,20 @@ export class GameWorld {
       (skillKey === 'mining' || skillKey === 'smithing') && hasDiaryPerk(sp.state, 'citadel_siege_prowess')
         ? 1.1
         : 1;
+    const ashwatchLogisticsMult =
+      (skillKey === 'cooking' || skillKey === 'farming' || skillKey === 'ranching' || skillKey === 'wayfaring') &&
+      hasDiaryPerk(sp.state, 'ashwatch_logistics')
+        ? 1.1
+        : 1;
+    const cinderThermalMult =
+      (skillKey === 'fishing' || skillKey === 'herblore') && hasDiaryPerk(sp.state, 'cinder_thermal_harvest')
+        ? 1.12
+        : 1;
+    const foundryCrucibleMult =
+      (skillKey === 'mining' || skillKey === 'smithing' || skillKey === 'crafting') &&
+      hasDiaryPerk(sp.state, 'foundry_crucible_temper')
+        ? 1.12
+        : 1;
     const scaledAmount = Math.max(
       1,
       Math.round(
@@ -13163,6 +13214,9 @@ export class GameWorld {
           timberlandsWayfareMult *
           barrowsArcaneMult *
           citadelSmithMineMult *
+          ashwatchLogisticsMult *
+          cinderThermalMult *
+          foundryCrucibleMult *
           this.getEffectiveSkillXpMult(sp.state)
       )
     );
@@ -17463,7 +17517,7 @@ export class GameWorld {
       }
     }
 
-    // Start the 45s Bonus Vault timer only once a hero actually steps into the multi-zone PQ Bonus Vault!
+    // Start the Bonus Vault timer (60s for Guild Raids, 45s for PQs) only once a hero steps into the Bonus Vault!
     if (
       targetZone.pq?.isMultiZone &&
       targetZone.pq.bonusRoomActive &&
@@ -17471,12 +17525,15 @@ export class GameWorld {
       typeof targetZone.pqStageIdx === 'number' &&
       targetZone.pq.def.stages[targetZone.pqStageIdx]?.kind === 'bonus_room'
     ) {
-      targetZone.pq.returnAt = nowMs + 45_000;
+      const vaultSeconds = targetZone.pq.def.isRaid ? 60 : 45;
+      targetZone.pq.returnAt = nowMs + vaultSeconds * 1000;
       const runZoneIds = targetZone.pq.stageZoneIds ?? [targetZone.id];
       for (const zId of runZoneIds) {
         this.broadcastZoneToast(
           zId,
-          'Bonus Vault entered — 45s to raid the 10 Gilded Vault Chests!',
+          targetZone.pq.def.isRaid
+            ? `Ash-Vault Raid Treasury entered — ${vaultSeconds}s to raid the 10 Obsidian Vault Chests!`
+            : `Bonus Vault entered — ${vaultSeconds}s to raid the 10 Gilded Vault Chests!`,
           'success'
         );
       }
@@ -18099,27 +18156,56 @@ export class GameWorld {
     }
     if (!this.canStartNewInstance(sp, nowMs)) return;
 
+    const maxPlayers = def.maxPlayers ?? 4;
     const participants: ServerPlayer[] = [];
+    const participantIds = new Set<string>();
+    const addParticipant = (candidate: ServerPlayer | undefined): void => {
+      if (!candidate || participantIds.has(candidate.state.id)) return;
+      if (participants.length >= maxPlayers) return;
+      participantIds.add(candidate.state.id);
+      participants.push(candidate);
+    };
+
     if (sp.state.partyId) {
       const party = this.parties.get(sp.state.partyId);
       if (party && party.leaderId !== sp.state.id) {
-        sp.send({ type: 'toast', text: 'Only the Party Leader can start a Party Quest!', tone: 'warning' });
+        sp.send({
+          type: 'toast',
+          text: def.isRaid
+            ? 'Only the Party Leader can launch a Guild Raid!'
+            : 'Only the Party Leader can start a Party Quest!',
+          tone: 'warning'
+        });
         return;
       }
       if (party) {
         for (const m of party.members) {
-          const memberSp = this.players.get(m.id);
-          if (memberSp) participants.push(memberSp);
+          addParticipant(this.players.get(m.id));
         }
       }
     }
-    if (participants.length === 0) {
-      participants.push(sp);
+    addParticipant(sp);
+
+    // 8-Player Multi-Party Guild Raid: also muster eligible online guildmates staged in the same overworld zone!
+    if (def.isRaid && sp.state.guildId && participants.length < maxPlayers) {
+      const guild = this.guilds.get(sp.state.guildId);
+      if (guild) {
+        for (const gm of guild.members) {
+          if (participants.length >= maxPlayers) break;
+          const guildSp = this.players.get(gm.id);
+          if (!guildSp || participantIds.has(guildSp.state.id)) continue;
+          if (guildSp.state.zoneId !== sp.state.zoneId) continue;
+          if (guildSp.state.level < def.minLevel) continue;
+          const gZone = this.zones.get(guildSp.state.zoneId);
+          if (gZone?.map.isInstance) continue;
+          addParticipant(guildSp);
+        }
+      }
     }
 
     const instanceId = `pq_${pqId}_${generateId().slice(0, 6)}`;
 
-    // ── Multi-Zone Connected One-Way PQ (e.g. 9-Chamber Fractured Belfry PQ) ──
+    // ── Multi-Zone Connected One-Way PQ / 8-Player Guild Raid ──
     if (def.multiZone) {
       const stageZoneIds = def.stages.map((_, idx) => `${instanceId}_s${idx}`);
       const stageRuntimes: PqStageRuntime[] = def.stages.map((st, idx) => {
@@ -18145,7 +18231,10 @@ export class GameWorld {
           });
           sr.reliquaryRewards = rewards;
         } else if (st.kind === 'defeat_miniboss') {
-          sr.hint = '2 Aegis Pylons active — shatter both to break the Captain’s 60% shield!';
+          sr.hint =
+            def.id === 'ashen_citadel_raid'
+              ? '2 Crucible Pylons active — shatter both to break Crucible Warden Kael-Vorn’s 60% shield!'
+              : '2 Aegis Pylons active — shatter both to break the Captain’s 60% shield!';
         } else if (st.kind === 'lantern_hunt') {
           sr.lanternsLit = 0;
           sr.shadowKills = 0;
@@ -18203,9 +18292,11 @@ export class GameWorld {
         const nextZId = idx + 1 < def.stages.length ? stageZoneIds[idx + 1]! : null;
         const nextRoomLabel = idx + 1 < def.stages.length ? def.stages[idx + 1]?.roomName : undefined;
         const bp =
-          def.mapTemplateId === 'pq_warfront'
-            ? createWarfrontStageMap(idx, zId, nextZId, nextRoomLabel)
-            : createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
+          def.mapTemplateId === 'pq_ashen_citadel_raid'
+            ? createAshenRaidStageMap(idx, zId, nextZId, nextRoomLabel)
+            : def.mapTemplateId === 'pq_warfront'
+              ? createWarfrontStageMap(idx, zId, nextZId, nextRoomLabel)
+              : createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
         if (idx === 0) entryBp = bp;
         const stageRuntimeZone: ZoneRuntime = {
           id: zId,
@@ -18242,10 +18333,17 @@ export class GameWorld {
         );
         member.send({
           type: 'toast',
-          text: `Entered ${def.name} (${def.stages.length} Connected Chambers) — ${def.stages[0]!.title}!`,
+          text: def.isRaid
+            ? `Entered ${def.name} (${participants.length}/${maxPlayers} Raiders • ${def.stages.length} Chambers) — ${def.stages[0]!.title}!`
+            : `Entered ${def.name} (${def.stages.length} Connected Chambers) — ${def.stages[0]!.title}!`,
           tone: 'info'
         });
-        this.emitTelemetry('pq_started', member.state, { pqId: def.id, partySize: participants.length, multiZone: true }, nowMs);
+        this.emitTelemetry(
+          'pq_started',
+          member.state,
+          { pqId: def.id, partySize: participants.length, multiZone: true, isRaid: Boolean(def.isRaid) },
+          nowMs
+        );
       }
       return;
     }
@@ -18330,6 +18428,12 @@ export class GameWorld {
   private handlePqLeave(sp: ServerPlayer): void {
     const zone = this.getZoneForPlayer(sp);
     if (!zone.pq) return;
+    if (zone.pq.def.id === 'ashen_citadel_raid' && OVERWORLD_BLUEPRINTS.vanguard_camp) {
+      const camp = OVERWORLD_BLUEPRINTS.vanguard_camp.map;
+      this.teleportPlayer(sp, 'vanguard_camp', camp.spawnX, camp.spawnY);
+      sp.send({ type: 'toast', text: 'Returned to Ashwatch Vanguard Camp.', tone: 'info' });
+      return;
+    }
     const town = OVERWORLD_BLUEPRINTS.valenhold.map;
     this.teleportPlayer(sp, 'valenhold', town.spawnX, 5);
     sp.send({ type: 'toast', text: 'Returned to Valenhold Haven.', tone: 'info' });
@@ -18433,7 +18537,7 @@ export class GameWorld {
         x,
         y,
         opened: false,
-        label: `Gilded Vault Chest #${idx + 1}`
+        label: run.def.isRaid ? `Obsidian Raid Chest #${idx + 1}` : `Gilded Vault Chest #${idx + 1}`
       }));
     } else {
       // Spawn 6 45s Bonus Treasure Room Golden Chests!
@@ -18464,7 +18568,12 @@ export class GameWorld {
       const { leveledUp } = this.awardCharXp(sp, this.scaleCharXp(run.def.rewardXp, sp.state), nowMs);
       sp.state.gold += run.def.rewardGold;
       this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
-      this.emitTelemetry('pq_completed', sp.state, { pqId: run.def.id, partySize: run.participantCount }, nowMs);
+      this.emitTelemetry(
+        'pq_completed',
+        sp.state,
+        { pqId: run.def.id, partySize: run.participantCount, isRaid: Boolean(run.def.isRaid) },
+        nowMs
+      );
       const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
       const stones = createItemInstance('starlight_stone', {
         id: generateId(),
@@ -18475,7 +18584,42 @@ export class GameWorld {
         this.spawnGroundLoot(playerZone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
       }
 
-      const tokenCount = run.def.rewardTokens ?? 3;
+      // 8-Player Guild Raid Weekly Lockout Bonus: first clear per weeklyLockoutMs guarantees Raid Core + bonus tokens!
+      let raidWeeklyBonusNote = '';
+      let weeklyBonusTokens = 0;
+      let raidCoreAdded = true;
+      if (run.def.isRaid && run.def.weeklyLockoutMs) {
+        if (!sp.state.raidWeeklyClears) sp.state.raidWeeklyClears = {};
+        const lastWeeklyClear = sp.state.raidWeeklyClears[run.def.id] ?? 0;
+        const eligibleForWeeklyBonus = !lastWeeklyClear || nowMs - lastWeeklyClear >= run.def.weeklyLockoutMs;
+        if (eligibleForWeeklyBonus) {
+          sp.state.raidWeeklyClears[run.def.id] = nowMs;
+          weeklyBonusTokens = run.def.weeklyBonusTokens ?? 0;
+          if (run.def.raidMasterworkCoreTemplateId && ITEM_TEMPLATES[run.def.raidMasterworkCoreTemplateId]) {
+            const coreItem = createItemInstance(run.def.raidMasterworkCoreTemplateId, {
+              id: generateId(),
+              quantity: 1,
+              rng: this.rng
+            });
+            recordCollectionLogItem(sp.state, coreItem.templateId);
+            raidCoreAdded = this.addItemToInventory(sp.state, coreItem);
+            if (!raidCoreAdded) {
+              this.spawnGroundLoot(
+                playerZone,
+                sp.state.x,
+                sp.state.y,
+                { item: coreItem, rarity: coreItem.rarity, label: coreItem.name },
+                nowMs
+              );
+            }
+            raidWeeklyBonusNote = ` ★ WEEKLY RAID BONUS: Guaranteed ${coreItem.name}${weeklyBonusTokens > 0 ? ` + ${weeklyBonusTokens} Bonus Raid Tokens` : ''}!`;
+          }
+        } else {
+          raidWeeklyBonusNote = ' (Weekly Raid Core already claimed this week — practice clear rewards granted!)';
+        }
+      }
+
+      const tokenCount = (run.def.rewardTokens ?? 3) + weeklyBonusTokens;
       const tokens = createItemInstance('pq_token', { id: generateId(), quantity: tokenCount, rng: this.rng });
       const tokensAdded = this.addItemToInventory(sp.state, tokens);
       if (!tokensAdded) {
@@ -18496,7 +18640,7 @@ export class GameWorld {
       sp.state.pqClearsById[run.def.id] = nextClears;
       this.incrementDiaryStat(sp.state, 'pqClears', 1);
       this.dispatchQuestEvent(sp, playerZone, { kind: 'pq_completed', pqId: run.def.id }, nowMs);
-      this.awardGuildContribution(sp, 60, nowMs);
+      this.awardGuildContribution(sp, run.def.isRaid ? 120 : 60, nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(playerZone.id, {
@@ -18505,13 +18649,15 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: 'PQ CLEAR!',
+        text: run.def.isRaid ? 'RAID CLEAR!' : 'PQ CLEAR!',
         color: '#ffd54f',
         timestamp: nowMs
       });
 
       const bonusPrompt = run.isMultiZone
-        ? `Enter the North Golden Vault Portal for the 45s Bonus Room (${bonusZone.pqBonusChests.length} Chests)!`
+        ? run.def.isRaid
+          ? `Enter the North Ash-Vault Portal for the 60s Raid Treasury (${bonusZone.pqBonusChests.length} Chests)!`
+          : `Enter the North Golden Vault Portal for the 45s Bonus Room (${bonusZone.pqBonusChests.length} Chests)!`
         : `45s Bonus Treasure Room open — tap the ${bonusZone.pqBonusChests.length} Golden Chests!`;
 
       let milestoneNote = '';
@@ -18534,10 +18680,10 @@ export class GameWorld {
 
       sp.send({
         type: 'toast',
-        text: `PQ Clear! +${run.def.rewardXp} XP, +${run.def.rewardGold}g, +${tokenCount} PQ Tokens & ${RARITY_TABLE[relicRarity].label} ${relic.name}! ${bonusPrompt}${milestoneNote}`,
+        text: `${run.def.isRaid ? 'Raid Clear!' : 'PQ Clear!'} +${run.def.rewardXp} XP, +${run.def.rewardGold}g, +${tokenCount} PQ Tokens & ${RARITY_TABLE[relicRarity].label} ${relic.name}!${raidWeeklyBonusNote} ${bonusPrompt}${milestoneNote}`,
         tone: 'success'
       });
-      if (!stonesAdded || !relicAdded || !tokensAdded) {
+      if (!stonesAdded || !relicAdded || !tokensAdded || !raidCoreAdded) {
         sp.send({
           type: 'toast',
           text: `Inventory full (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE})! Overflow PQ reward dropped at your feet — clear a Bag slot to pick it up.`,

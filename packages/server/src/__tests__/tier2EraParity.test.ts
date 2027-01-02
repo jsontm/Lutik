@@ -96,7 +96,7 @@ describe('Tier 2 Era 2-7 World Parity & Content Depth', () => {
 
     expect(TOWN_QUEST_BOARDS.board_goblin_outpost).toBeDefined();
     expect(TOWN_QUEST_BOARDS.board_ruins).toBeDefined();
-    expect(TOWN_BOARD_LIST.length).toBe(7);
+    expect(TOWN_BOARD_LIST.length).toBe(8);
     expect(OVERWORLD_BLUEPRINTS.goblin_outpost.map.npcs.some((n) => n.id === 'board_goblin_outpost')).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.ruins.map.npcs.some((n) => n.id === 'board_ruins')).toBe(true);
   });

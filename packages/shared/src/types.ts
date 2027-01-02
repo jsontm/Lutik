@@ -60,7 +60,14 @@ export type SetBonusId =
   | 'timberland_stalker'
   | 'warfront_siegebreaker'
   | 'barrowbound_revenant'
-  | 'warlord_ironfang';
+  | 'warlord_ironfang'
+  | 'vanguard_sentinel'
+  | 'cinderstep_stalker'
+  | 'foundry_artificer'
+  | 'slag_juggernaut'
+  | 'choir_emberweaver'
+  | 'citadel_siegelord'
+  | 'emberforged_sovereign';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -279,6 +286,8 @@ export type MiniWorldEventId =
   | 'ironfang_warfront_surge'
   | 'timberland_iron_boom'
   | 'ashen_warfront_surge'
+  | 'foundry_slag_surge'
+  | 'cinder_spring_bloom'
   | 'starlight_tide_surge';
 
 export interface MiniWorldEventStatus {
@@ -805,6 +814,7 @@ export interface PlayerState {
   diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
   pqClearsById?: Record<string, number>; // Lifetime clear count per Party Quest ID (unlocks multi-clear exclusives)
   pqMilestoneClaims?: Record<string, number>; // Claim count per PQ milestone ID (supports repeatable clear rewards)
+  raidWeeklyClears?: Record<string, number>; // Timestamp (ms) of last weekly lockout bonus clear per Raid ID
   hp: number;
   maxHp: number;
   mp: number;

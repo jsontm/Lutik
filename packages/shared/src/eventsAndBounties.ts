@@ -183,6 +183,32 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusCallout: 'WARFRONT SURGE!'
   },
   {
+    id: 'foundry_slag_surge',
+    name: 'Foundry Crucible Ore Rush',
+    icon: '⛏️',
+    description: 'Superheated basalt veins fracture along Foundry Viaduct: +100% Mining XP & bonus Mithril/Starlight yields!',
+    zoneId: 'foundry_approach',
+    zoneName: 'Foundry Viaduct',
+    skill: 'mining',
+    bonusXpPct: 100,
+    doubleYieldChance: 0.65,
+    accentColor: '#f59e0b',
+    bonusCallout: 'CRUCIBLE ORE!'
+  },
+  {
+    id: 'cinder_spring_bloom',
+    name: 'Cinder Hot-Spring Bloom',
+    icon: '🌿',
+    description: 'Volcanic steam nourishes Cinder Flats: +90% Herblore & Fishing yields across the mineral springs!',
+    zoneId: 'cinder_flats',
+    zoneName: 'Cinder Flats',
+    skill: 'herblore',
+    bonusXpPct: 90,
+    doubleYieldChance: 0.6,
+    accentColor: '#fb923c',
+    bonusCallout: 'THERMAL BLOOM!'
+  },
+  {
     id: 'starlight_tide_surge',
     name: 'Starlight Tide Surge',
     icon: '🌊',

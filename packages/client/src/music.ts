@@ -72,7 +72,18 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'atelier';
   }
-  if (z === 'frontier_outpost' || z.startsWith('frontier_outpost_')) {
+  if (z === 'vanguard_mess_hall') {
+    return 'tavern';
+  }
+  if (z === 'vanguard_foundry') {
+    return 'atelier';
+  }
+  if (
+    z === 'frontier_outpost' ||
+    z.startsWith('frontier_outpost_') ||
+    z === 'vanguard_camp' ||
+    z === 'vanguard_command_hall'
+  ) {
     return 'frontier_bastion';
   }
   if (
@@ -93,7 +104,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z.includes('warfront')) {
     return 'warfront';
   }
-  if (z === 'ironfang_fortress') {
+  if (z === 'ironfang_fortress' || z.startsWith('pq_ashen_citadel_raid')) {
     return 'world_boss';
   }
   if (
@@ -175,7 +186,16 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'ironpeak';
   }
-  if (z === 'ruins' || z === 'ashen_citadel') {
+  if (
+    z === 'ruins' ||
+    z === 'ashen_citadel' ||
+    z === 'cinder_flats' ||
+    z === 'foundry_approach' ||
+    z === 'slag_trenches' ||
+    z === 'lair_cinder_vault' ||
+    z === 'lair_slag_kiln' ||
+    z === 'lair_ash_reliquary'
+  ) {
     return 'ruins';
   }
   if (

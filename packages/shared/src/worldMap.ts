@@ -174,23 +174,30 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
     id: 'ashen_borderlands',
     name: 'Ashen Borderlands',
     shortName: 'Ashen Lands',
-    subtitle: 'Scorched Warfront Ruins, Emberforged Titan & Cursed Citadel',
-    levelLabel: 'Lv.41–60',
+    subtitle: '6 Interconnected Era 3 Zones — Ashwatch Vanguard Camp, Ashen Ruins, Cinder Flats, Foundry Viaduct, Slag Trenches & Ashen Citadel Raid',
+    levelLabel: 'Safe • Lv.41–60',
     eraLabel: 'Era 3',
     accentColor: '#f87171',
     continentX: 42,
     continentY: 80,
-    zoneIds: ['ruins', 'ashen_citadel'],
-    cropBox: { x0: 20, y0: 54, span: 44 },
+    zoneIds: [
+      'ruins',
+      'vanguard_camp',
+      'cinder_flats',
+      'foundry_approach',
+      'slag_trenches',
+      'ashen_citadel'
+    ],
+    hasCustomArtwork: true,
     borderExits: [
       {
         targetRegionId: 'frontier_crypts',
         targetZoneId: 'sunken_catacombs',
         fromZoneId: 'ruins',
         label: 'Frontier & Crypts',
-        arrow: '→',
-        x: 87,
-        y: 37
+        arrow: '↑',
+        x: 16,
+        y: 12
       },
       {
         targetRegionId: 'sunscorched_desert',
@@ -198,7 +205,7 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ashen_citadel',
         label: 'Sunscorched Desert',
         arrow: '→',
-        x: 87,
+        x: 91,
         y: 72
       }
     ]
@@ -747,7 +754,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'ruins',
     name: 'Ashen Ruins',
     shortName: 'Ashen Ruins',
-    subtitle: 'Era 3 Warfront Battlegrounds — Ashen Orc Marauders & Ember Imps',
+    subtitle: 'Era 3 Warfront Battlegrounds — Ashen Raiders, Orc Marauders, Cinder Hounds & Ember Imps',
     levelLabel: 'Lv.41–50',
     era: 3,
     kind: 'combat',
@@ -755,9 +762,73 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'ashen_borderlands',
     mapX: 46,
     mapY: 75,
-    regionX: 59.1,
-    regionY: 47.7,
-    activities: ['Era 3 • Orc Marauders (Lv.42) & Ember Imps (Lv.47)', 'Emberforged Titan World Boss & Enchanting Unlock (Lv.40+)', 'South Gate to Ashen Citadel (Lv.51–60)']
+    regionX: 18,
+    regionY: 36,
+    activities: ['Era 3 • Marshal Kaelen & Shattered Citadel Warboard', 'Cinder Vault Lair (Lv.44–49) & Enchanting Unlock', 'North Gate to Ashwatch Camp • West to Cinder Flats']
+  },
+  {
+    id: 'vanguard_camp',
+    name: 'Ashwatch Vanguard Camp',
+    shortName: 'Ashwatch',
+    subtitle: 'Era 3 Safe Military Base — Command Vault, Crucible Foundry, Canteen & 8-Player Raid Staging',
+    levelLabel: 'Safe • Era 3',
+    era: 3,
+    kind: 'town',
+    accentColor: '#facc15',
+    regionId: 'ashen_borderlands',
+    mapX: 43,
+    mapY: 66,
+    regionX: 44,
+    regionY: 24,
+    activities: ['Safe Hub • Command Vault, Tier 3 Foundry & Canteen Kitchen', 'Ashwatch Rampart Wayfaring Circuit (Lv.42) & Farm/Ranch', 'Raid Herald Valen • Ashen Citadel 8-Player Guild Raid (Lv.55–60)']
+  },
+  {
+    id: 'cinder_flats',
+    name: 'Cinder Flats',
+    shortName: 'Cinder Flats',
+    subtitle: 'Era 3 Ash Plains — Ash Stalkers, Slag Golems, Pyromancers & Mineral Hot Springs',
+    levelLabel: 'Lv.44–49',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#fb923c',
+    regionId: 'ashen_borderlands',
+    mapX: 35,
+    mapY: 73,
+    regionX: 28,
+    regionY: 72,
+    activities: ['Era 3 • Mineral Hot-Spring Harpoon Fishing & Emberroot', 'Cinder Ashbed Farm Plot (Lv.46) & Highland Ranch Paddock', 'Crucible Engineer Dain • East Road to Foundry Viaduct']
+  },
+  {
+    id: 'foundry_approach',
+    name: 'Foundry Viaduct',
+    shortName: 'Foundry Viaduct',
+    subtitle: 'Era 3 Basalt Magma Viaduct — Foundry Automatons, Smelter Cultists & Basalt Wyrmlings',
+    levelLabel: 'Lv.48–53',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#f97316',
+    regionId: 'ashen_borderlands',
+    mapX: 45,
+    mapY: 85,
+    regionX: 51,
+    regionY: 56,
+    activities: ['Era 3 • Mithril & Starlight Ore Veins + Gorge Wayfaring Leap', 'Subterranean Slag Kiln Lair (Lv.50–55)', 'Links Ashwatch Camp, Cinder Flats, Trenches & Citadel']
+  },
+  {
+    id: 'slag_trenches',
+    name: 'Slag Siege Trenches',
+    shortName: 'Slag Trenches',
+    subtitle: 'Era 3 Choir Siege Front — Choir Emberblades, Siege Bombardiers & Trench Colossi',
+    levelLabel: 'Lv.51–56',
+    era: 3,
+    kind: 'combat',
+    accentColor: '#e879f9',
+    regionId: 'ashen_borderlands',
+    mapX: 54,
+    mapY: 81,
+    regionX: 77,
+    regionY: 29,
+    activities: ['Era 3 • Trench Warden Varek & Choir Ritual Braziers', 'Mithril, Starlight Veins & Rune Monoliths', 'South Siege Breach into Ashen Citadel (Lv.52–60)']
   },
   {
     id: 'sunken_catacombs',
@@ -861,7 +932,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
     shortName: 'Citadel',
-    subtitle: 'Era 3 Cursed Sanctum Keep — Crypt Dreadblades & Iron Golems',
+    subtitle: 'Era 3 Cursed Sanctum Keep — Dread Knights, Inquisitors, Ashen Golems & 8-Player Raid Gate',
     levelLabel: 'Lv.51–60',
     era: 3,
     kind: 'combat',
@@ -869,9 +940,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'ashen_borderlands',
     mapX: 36,
     mapY: 84,
-    regionX: 36.4,
-    regionY: 68.2,
-    activities: ['Era 3 • Dread Knights (Lv.52) & Iron Golems (Lv.58)', 'Ashen Warband & Citadel Gear Sets', 'East Gate to Sunscorched Dunes (Lv.61–70)']
+    regionX: 79,
+    regionY: 71,
+    activities: ['Era 3 • 8-Player Ashen Citadel Guild Raid (Lv.55–60)', 'Ash Reliquary Lair (Lv.55–60) & Emberforged Titan Arena', 'East Gate to Sunscorched Dunes (Lv.61–70)']
   },
   {
     id: 'sunscorched_dunes',
@@ -943,7 +1014,16 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   ['bonechill_barrows', 'sunken_catacombs'],
   ['bonechill_barrows', 'ironfang_fortress'],
   ['sunken_catacombs', 'ruins'],
+  // Era 3 Ashen Borderlands 6-Zone Warfront Network (Lv.41–60)
+  ['ruins', 'vanguard_camp'],
+  ['ruins', 'cinder_flats'],
   ['ruins', 'ashen_citadel'],
+  ['vanguard_camp', 'foundry_approach'],
+  ['vanguard_camp', 'slag_trenches'],
+  ['cinder_flats', 'foundry_approach'],
+  ['foundry_approach', 'slag_trenches'],
+  ['foundry_approach', 'ashen_citadel'],
+  ['slag_trenches', 'ashen_citadel'],
   ['ashen_citadel', 'sunscorched_dunes'],
   ['sunscorched_dunes', 'mirage_canyon'],
   // Ironpeak Mountain Lift -> Era 5 Frostpeak -> Era 7 Caldera
@@ -1059,10 +1139,20 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'cat_crypt', zoneId: 'sunken_catacombs', name: 'Hall of Bones', x: 14, y: 9, radius: 7, tag: 'Lv.31–40 Undead' },
   { id: 'cat_monolith', zoneId: 'sunken_catacombs', name: 'Crypt Monolith', x: 13, y: 16, radius: 5, tag: 'Rune Essence' },
 
-  // Ashen Borderlands
+  // Ashen Borderlands (Era 3, 6 Overworld Zones)
   { id: 'rui_square', zoneId: 'ruins', name: 'Scorched Crossroads', x: 12, y: 9, radius: 7, tag: 'Emberforged Titan' },
   { id: 'rui_monolith', zoneId: 'ruins', name: 'Ashen Monolith', x: 21, y: 15, radius: 5, tag: 'Rune Essence' },
-  { id: 'cit_keep', zoneId: 'ashen_citadel', name: 'Cursed Sanctum', x: 14, y: 10, radius: 8, tag: 'Lv.51–60 Keep' },
+  { id: 'van_plaza', zoneId: 'vanguard_camp', name: 'Ashwatch Plaza', x: 19, y: 14, radius: 8, tag: 'Safe Hub & Raid Herald' },
+  { id: 'van_command', zoneId: 'vanguard_camp', name: 'Command Hall & Vault', x: 8, y: 7, radius: 5, tag: 'Bank & Archives' },
+  { id: 'van_foundry', zoneId: 'vanguard_camp', name: 'Crucible Foundry', x: 18, y: 7, radius: 5, tag: 'Tier 3 Master Foundry' },
+  { id: 'van_canteen', zoneId: 'vanguard_camp', name: 'Ashwatch Canteen', x: 28, y: 7, radius: 5, tag: 'Tier 3 Kitchen & Shop' },
+  { id: 'cin_spring', zoneId: 'cinder_flats', name: 'Mineral Hot Springs', x: 28, y: 16, radius: 7, tag: 'Harpoon Deep Fishing' },
+  { id: 'cin_camp', zoneId: 'cinder_flats', name: "Dain's Survey Camp", x: 10, y: 5, radius: 6, tag: 'Engineer Dain' },
+  { id: 'fou_viaduct', zoneId: 'foundry_approach', name: 'Basalt Magma Viaduct', x: 19, y: 12, radius: 8, tag: 'Lv.48–53 Constructs' },
+  { id: 'fou_kiln', zoneId: 'foundry_approach', name: 'Slag Kiln Breach', x: 31, y: 18, radius: 6, tag: 'Lv.50–55 Lair' },
+  { id: 'sla_trenches', zoneId: 'slag_trenches', name: 'Choir Siegeworks', x: 19, y: 12, radius: 9, tag: 'Lv.51–56 Choir Front' },
+  { id: 'sla_post', zoneId: 'slag_trenches', name: "Varek's Trench Post", x: 8, y: 5, radius: 6, tag: 'Trench Warden Varek' },
+  { id: 'cit_keep', zoneId: 'ashen_citadel', name: 'Cursed Sanctum & Raid Gate', x: 14, y: 10, radius: 8, tag: '8-Player Raid & Lv.52–60' },
 
   // Sunscorched Desert
   { id: 'dun_oasis', zoneId: 'sunscorched_dunes', name: 'Nomad Oasis', x: 13, y: 10, radius: 6, tag: 'Sage Zahra' },

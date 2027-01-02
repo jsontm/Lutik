@@ -3249,6 +3249,239 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
     legBack: '#2b0808',
     kneeTrim: '#fbbf24'
   },
+  // === Era 3 Ashen Borderlands & 8-Player Raid Armor Visuals ===
+  vanguard_sentinel_plate: {
+    silhouette: 'plate',
+    bodyM: '#475569',
+    bodyH: '#94a3b8',
+    bodyD: '#1e293b',
+    yokeM: '#991b1b',
+    yokeH: '#ef4444',
+    emblemA: '#f59e0b',
+    emblemB: '#fef08a',
+    emblemShape: 'chevron',
+    beltM: '#334155',
+    buckle: '#fbbf24',
+    skirtM: '#334155',
+    skirtH: '#64748b',
+    skirtD: '#0f172a',
+    armM: '#475569',
+    armH: '#cbd5e1',
+    armD: '#1e293b',
+    armBack: '#334155',
+    defaultCuff: '#ef4444',
+    handM: '#475569',
+    handH: '#94a3b8',
+    handD: '#1e293b',
+    pauldronM: '#7f1d1d',
+    pauldronH: '#f87171',
+    pauldronD: '#450a0a',
+    pauldronW: '#fbbf24',
+    pauldronBack: '#450a0a',
+    legM: '#1e293b',
+    legH: '#475569',
+    legD: '#0f172a',
+    legBack: '#1e293b',
+    kneeTrim: '#f59e0b'
+  },
+  cinderstep_jerkin: {
+    silhouette: 'leather',
+    bodyM: '#44403c',
+    bodyH: '#78716c',
+    bodyD: '#1c1917',
+    yokeM: '#9a3412',
+    yokeH: '#fb923c',
+    emblemA: '#ea580c',
+    emblemB: '#fed7aa',
+    emblemShape: 'bandolier',
+    beltM: '#292524',
+    buckle: '#fb923c',
+    skirtM: '#44403c',
+    skirtH: '#57534e',
+    skirtD: '#1c1917',
+    armM: '#57534e',
+    armH: '#a8a29e',
+    armD: '#292524',
+    armBack: '#44403c',
+    defaultCuff: '#fb923c',
+    handM: '#57534e',
+    handH: '#a8a29e',
+    handD: '#292524',
+    pauldronM: '#7c2d12',
+    pauldronH: '#fb923c',
+    pauldronD: '#431407',
+    pauldronBack: '#7c2d12',
+    legM: '#292524',
+    legH: '#57534e',
+    legD: '#1c1917',
+    legBack: '#292524'
+  },
+  foundry_artificer_apron: {
+    silhouette: 'leather',
+    bodyM: '#78350f',
+    bodyH: '#b45309',
+    bodyD: '#451a03',
+    yokeM: '#52525b',
+    yokeH: '#a1a1aa',
+    emblemA: '#f59e0b',
+    emblemB: '#fef08a',
+    emblemShape: 'apron',
+    beltM: '#27272a',
+    buckle: '#fbbf24',
+    skirtM: '#78350f',
+    skirtH: '#d97706',
+    skirtD: '#451a03',
+    armM: '#52525b',
+    armH: '#a1a1aa',
+    armD: '#27272a',
+    armBack: '#3f3f46',
+    defaultCuff: '#f59e0b',
+    handM: '#78350f',
+    handH: '#d97706',
+    handD: '#451a03',
+    pauldronM: '#52525b',
+    pauldronH: '#d4d4d8',
+    pauldronD: '#27272a',
+    pauldronBack: '#3f3f46',
+    legM: '#27272a',
+    legH: '#52525b',
+    legD: '#18181b',
+    legBack: '#27272a'
+  },
+  slag_juggernaut_cuirass: {
+    silhouette: 'plate',
+    bodyM: '#3f3f46',
+    bodyH: '#71717a',
+    bodyD: '#18181b',
+    yokeM: '#9a3412',
+    yokeH: '#f97316',
+    emblemA: '#f97316',
+    emblemB: '#fef08a',
+    emblemShape: 'chevron',
+    beltM: '#27272a',
+    buckle: '#f97316',
+    skirtM: '#3f3f46',
+    skirtH: '#71717a',
+    skirtD: '#18181b',
+    armM: '#52525b',
+    armH: '#a1a1aa',
+    armD: '#27272a',
+    armBack: '#3f3f46',
+    defaultCuff: '#f97316',
+    handM: '#52525b',
+    handH: '#a1a1aa',
+    handD: '#27272a',
+    pauldronM: '#9a3412',
+    pauldronH: '#fb923c',
+    pauldronD: '#431407',
+    pauldronW: '#fef08a',
+    pauldronBack: '#7c2d12',
+    legM: '#27272a',
+    legH: '#52525b',
+    legD: '#18181b',
+    legBack: '#27272a',
+    kneeTrim: '#f97316'
+  },
+  choir_emberweaver_vestments: {
+    silhouette: 'robe',
+    bodyM: '#4c1d95',
+    bodyH: '#7c3aed',
+    bodyD: '#2e1065',
+    yokeM: '#991b1b',
+    yokeH: '#f97316',
+    emblemA: '#e879f9',
+    emblemB: '#fef08a',
+    emblemShape: 'stole',
+    beltM: '#581c87',
+    buckle: '#fbbf24',
+    skirtM: '#3b0764',
+    skirtH: '#6d28d9',
+    skirtD: '#1e1b4b',
+    armM: '#4c1d95',
+    armH: '#8b5cf6',
+    armD: '#2e1065',
+    armBack: '#3b0764',
+    defaultCuff: '#f97316',
+    handM: '#581c87',
+    handH: '#c084fc',
+    handD: '#2e1065',
+    pauldronM: '#7f1d1d',
+    pauldronH: '#f97316',
+    pauldronD: '#450a0a',
+    pauldronBack: '#581c87',
+    legM: '#2e1065',
+    legH: '#4c1d95',
+    legD: '#1e1b4b',
+    legBack: '#2e1065'
+  },
+  citadel_siegelord_plate: {
+    silhouette: 'plate',
+    bodyM: '#27272a',
+    bodyH: '#52525b',
+    bodyD: '#09090b',
+    yokeM: '#991b1b',
+    yokeH: '#dc2626',
+    emblemA: '#ef4444',
+    emblemB: '#fde047',
+    emblemShape: 'chevron',
+    beltM: '#18181b',
+    buckle: '#fbbf24',
+    skirtM: '#3f3f46',
+    skirtH: '#71717a',
+    skirtD: '#18181b',
+    armM: '#3f3f46',
+    armH: '#a1a1aa',
+    armD: '#18181b',
+    armBack: '#27272a',
+    defaultCuff: '#dc2626',
+    handM: '#3f3f46',
+    handH: '#71717a',
+    handD: '#18181b',
+    pauldronM: '#7f1d1d',
+    pauldronH: '#ef4444',
+    pauldronD: '#450a0a',
+    pauldronW: '#fbbf24',
+    pauldronBack: '#450a0a',
+    legM: '#18181b',
+    legH: '#3f3f46',
+    legD: '#09090b',
+    legBack: '#18181b',
+    kneeTrim: '#ef4444'
+  },
+  emberforged_sovereign_plate: {
+    silhouette: 'plate',
+    bodyM: '#450a0a',
+    bodyH: '#be123c',
+    bodyD: '#1f0505',
+    yokeM: '#b45309',
+    yokeH: '#fde047',
+    emblemA: '#fb7185',
+    emblemB: '#fef9c3',
+    emblemShape: 'chevron',
+    beltM: '#27272a',
+    buckle: '#fde047',
+    skirtM: '#7f1d1d',
+    skirtH: '#f43f5e',
+    skirtD: '#3b0a0a',
+    armM: '#3f3f46',
+    armH: '#fb923c',
+    armD: '#18181b',
+    armBack: '#27272a',
+    defaultCuff: '#fde047',
+    handM: '#7f1d1d',
+    handH: '#fb7185',
+    handD: '#450a0a',
+    pauldronM: '#9f1239',
+    pauldronH: '#fbbf24',
+    pauldronD: '#4c0519',
+    pauldronW: '#fef08a',
+    pauldronBack: '#881337',
+    legM: '#3b0a0a',
+    legH: '#991b1b',
+    legD: '#1f0505',
+    legBack: '#2b0808',
+    kneeTrim: '#fde047'
+  },
   boarhide_vest: {
     silhouette: 'leather',
     bodyM: '#6e4024',
@@ -4109,6 +4342,12 @@ function getGloveCuffColor(gloves: string | undefined): string | null {
       return '#a3e635';
     case 'siegebreaker_gauntlets':
       return '#ef4444';
+    case 'barrow_silk_gloves':
+      return '#c084fc';
+    case 'foundry_artificer_gloves':
+      return '#f59e0b';
+    case 'slag_juggernaut_gauntlets':
+      return '#f97316';
     default:
       return '#e5b94c';
   }
@@ -4659,6 +4898,24 @@ function drawLegsAndBoots(
       bootH = '#7dd3fc';
       bootD = '#1e1633';
       bootCuff = '#c084fc';
+      break;
+    case 'frontier_tracker_boots':
+      bootM = '#3f6212';
+      bootH = '#84cc16';
+      bootD = '#1a2e05';
+      bootCuff = '#f59e0b';
+      break;
+    case 'vanguard_sentinel_greaves':
+      bootM = '#334155';
+      bootH = '#94a3b8';
+      bootD = '#0f172a';
+      bootCuff = '#ef4444';
+      break;
+    case 'cinderstep_boots':
+      bootM = '#44403c';
+      bootH = '#a8a29e';
+      bootD = '#1c1917';
+      bootCuff = '#fb923c';
       break;
     default:
       if (boots && (boots.includes('magma') || boots.includes('caldera'))) {
@@ -9390,7 +9647,14 @@ const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
   timberlands_diary_cape: { dark: '#143b24', mid: '#1f663c', hi: '#4ade80', trim: '#94a3b8', accent: 'fur' },
   bonechill_barrows_diary_cape: { dark: '#1f1b38', mid: '#433878', hi: '#a78bfa', trim: '#e2e8f0', accent: 'stars' },
   ironfang_fortress_diary_cape: { dark: '#291217', mid: '#7f1d1d', hi: '#f43f5e', trim: '#fbbf24', accent: 'embers' },
-  warlord_ironfang_mantle: { dark: '#450a0a', mid: '#991b1b', hi: '#ef4444', trim: '#fbbf24', accent: 'embers' }
+  warlord_ironfang_mantle: { dark: '#450a0a', mid: '#991b1b', hi: '#ef4444', trim: '#fbbf24', accent: 'embers' },
+  ironfang_raider_cloak: { dark: '#3b2416', mid: '#6b3e26', hi: '#b45309', trim: '#cbd5e1', accent: 'fur' },
+  ashen_ruins_diary_cape: { dark: '#3f1212', mid: '#991b1b', hi: '#f87171', trim: '#fbbf24', accent: 'embers' },
+  vanguard_camp_diary_cape: { dark: '#2c220c', mid: '#92400e', hi: '#facc15', trim: '#f8fafc', accent: 'herald' },
+  cinder_flats_diary_cape: { dark: '#431407', mid: '#c2410c', hi: '#fb923c', trim: '#fde68a', accent: 'embers' },
+  foundry_approach_diary_cape: { dark: '#3b1d0b', mid: '#b45309', hi: '#f59e0b', trim: '#38bdf8', accent: 'herald' },
+  slag_trenches_diary_cape: { dark: '#2e1065', mid: '#7e22ce', hi: '#e879f9', trim: '#fb923c', accent: 'embers' },
+  emberforged_sovereign_mantle: { dark: '#27090d', mid: '#9f1239', hi: '#f43f5e', trim: '#fde047', accent: 'embers' }
 };
 
 function drawCapeAndQuiverBehind(
@@ -10471,7 +10735,15 @@ const DEDICATED_HELM_VISUALS = new Set<string>([
   'timberland_stalker_cap',
   'siegebreaker_helm',
   'barrowbound_mask',
-  'warlord_ironfang_crown'
+  'warlord_ironfang_crown',
+  'catacomb_ruby_circlet',
+  'vanguard_sentinel_helm',
+  'cinderstep_hood',
+  'foundry_artificer_visor',
+  'slag_juggernaut_helm',
+  'choir_emberweaver_crown',
+  'citadel_siegelord_helm',
+  'emberforged_sovereign_crown'
 ]);
 
 const DEDICATED_BOOT_VISUALS = new Set<string>([
@@ -10492,7 +10764,10 @@ const DEDICATED_BOOT_VISUALS = new Set<string>([
   'wayfarer_stride_boots',
   'ironfang_vanguard_greaves',
   'timberland_stalker_treads',
-  'barrowbound_greaves'
+  'barrowbound_greaves',
+  'frontier_tracker_boots',
+  'vanguard_sentinel_greaves',
+  'cinderstep_boots'
 ]);
 
 const DEDICATED_GLOVE_VISUALS = new Set<string>([
@@ -10518,7 +10793,10 @@ const DEDICATED_GLOVE_VISUALS = new Set<string>([
   'bronze_archer_bracers',
   'wolfhide_gauntlets',
   'hexweave_grasp',
-  'siegebreaker_gauntlets'
+  'siegebreaker_gauntlets',
+  'barrow_silk_gloves',
+  'foundry_artificer_gloves',
+  'slag_juggernaut_gauntlets'
 ]);
 
 const CORE_ARMOR_VISUALS = new Set<string>([
