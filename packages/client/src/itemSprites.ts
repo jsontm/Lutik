@@ -1420,6 +1420,87 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawWave1Circlet24('#6d28d9', '#e879f9', '#fef08a');
     case 'starlight_silk_cloak':
       return drawWave1Cloak24('#4c1d95', '#8b5cf6', '#fde68a');
+    // INT-Gated Mage Robes, Pointed Wizard Hats, Gloves & Slippers
+    case 'starthread_novice_hat':
+      return drawWizardHat24('#1e3a8a', '#3b82f6', '#eab308', '#93c5fd');
+    case 'starthread_novice_robe':
+      return drawMageRobe24('#1e3a8a', '#3b82f6', '#eab308', '#93c5fd');
+    case 'starthread_novice_slippers':
+      return drawWave1Boots24('#1e3a8a', '#3b82f6', '#fde047');
+    case 'oak_rune_vestment':
+      return drawMageRobe24('#3f2e1e', '#6d4c31', '#22c55e', '#fde047');
+    case 'leysilk_scholar_hat':
+      return drawWizardHat24('#115e59', '#14b8a6', '#e2e8f0', '#5eead4');
+    case 'leysilk_scholar_robe':
+      return drawMageRobe24('#115e59', '#0d9488', '#cbd5e1', '#5eead4');
+    case 'leysilk_scholar_gloves':
+      return drawWave1Gloves24('#115e59', '#14b8a6', '#99f6e4');
+    case 'leysilk_scholar_slippers':
+      return drawWave1Boots24('#115e59', '#0d9488', '#e2e8f0');
+    case 'astral_weaver_hat':
+      return drawWizardHat24('#4c1d95', '#7c3aed', '#f59e0b', '#fef08a');
+    case 'astral_weaver_robe':
+      return drawMageRobe24('#3b0764', '#6d28d9', '#f59e0b', '#e9d5ff');
+    case 'astral_weaver_wraps':
+      return drawWave1Gloves24('#4c1d95', '#7c3aed', '#fde047');
+    case 'astral_weaver_boots':
+      return drawWave1Boots24('#4c1d95', '#7c3aed', '#fbbf24');
+    case 'starlight_arcana_hat':
+      return drawWizardHat24('#0c4a6e', '#0284c7', '#e0f2fe', '#67e8f9');
+    case 'starlight_arcana_robe':
+      return drawMageRobe24('#0c4a6e', '#0284c7', '#bae6fd', '#ffffff');
+    case 'archmage_spire_hat':
+      return drawWizardHat24('#4c1036', '#9d174d', '#fbbf24', '#67e8f9');
+    case 'archmage_spire_robe':
+      return drawMageRobe24('#3b0a2a', '#831843', '#f59e0b', '#67e8f9');
+    case 'archmage_spire_gloves':
+      return drawWave1Gloves24('#4c1036', '#9d174d', '#fde047');
+    case 'archmage_spire_boots':
+      return drawWave1Boots24('#4c1036', '#9d174d', '#67e8f9');
+    // DEX-Gated Ranger Hoods, Jerkins/Brigandines, Bracers & Boots
+    case 'meadowscout_hood':
+      return drawRangerHood24('#2a3d20', '#4d6b3b', '#c29863', '#e5b94c');
+    case 'meadowscout_jerkin':
+      return drawRangerJerkin24('#2a3d20', '#4d6b3b', '#8c6239', '#e5b94c');
+    case 'meadowscout_treads':
+      return drawWave1Boots24('#382515', '#6e4e2e', '#719655');
+    case 'briarstalker_hood':
+      return drawRangerHood24('#3b2314', '#6b4226', '#cbd5e1', '#f5b041');
+    case 'briarstalker_boots':
+      return drawWave1Boots24('#3b2314', '#6b4226', '#cbd5e1');
+    case 'briarstalker_quiver':
+      return drawQuiver24();
+    case 'thornwood_ranger_hood':
+      return drawRangerHood24('#0a3324', '#165b42', '#94a3b8', '#fbbf24');
+    case 'thornwood_ranger_brigandine':
+      return drawRangerJerkin24('#0a3324', '#165b42', '#64748b', '#fbbf24');
+    case 'thornwood_ranger_bracers':
+      return drawWave1Gloves24('#0a3324', '#165b42', '#cbd5e1');
+    case 'thornwood_ranger_boots':
+      return drawWave1Boots24('#0a3324', '#165b42', '#cbd5e1');
+    case 'windrider_marksman_hood':
+      return drawRangerHood24('#083344', '#155e75', '#bae6fd', '#67e8f9');
+    case 'windrider_marksman_brigandine':
+      return drawRangerJerkin24('#083344', '#155e75', '#475569', '#67e8f9');
+    case 'windrider_marksman_bracers':
+      return drawWave1Gloves24('#083344', '#155e75', '#67e8f9');
+    case 'windrider_marksman_boots':
+      return drawWave1Boots24('#083344', '#155e75', '#67e8f9');
+    case 'cinderstalker_hood':
+      return drawRangerHood24('#1c1110', '#452b29', '#c2410c', '#fde047');
+    case 'cinderstalker_vest':
+      return drawRangerJerkin24('#1c1110', '#452b29', '#9a3412', '#fb923c');
+    case 'cinderstalker_treads':
+      return drawWave1Boots24('#1c1110', '#452b29', '#fb923c');
+    // STR-Gated Knight 2nd-Job Warplate Set (Valiant Bastion)
+    case 'valiant_bastion_helm':
+      return drawKnightGreathelm24('#172554', '#3b64ad', '#93c5fd', '#fde047');
+    case 'valiant_bastion_plate':
+      return drawKnightPlate24('#172554', '#2b4c8c', '#93c5fd', '#fde047');
+    case 'valiant_bastion_gauntlets':
+      return drawWave1Gloves24('#172554', '#3b64ad', '#fde047');
+    case 'valiant_bastion_greaves':
+      return drawWave1Boots24('#172554', '#3b64ad', '#fde047');
     // Mining Uncut Gems & Crafting Cut Gems
     case 'uncut_sapphire':
       return drawGem24(false, '#1d4ed8', '#3b82f6', '#93c5fd');
@@ -3368,6 +3449,127 @@ function drawWave1Cloak24(dark: string, mid: string, trim: string): HTMLCanvasEl
     px(ctx, 7, 13, mid, 9, 5);
     px(ctx, 5, 19, trim, 14, 2);
     px(ctx, 11, 5, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWizardHat24(dark: string, mid: string, band: string, gem: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Curved pointed wizard spire
+    px(ctx, 13, 3, dark, 4, 2);
+    px(ctx, 11, 5, dark, 5, 3);
+    px(ctx, 12, 5, mid, 3, 2);
+    px(ctx, 9, 8, dark, 7, 4);
+    px(ctx, 10, 8, mid, 4, 4);
+    px(ctx, 7, 12, dark, 10, 4);
+    px(ctx, 8, 12, mid, 6, 4);
+    // Hatband + glowing clasp gem
+    px(ctx, 6, 15, band, 12, 2);
+    px(ctx, 10, 14, gem, 4, 3);
+    px(ctx, 11, 14, '#ffffff', 2, 1);
+    // Wide curved wizard brim
+    px(ctx, 3, 17, dark, 18, 3);
+    px(ctx, 4, 17, mid, 14, 2);
+    px(ctx, 5, 17, band, 5, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawMageRobe24(dark: string, mid: string, trim: string, gem: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Wide flaring sleeves + upper vestments
+    px(ctx, 4, 6, dark, 16, 6);
+    px(ctx, 5, 7, mid, 14, 4);
+    px(ctx, 4, 10, trim, 3, 2);
+    px(ctx, 17, 10, trim, 3, 2);
+    // Flowing full-length robe skirt
+    px(ctx, 7, 5, dark, 10, 15);
+    px(ctx, 6, 13, dark, 12, 7);
+    px(ctx, 8, 6, mid, 8, 13);
+    px(ctx, 7, 14, mid, 10, 5);
+    // Vertical embroidered stole + belt gem + trim hem
+    px(ctx, 10, 5, trim, 4, 14);
+    px(ctx, 11, 6, '#fffbeb', 2, 12);
+    px(ctx, 7, 12, trim, 10, 2);
+    px(ctx, 10, 11, gem, 4, 3);
+    px(ctx, 11, 11, '#ffffff', 2, 1);
+    px(ctx, 6, 19, trim, 12, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawRangerHood24(dark: string, mid: string, trim: string, clasp: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Swept pointed scout cowl + mantlet shoulders
+    px(ctx, 7, 4, dark, 10, 4);
+    px(ctx, 5, 7, dark, 14, 11);
+    px(ctx, 4, 15, dark, 16, 4);
+    px(ctx, 8, 5, mid, 8, 3);
+    px(ctx, 6, 8, mid, 12, 9);
+    px(ctx, 5, 16, mid, 14, 2);
+    // Shadowed face opening + trim hem & clasp
+    px(ctx, 9, 9, '#0f172a', 6, 6);
+    px(ctx, 8, 8, trim, 8, 1);
+    px(ctx, 5, 17, trim, 14, 1);
+    px(ctx, 11, 15, clasp, 2, 3);
+    px(ctx, 11, 15, '#fffbeb', 1, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawRangerJerkin24(dark: string, mid: string, strap: string, buckle: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Slim tapered scout brigandine with short sleeves
+    px(ctx, 4, 6, dark, 16, 5);
+    px(ctx, 6, 5, dark, 12, 14);
+    px(ctx, 5, 7, mid, 14, 3);
+    px(ctx, 7, 6, mid, 10, 12);
+    // Diagonal archer quiver bandolier + belt & gold buckle
+    for (let i = 0; i < 8; i++) {
+      px(ctx, 7 + i, 6 + i, strap, 2, 2);
+    }
+    px(ctx, 6, 13, '#1e1b18', 12, 2);
+    px(ctx, 10, 13, buckle, 4, 2);
+    px(ctx, 11, 13, '#fffbeb', 2, 1);
+    px(ctx, 7, 17, strap, 10, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawKnightGreathelm24(dark: string, mid: string, hi: string, gold: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Crested warplate greathelm with gold crown plume & T-visor
+    px(ctx, 9, 3, gold, 6, 3);
+    px(ctx, 10, 2, '#fffbeb', 4, 2);
+    px(ctx, 6, 6, dark, 12, 13);
+    px(ctx, 7, 7, mid, 10, 11);
+    px(ctx, 8, 7, hi, 4, 4);
+    px(ctx, 6, 9, gold, 12, 2);
+    // T-visor slit
+    px(ctx, 8, 12, '#0f172a', 8, 2);
+    px(ctx, 11, 12, '#0f172a', 2, 6);
+    px(ctx, 9, 12, gold, 2, 1);
+    px(ctx, 13, 12, gold, 2, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawKnightPlate24(dark: string, mid: string, hi: string, gold: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Heavy sculpted pauldrons & breastplate cuirass
+    px(ctx, 3, 5, dark, 18, 6);
+    px(ctx, 4, 6, mid, 16, 4);
+    px(ctx, 4, 6, hi, 5, 2);
+    px(ctx, 15, 6, hi, 5, 2);
+    px(ctx, 6, 6, dark, 12, 13);
+    px(ctx, 7, 7, mid, 10, 11);
+    px(ctx, 8, 7, hi, 4, 4);
+    // Gilded crest emblem & armored belt
+    px(ctx, 10, 8, gold, 4, 4);
+    px(ctx, 11, 9, '#fffbeb', 2, 2);
+    px(ctx, 6, 14, dark, 12, 2);
+    px(ctx, 10, 14, gold, 4, 2);
+    px(ctx, 6, 17, gold, 12, 2);
   });
   return applyPixelOutline(c, '#141926');
 }

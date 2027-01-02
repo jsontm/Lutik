@@ -4575,6 +4575,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('LoadoutKnight', 'knight', (m) => msgs.push(m));
     promoteToFirstJob(world, hero);
+    hero.unspentAp = (hero.level - 1) * 5;
+    world.handleMessage(hero.id, { type: 'auto_allocate_ap' }, 950);
 
     // Give hero two distinct weapon sets
     const bossSword = createItemInstance('mithril_warblade', { id: 'w_boss', rarity: 'epic' });
@@ -8380,6 +8382,7 @@ describe('Lutik MMORPG Core Systems', () => {
     for (const p of [knight, wizard, ranger]) {
       let s = 0;
       while (p.level < 7 && s++ < 25) grantCharacterXp(p, p.xpToNext);
+      world.handleMessage(p.id, { type: 'auto_allocate_ap' }, 900);
       expect(getPlayerJobTier(p)).toBe(0);
     }
 
@@ -8446,20 +8449,28 @@ describe('Lutik MMORPG Core Systems', () => {
       )
     ).toBe(true);
 
-    // Reaching Level 84 allows equipping Glacier Vanguard Greatsword cleanly!
+    // Reaching Level 84 without spending AP is still gated by primary STR requirement!
     while (knight.level < 84 && s++ < 200) grantCharacterXp(knight, knight.xpToNext);
+    const check84Unallocated = checkItemEquipRequirements(knight, glacierSword);
+    expect(check84Unallocated.ok).toBe(false);
+    expect(check84Unallocated.levelMet).toBe(true);
+    expect(check84Unallocated.statsMet).toBe(false);
+
+    // Allocating earned AP allows equipping Glacier Vanguard Greatsword cleanly!
+    world.handleMessage(knight.id, { type: 'auto_allocate_ap' }, 1150);
     expect(checkItemEquipRequirements(knight, glacierSword).ok).toBe(true);
     world.handleMessage(knight.id, { type: 'equip_item', itemId: glacierSword.id }, 1200);
     expect(knight.equipment.weapon?.id).toBe(glacierSword.id);
 
-    // Lv.1 Beginner Bowman trying to equip Glacier Vanguard Greatsword sees ALL 3 reasons (class, 1st Job, Level)!
+    // Lv.1 Beginner Bowman trying to equip Glacier Vanguard Greatsword sees ALL 4 reasons (class, 1st Job, Level, STR)!
     const newbieBow = await world.addPlayer('NewbieBow', 'ranger', () => {});
     const multiCheck = checkItemEquipRequirements(newbieBow, glacierSword);
     expect(multiCheck.ok).toBe(false);
     expect(multiCheck.classMet).toBe(false);
     expect(multiCheck.jobMet).toBe(false);
     expect(multiCheck.levelMet).toBe(false);
-    expect(multiCheck.reasons.length).toBe(3);
+    expect(multiCheck.statsMet).toBe(false);
+    expect(multiCheck.reasons.length).toBe(4);
   });
 
   it('supports Party Finder (LFG) posting with auto-party creation, min-level gating, 1-tap join, and unlisting', async () => {

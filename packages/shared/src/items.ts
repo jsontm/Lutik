@@ -1,4 +1,6 @@
 import type {
+  ClassId,
+  CoreStatKey,
   EquipmentMap,
   GearDifficultyTier,
   GearSourcePillar,
@@ -218,8 +220,8 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     sourcePillar: 'crafting',
     difficulty: 'accessible',
     roleTag: 'Spell AoE Radius, MP & Cooldowns',
-    howToObtain: 'Crafted at Valenhold Forge (Oak Logs & Rune Essence)',
-    pieceIds: ['oak_runecowl', 'oak_rune_wraps', 'oak_focus_charm'],
+    howToObtain: 'Crafted via Crafting / Forge (Oak Logs, Spun Flax & Rune Essence) & Era 1 drops',
+    pieceIds: ['oak_runecowl', 'oak_rune_vestment', 'oak_rune_wraps', 'oak_focus_charm'],
     tiers: [
       {
         pieces: 2,
@@ -245,8 +247,15 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     sourcePillar: 'boss_raid',
     difficulty: 'challenge',
     roleTag: 'High-Crit Arcane Caster',
-    howToObtain: 'Abyssal Archlich Boss & Sunken Catacombs',
-    pieceIds: ['archlich_scepter', 'starlight_mantle', 'astral_gloves', 'starlight_pendant'],
+    howToObtain: 'Elder Blightwood, Crypt Warden, Abyssal Archlich & Runecrafting',
+    pieceIds: [
+      'archlich_scepter',
+      'starlight_arcana_hat',
+      'starlight_arcana_robe',
+      'starlight_mantle',
+      'astral_gloves',
+      'starlight_pendant'
+    ],
     tiers: [
       { pieces: 2, label: '+16 MAG, +80 Max MP', stats: { magic: 16, maxMp: 80 } },
       {
@@ -321,14 +330,14 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     tiers: [
       {
         pieces: 2,
-        label: '+15 DEF, +80 Max HP, +6% Dmg Reduction',
-        stats: { defense: 15, maxHp: 80 },
+        label: '+16 ATK, +15 DEF, +80 Max HP, +6% Dmg Reduction',
+        stats: { attack: 16, defense: 15, maxHp: 80 },
         damageReductionPct: 0.06
       },
       {
         pieces: 3,
-        label: '+12 DEF, +22% Shield Power, +5 HP Regen/tick',
-        stats: { defense: 12 },
+        label: '+18 ATK, +12 DEF, +22% Shield Power, +5 HP Regen/tick',
+        stats: { attack: 18, defense: 12 },
         shieldPowerPct: 0.22,
         passiveHpRegen: 5
       }
@@ -876,8 +885,8 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       },
       {
         pieces: 3,
-        label: '+4 ATK/MAG, +3% Crit & +5% Move Speed',
-        stats: { attack: 4, magic: 4, critChance: 3 },
+        label: '+10 ATK/MAG, +3% Crit & +5% Move Speed',
+        stats: { attack: 10, magic: 10, critChance: 3 },
         moveSpeedBonus: 0.05
       }
     ]
@@ -896,13 +905,13 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     tiers: [
       {
         pieces: 2,
-        label: '+10 DEF, +58 Max HP & +6 ATK/MAG',
-        stats: { defense: 10, maxHp: 58, attack: 6, magic: 6 }
+        label: '+10 DEF, +58 Max HP & +14 ATK/MAG',
+        stats: { defense: 10, maxHp: 58, attack: 14, magic: 14 }
       },
       {
         pieces: 3,
-        label: '+5% Crit, +6% Dmg Reduction & +10% Skilling XP',
-        stats: { critChance: 5 },
+        label: '+10 ATK/MAG, +5% Crit, +6% Dmg Reduction & +10% Skilling XP',
+        stats: { attack: 10, magic: 10, critChance: 5 },
         damageReductionPct: 0.06,
         gatherXpBonus: 0.1
       }
@@ -984,7 +993,7 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     sourcePillar: 'monsters',
     difficulty: 'contested',
     roleTag: 'Era 2 Frontline Knight Tank & Bastion Mitigation',
-    howToObtain: 'Drops from Ironfang Bruisers, Sappers & Siegebreakers across Goblin Outpost & Timberlands',
+    howToObtain: 'Forged at Smithing Anvil (Lv.24+) & drops from Ironfang Bruisers, Sappers & Siegebreakers',
     pieceIds: [
       'ironfang_vanguard_helm',
       'ironfang_vanguard_plate',
@@ -1000,15 +1009,15 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       },
       {
         pieces: 3,
-        label: '+18 ATK, +26% Shield Power, +8 HP Regen/tick',
-        stats: { attack: 18 },
+        label: '+24 ATK, +26% Shield Power, +8 HP Regen/tick',
+        stats: { attack: 24 },
         shieldPowerPct: 0.26,
         passiveHpRegen: 8
       },
       {
         pieces: 4,
-        label: '+20 DEF, +110 Max HP & +5% Extra Dmg Reduction',
-        stats: { defense: 20, maxHp: 110 },
+        label: '+18 ATK, +20 DEF, +110 Max HP & +5% Extra Dmg Reduction',
+        stats: { attack: 18, defense: 20, maxHp: 110 },
         damageReductionPct: 0.05
       }
     ]
@@ -1171,6 +1180,290 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         stats: { attack: 18, magic: 18 },
         lifeLeechOnCrit: 0.1,
         cooldownReduction: 0.1
+      }
+    ]
+  },
+  starthread_novice: {
+    id: 'starthread_novice',
+    name: 'Starthread Novice',
+    color: '#60a5fa',
+    reqLevel: 3,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Era 1 Starter INT Mage Robes (Lv.3 Counterpart to Bronze & Meadowscout)',
+    howToObtain: 'Tailored at Crafting Bench (Robes, Lv.2+) & drops from Meadows / Cellar / Crystal Slimes',
+    pieceIds: ['starthread_novice_hat', 'starthread_novice_robe', 'starthread_novice_slippers'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+3 MAG, +25 Max MP, +2% Crit',
+        stats: { magic: 3, maxMp: 25, critChance: 2 }
+      },
+      {
+        pieces: 3,
+        label: '+4 MAG, -6% Cooldowns, +4% Move Speed',
+        stats: { magic: 4 },
+        cooldownReduction: 0.06,
+        moveSpeedBonus: 0.04
+      }
+    ]
+  },
+  leysilk_scholar: {
+    id: 'leysilk_scholar',
+    name: 'Leysilk Scholar',
+    color: '#2dd4bf',
+    reqLevel: 8,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Era 1 Mid INT Mage Silk Vestments & AoE Casting',
+    howToObtain: 'Crafting Bench (Robes, Lv.8+) & drops from Lord Malrik, Crypt Acolyte & Briar Spiders',
+    pieceIds: [
+      'leysilk_scholar_hat',
+      'leysilk_scholar_robe',
+      'leysilk_scholar_gloves',
+      'leysilk_scholar_slippers'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+8 MAG, +55 Max MP, +4% Crit',
+        stats: { magic: 8, maxMp: 55, critChance: 4 }
+      },
+      {
+        pieces: 3,
+        label: '+10 MAG, -8% Cooldowns, +0.35t AoE Radius',
+        stats: { magic: 10 },
+        cooldownReduction: 0.08,
+        aoeRadiusBonus: 0.35
+      }
+    ]
+  },
+  astral_weaver: {
+    id: 'astral_weaver',
+    name: 'Astral Weaver',
+    color: '#a78bfa',
+    reqLevel: 13,
+    category: 'combat',
+    sourcePillar: 'pq_dungeon',
+    difficulty: 'contested',
+    roleTag: '1st Job INT Wizard Robes, Arcane Ward & Spell Crit',
+    howToObtain: 'Crafting Bench (Robes, Lv.13+) & drops from Belfry Specters, Rift Shades & Chronomancers',
+    pieceIds: ['astral_weaver_hat', 'astral_weaver_robe', 'astral_weaver_wraps', 'astral_weaver_boots'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+10 MAG, +75 Max MP, +12% Shield Power',
+        stats: { magic: 10, maxMp: 75 },
+        shieldPowerPct: 0.12
+      },
+      {
+        pieces: 3,
+        label: '+14 MAG, +6% Crit, -9% Cooldowns, +12% Crit Dmg',
+        stats: { magic: 14, critChance: 6 },
+        cooldownReduction: 0.09,
+        critDamageBonus: 0.12
+      }
+    ]
+  },
+  archmage_spire: {
+    id: 'archmage_spire',
+    name: 'Archmage Spire',
+    color: '#f472b6',
+    reqLevel: 30,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'challenge',
+    roleTag: '2nd Job Pyromancer & Cryomancer Pinnacle INT Regalia',
+    howToObtain: 'Crafting Bench (Robes, Lv.28+) & drops from Bone Necromancers, Wraiths & Abyssal Archlich',
+    pieceIds: [
+      'archmage_spire_hat',
+      'archmage_spire_robe',
+      'archmage_spire_gloves',
+      'archmage_spire_boots'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20 MAG, +120 Max MP, +0.45t AoE Radius',
+        stats: { magic: 20, maxMp: 120 },
+        aoeRadiusBonus: 0.45
+      },
+      {
+        pieces: 3,
+        label: '+24 MAG, +10% Crit, +18% Crit Dmg, -11% Cooldowns',
+        stats: { magic: 24, critChance: 10 },
+        critDamageBonus: 0.18,
+        cooldownReduction: 0.11
+      },
+      {
+        pieces: 4,
+        label: '+18 MAG, +16% Shield Power, +14% Extra Crit Dmg',
+        stats: { magic: 18 },
+        shieldPowerPct: 0.16,
+        critDamageBonus: 0.14
+      }
+    ]
+  },
+  meadowscout: {
+    id: 'meadowscout',
+    name: 'Meadowscout Hide',
+    color: '#4ade80',
+    reqLevel: 3,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Era 1 Starter DEX Ranger Leather (Lv.3 Counterpart to Bronze & Starthread)',
+    howToObtain: 'Tailored at Crafting Bench (Leather, Lv.2+) & drops from Meadow Boarlets, Gnawers & Timber Beetles',
+    pieceIds: ['meadowscout_hood', 'meadowscout_jerkin', 'meadowscout_treads'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+3 ATK, +28 Max HP, +3% Crit',
+        stats: { attack: 3, maxHp: 28, critChance: 3 }
+      },
+      {
+        pieces: 3,
+        label: '+4 ATK, +5% Crit Dmg, +5% Move Speed',
+        stats: { attack: 4 },
+        critDamageBonus: 0.05,
+        moveSpeedBonus: 0.05
+      }
+    ]
+  },
+  thornwood_ranger: {
+    id: 'thornwood_ranger',
+    name: 'Thornwood Ranger',
+    color: '#10b981',
+    reqLevel: 13,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'contested',
+    roleTag: '1st Job DEX Ranger Brigandine, Agile Crit & Kiting',
+    howToObtain: 'Crafting Bench (Leather, Lv.13+) & drops from Timber Wolves, Broodspinners, Moss Trolls & Horologium',
+    pieceIds: [
+      'thornwood_ranger_hood',
+      'thornwood_ranger_brigandine',
+      'thornwood_ranger_bracers',
+      'thornwood_ranger_boots'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+10 ATK, +55 Max HP, +5% Crit',
+        stats: { attack: 10, maxHp: 55, critChance: 5 }
+      },
+      {
+        pieces: 3,
+        label: '+12 ATK, +14% Crit Dmg, +8% Move Speed',
+        stats: { attack: 12 },
+        critDamageBonus: 0.14,
+        moveSpeedBonus: 0.08
+      }
+    ]
+  },
+  windrider_marksman: {
+    id: 'windrider_marksman',
+    name: 'Windrider Marksman',
+    color: '#22d3ee',
+    reqLevel: 30,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'challenge',
+    roleTag: '2nd Job Marksman & Shadowblade Pinnacle DEX Brigandine',
+    howToObtain: 'Crafting Bench (Leather, Lv.28+) & drops from Bone Archers, Overlord Vragh & Warlord Krag',
+    pieceIds: [
+      'windrider_marksman_hood',
+      'windrider_marksman_brigandine',
+      'windrider_marksman_bracers',
+      'windrider_marksman_boots'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20 ATK, +5% Crit, +8% Move Speed',
+        stats: { attack: 20, critChance: 5 },
+        moveSpeedBonus: 0.08
+      },
+      {
+        pieces: 3,
+        label: '+22 ATK, +5% Crit, +18% Crit Dmg, -9% Cooldowns',
+        stats: { attack: 22, critChance: 5 },
+        critDamageBonus: 0.18,
+        cooldownReduction: 0.09
+      },
+      {
+        pieces: 4,
+        label: '+16 ATK, +10% Crit Life Leech, +12% Extra Crit Dmg',
+        stats: { attack: 16 },
+        lifeLeechOnCrit: 0.1,
+        critDamageBonus: 0.12
+      }
+    ]
+  },
+  cinderstalker: {
+    id: 'cinderstalker',
+    name: 'Cinderstalker Leather',
+    color: '#fb923c',
+    reqLevel: 48,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'challenge',
+    roleTag: 'Era 3 Ashen DEX Ranger Crit-Burst & Mobility Set',
+    howToObtain: 'Crafting Bench (Leather, Lv.46+) & drops from Orc Marauders, Dread Knights & Emberforged Titan',
+    pieceIds: ['cinderstalker_hood', 'cinderstalker_vest', 'cinderstalker_treads'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24 ATK, +6% Crit, +10% Move Speed',
+        stats: { attack: 24, critChance: 6 },
+        moveSpeedBonus: 0.1
+      },
+      {
+        pieces: 3,
+        label: '+30 ATK, +5% Crit, +22% Crit Dmg, +8% Crit Life Leech',
+        stats: { attack: 30, critChance: 5 },
+        critDamageBonus: 0.22,
+        lifeLeechOnCrit: 0.08
+      }
+    ]
+  },
+  valiant_bastion: {
+    id: 'valiant_bastion',
+    name: 'Valiant Bastion',
+    color: '#facc15',
+    reqLevel: 30,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'challenge',
+    roleTag: '2nd Job Paladin & Berserker Pinnacle STR Warplate',
+    howToObtain: 'Smithing Anvil (Lv.28+) & drops from Dread Legionnaires, Overlord Vragh & Warlord Krag',
+    pieceIds: [
+      'valiant_bastion_helm',
+      'valiant_bastion_plate',
+      'valiant_bastion_gauntlets',
+      'valiant_bastion_greaves'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+22 ATK, +24 DEF, +150 Max HP, +6% Dmg Reduction',
+        stats: { attack: 22, defense: 24, maxHp: 150 },
+        damageReductionPct: 0.06
+      },
+      {
+        pieces: 3,
+        label: '+22 ATK, +20 DEF, +24% Shield Power, +10 HP Regen/tick',
+        stats: { attack: 22, defense: 20 },
+        shieldPowerPct: 0.24,
+        passiveHpRegen: 10
+      },
+      {
+        pieces: 4,
+        label: '+16 ATK, +80 Max HP, +5% Crit, +6% Extra Dmg Reduction',
+        stats: { attack: 16, maxHp: 80, critChance: 5 },
+        damageReductionPct: 0.06
       }
     ]
   }
@@ -3724,6 +4017,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'wizard',
     requiredJobTier: 1,
     minLevel: 30,
+    reqStats: { int: 60 },
     baseStats: { magic: 45, maxMp: 194, critChance: 8, defense: 12 },
     icon: 'orb',
     description: 'Bound spellbook humming with starlight formulae for 1st Job Wizards.',
@@ -4825,6 +5119,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'wizard',
     requiredJobTier: 1,
     minLevel: 74,
+    reqStats: { int: 112 },
     baseStats: { magic: 86, maxMp: 331, critChance: 10, defense: 31 },
     runeSaveChance: 0.48,
     icon: 'staff',
@@ -4876,6 +5171,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'wizard',
     requiredJobTier: 2,
     minLevel: 128,
+    reqStats: { int: 148 },
     baseStats: { magic: 140, maxMp: 543, critChance: 15, defense: 54 },
     runeSaveChance: 0.65,
     icon: 'staff',
@@ -5461,6 +5757,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'helm',
     minLevel: 52,
+    reqStats: { int: 88 },
     setId: 'emberglass_pyre',
     baseStats: { magic: 76, maxMp: 261, critChance: 9, defense: 31 },
     icon: 'helm',
@@ -5474,8 +5771,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'armor',
     minLevel: 52,
+    reqStats: { int: 90 },
     setId: 'emberglass_pyre',
-    baseStats: { magic: 90, maxMp: 365, defense: 49, critChance: 8 },
+    baseStats: { magic: 90, maxMp: 365, defense: 49, maxHp: 220, critChance: 8 },
     icon: 'armor',
     description: 'Fused cinder-silk mantle forged for devastating wide-area spellcraft.',
     sellValue: 375,
@@ -5487,6 +5785,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'ring',
     minLevel: 52,
+    reqStats: { int: 90 },
     setId: 'emberglass_pyre',
     baseStats: { magic: 66, maxMp: 222, critChance: 10, speed: 5 },
     icon: 'ring',
@@ -6569,6 +6868,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'helm',
     minLevel: 26,
+    reqStats: { int: 54 },
     setId: 'shamanic_hexweave',
     baseStats: { magic: 30, maxMp: 95, critChance: 7, defense: 14 },
     icon: 'helm',
@@ -6582,6 +6882,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'armor',
     minLevel: 26,
+    reqStats: { int: 54 },
     setId: 'shamanic_hexweave',
     baseStats: { magic: 38, maxMp: 135, maxHp: 145, defense: 22 },
     icon: 'armor',
@@ -6595,6 +6896,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'gloves',
     minLevel: 26,
+    reqStats: { int: 54 },
     setId: 'shamanic_hexweave',
     baseStats: { magic: 28, critChance: 8, speed: 6, maxMp: 75 },
     icon: 'gloves',
@@ -8597,6 +8899,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'helm',
     classRestriction: 'wizard',
     minLevel: 14,
+    reqStats: { int: 26 },
     baseStats: { magic: 15, defense: 11, maxMp: 55, critChance: 3 },
     icon: 'iron_runecirclet',
     description: 'Hammered iron brow-band inlaid with copper channels to amplify Wizard spellcasting.',
@@ -8611,6 +8914,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'helm',
     classRestriction: 'wizard',
     minLevel: 68,
+    reqStats: { int: 108 },
     baseStats: { magic: 68, defense: 44, maxMp: 245, critChance: 8 },
     icon: 'starlight_spellcrown',
     description: 'Anvil-forged starlight diadem radiating arcane precision for master Wizards.',
@@ -9590,8 +9894,681 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
       hpRegenPerTick: 18
     },
     defaultRarity: 'epic'
+  },
+  // ==================== INT-GATED MAGE ROBES, HATS & REGALIA (Lv.3–Lv.30) ====================
+  starthread_novice_hat: {
+    id: 'starthread_novice_hat',
+    name: 'Starthread Novice Hat',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    minLevel: 3,
+    reqStats: { int: 8 },
+    setId: 'starthread_novice',
+    baseStats: { magic: 5, maxMp: 26, defense: 4, critChance: 2 },
+    icon: 'starthread_novice_hat',
+    description: 'Pointed indigo-linen apprentice hat stitched with starthread and a brass star clasp. Requires 8 INT.',
+    sellValue: 55,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  starthread_novice_robe: {
+    id: 'starthread_novice_robe',
+    name: 'Starthread Novice Robe',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'wizard',
+    minLevel: 3,
+    reqStats: { int: 8 },
+    setId: 'starthread_novice',
+    baseStats: { magic: 7, maxMp: 38, defense: 6, maxHp: 46 },
+    icon: 'starthread_novice_robe',
+    description: 'Floating cobalt-indigo linen vestments woven for young arcane casters. Requires 8 INT.',
+    sellValue: 72,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  starthread_novice_slippers: {
+    id: 'starthread_novice_slippers',
+    name: 'Starthread Novice Slippers',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'wizard',
+    minLevel: 3,
+    reqStats: { int: 8 },
+    setId: 'starthread_novice',
+    baseStats: { magic: 4, maxMp: 21, defense: 4, speed: 3 },
+    icon: 'starthread_novice_slippers',
+    description: 'Featherlight indigo caster slippers that hum softly above cobblestone roads. Requires 8 INT.',
+    sellValue: 48,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  oak_rune_vestment: {
+    id: 'oak_rune_vestment',
+    name: 'Runewoven Oak Vestment',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 5,
+    reqStats: { int: 12 },
+    setId: 'oak_acolyte',
+    baseStats: { magic: 11, maxMp: 52, defense: 9, maxHp: 56 },
+    icon: 'oak_rune_vestment',
+    description: 'Moss-trimmed floating grove vestments inlaid with glowing oak-bark runes. Completes the Runewoven Acolyte set. Requires 12 INT.',
+    sellValue: 96,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  leysilk_scholar_hat: {
+    id: 'leysilk_scholar_hat',
+    name: 'Leysilk Scholar Hat',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    minLevel: 8,
+    reqStats: { int: 18 },
+    setId: 'leysilk_scholar',
+    baseStats: { magic: 10, maxMp: 48, defense: 8, maxHp: 30, critChance: 3 },
+    icon: 'leysilk_scholar_hat',
+    description: 'Curved teal-sapphire spider-silk wizard hat banded with a ley-silver focus crystal. Requires 18 INT.',
+    sellValue: 118,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  leysilk_scholar_robe: {
+    id: 'leysilk_scholar_robe',
+    name: 'Leysilk Scholar Robe',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'wizard',
+    minLevel: 8,
+    reqStats: { int: 18 },
+    setId: 'leysilk_scholar',
+    baseStats: { magic: 13, maxMp: 65, defense: 13, maxHp: 66, critChance: 2 },
+    icon: 'leysilk_scholar_robe',
+    description: 'Shimmering Briar-silk vestments channeling ley-currents through silver embroidery. Requires 18 INT.',
+    sellValue: 148,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  leysilk_scholar_gloves: {
+    id: 'leysilk_scholar_gloves',
+    name: 'Leysilk Casting Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'wizard',
+    minLevel: 8,
+    reqStats: { int: 18 },
+    setId: 'leysilk_scholar',
+    baseStats: { magic: 9, maxMp: 38, critChance: 3, speed: 3 },
+    icon: 'leysilk_scholar_gloves',
+    description: 'Fine teal silk casting gloves that quicken somatic incantations. Requires 18 INT.',
+    sellValue: 102,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  leysilk_scholar_slippers: {
+    id: 'leysilk_scholar_slippers',
+    name: 'Leysilk Scholar Slippers',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'wizard',
+    minLevel: 8,
+    reqStats: { int: 18 },
+    setId: 'leysilk_scholar',
+    baseStats: { magic: 8, maxMp: 34, defense: 7, speed: 5 },
+    icon: 'leysilk_scholar_slippers',
+    description: 'Silver-buckled spider-silk slippers woven for brisk battlefield repositioning. Requires 18 INT.',
+    sellValue: 98,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  astral_weaver_hat: {
+    id: 'astral_weaver_hat',
+    name: 'Astral Weaver Hat',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { int: 28 },
+    setId: 'astral_weaver',
+    baseStats: { magic: 16, maxMp: 68, defense: 13, maxHp: 45, critChance: 4 },
+    icon: 'astral_weaver_hat',
+    description: 'Tall midnight-amethyst 1st-Job Wizard spire hat pinned with a gleaming golden crescent. Requires 28 INT.',
+    sellValue: 195,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  astral_weaver_robe: {
+    id: 'astral_weaver_robe',
+    name: 'Astral Weaver Robes',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { int: 28 },
+    setId: 'astral_weaver',
+    baseStats: { magic: 20, maxMp: 94, defense: 21, maxHp: 100, critChance: 4 },
+    icon: 'astral_weaver_robe',
+    description: 'Royal amethyst arch-robes threaded with starlight gold that drift effortlessly on astral currents. Requires 28 INT.',
+    sellValue: 235,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  astral_weaver_wraps: {
+    id: 'astral_weaver_wraps',
+    name: 'Astral Weaver Wraps',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { int: 28 },
+    setId: 'astral_weaver',
+    baseStats: { magic: 14, maxMp: 54, critChance: 4, speed: 4 },
+    icon: 'astral_weaver_wraps',
+    description: 'Constellation-stitched velvet handwraps amplifying spell speed and arcane ward stability. Requires 28 INT.',
+    sellValue: 172,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  astral_weaver_boots: {
+    id: 'astral_weaver_boots',
+    name: 'Astral Weaver Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { int: 28 },
+    setId: 'astral_weaver',
+    baseStats: { magic: 12, maxMp: 44, defense: 12, speed: 6 },
+    icon: 'astral_weaver_boots',
+    description: 'Gold-piped amethyst caster boots infused with astral levitation sigils. Requires 28 INT.',
+    sellValue: 168,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  starlight_arcana_hat: {
+    id: 'starlight_arcana_hat',
+    name: 'Starlight Arcana Hat',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 16,
+    reqStats: { int: 34 },
+    setId: 'starlight_arcana',
+    baseStats: { magic: 22, maxMp: 88, defense: 18, maxHp: 80, critChance: 5 },
+    icon: 'starlight_arcana_hat',
+    description: 'Celestial sapphire archmage hat crowned with a radiant starlight diamond crest. Requires 34 INT.',
+    sellValue: 265,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  starlight_arcana_robe: {
+    id: 'starlight_arcana_robe',
+    name: 'Starlight Arcana Robe',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 16,
+    reqStats: { int: 34 },
+    setId: 'starlight_arcana',
+    baseStats: { magic: 26, maxMp: 118, defense: 26, maxHp: 130, critChance: 5 },
+    icon: 'starlight_arcana_robe',
+    description: 'Luminous celestial-blue starlight vestments radiating cold astral motes beneath the hem. Requires 34 INT.',
+    sellValue: 310,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  archmage_spire_hat: {
+    id: 'archmage_spire_hat',
+    name: 'Archmage Spire Hat',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { int: 66 },
+    setId: 'archmage_spire',
+    baseStats: { magic: 28, maxMp: 118, defense: 22, maxHp: 95, critChance: 6 },
+    icon: 'archmage_spire_hat',
+    description: 'Regal 2nd-Job Pyrefrost spire hat adorned with twin solar-gold and glacier-cyan focus gems. Requires 66 INT.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  archmage_spire_robe: {
+    id: 'archmage_spire_robe',
+    name: 'Archmage Spire Robe',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { int: 66 },
+    setId: 'archmage_spire',
+    baseStats: { magic: 36, maxMp: 165, defense: 32, maxHp: 150, critChance: 6 },
+    icon: 'archmage_spire_robe',
+    description: 'Imperial twilight-crimson grand vestments woven for 2nd-Job Pyromancers and Cryomancers. Requires 66 INT.',
+    sellValue: 485,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  archmage_spire_gloves: {
+    id: 'archmage_spire_gloves',
+    name: 'Archmage Spire Cuffs',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { int: 66 },
+    setId: 'archmage_spire',
+    baseStats: { magic: 26, maxMp: 92, defense: 14, maxHp: 65, critChance: 6, speed: 6 },
+    icon: 'archmage_spire_gloves',
+    description: 'Runeforged sovereign casting cuffs channeling blazing fire and glacial frost effortlessly. Requires 66 INT.',
+    sellValue: 365,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  archmage_spire_boots: {
+    id: 'archmage_spire_boots',
+    name: 'Archmage Spire Slippers',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { int: 66 },
+    setId: 'archmage_spire',
+    baseStats: { magic: 24, maxMp: 85, defense: 16, maxHp: 70, speed: 6 },
+    icon: 'archmage_spire_boots',
+    description: 'Gilded imperial levitation slippers trailing twin ember and frost glints. Requires 66 INT.',
+    sellValue: 355,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // ==================== DEX-GATED RANGER LEATHER & BRIGANDINE SETS (Lv.3–Lv.48) ====================
+  meadowscout_hood: {
+    id: 'meadowscout_hood',
+    name: 'Meadowscout Hide Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'ranger',
+    minLevel: 3,
+    reqStats: { dex: 8 },
+    setId: 'meadowscout',
+    baseStats: { attack: 5, defense: 5, maxHp: 22, critChance: 2, speed: 1 },
+    icon: 'meadowscout_hood',
+    description: 'Supple forest-dyed boarhide hood cut to keep an archer’s sightlines crisp. Requires 8 DEX.',
+    sellValue: 55,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  meadowscout_jerkin: {
+    id: 'meadowscout_jerkin',
+    name: 'Meadowscout Hide Jerkin',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'ranger',
+    minLevel: 3,
+    reqStats: { dex: 8 },
+    setId: 'meadowscout',
+    baseStats: { attack: 6, defense: 8, maxHp: 34, critChance: 1, speed: 2 },
+    icon: 'meadowscout_jerkin',
+    description: 'Stitched boarhide and linen scout jerkin strapped with a quiver bandolier. Requires 8 DEX.',
+    sellValue: 72,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  meadowscout_treads: {
+    id: 'meadowscout_treads',
+    name: 'Meadowscout Soft Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'ranger',
+    minLevel: 3,
+    reqStats: { dex: 8 },
+    setId: 'meadowscout',
+    baseStats: { attack: 4, defense: 5, maxHp: 16, speed: 3 },
+    icon: 'meadowscout_treads',
+    description: 'Quiet soft-soled tracking boots favored by Heartland rangers. Requires 8 DEX.',
+    sellValue: 48,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  thornwood_ranger_hood: {
+    id: 'thornwood_ranger_hood',
+    name: 'Thornwood Ranger Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { dex: 28 },
+    setId: 'thornwood_ranger',
+    baseStats: { attack: 15, defense: 16, maxHp: 64, critChance: 5, speed: 4 },
+    icon: 'thornwood_ranger_hood',
+    description: 'Wolf-lined deep-emerald 1st-Job scout cowl reinforced with iron cheek clasps. Requires 28 DEX.',
+    sellValue: 195,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  thornwood_ranger_brigandine: {
+    id: 'thornwood_ranger_brigandine',
+    name: 'Thornwood Brigandine',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { dex: 28 },
+    setId: 'thornwood_ranger',
+    baseStats: { attack: 19, defense: 24, maxHp: 96, critChance: 4, speed: 4 },
+    icon: 'thornwood_ranger_brigandine',
+    description: 'Layered timberwolf leather studded with riveted iron plates for nimble skirmishing. Requires 28 DEX.',
+    sellValue: 235,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  thornwood_ranger_bracers: {
+    id: 'thornwood_ranger_bracers',
+    name: 'Thornwood Draw Bracers',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { dex: 28 },
+    setId: 'thornwood_ranger',
+    baseStats: { attack: 14, defense: 10, maxHp: 40, critChance: 4, speed: 5 },
+    icon: 'thornwood_ranger_bracers',
+    description: 'Spider-silk-lined bowstring bracers that steady rapid volleys. Requires 28 DEX.',
+    sellValue: 172,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  thornwood_ranger_boots: {
+    id: 'thornwood_ranger_boots',
+    name: 'Thornwood Stalker Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 13,
+    reqStats: { dex: 28 },
+    setId: 'thornwood_ranger',
+    baseStats: { attack: 12, defense: 12, maxHp: 40, critChance: 3, speed: 5 },
+    icon: 'thornwood_ranger_boots',
+    description: 'Iron-cleated wolfhide hunting boots built for silent sprints through briar thickets. Requires 28 DEX.',
+    sellValue: 168,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  windrider_marksman_hood: {
+    id: 'windrider_marksman_hood',
+    name: 'Windrider Marksman Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { dex: 66 },
+    setId: 'windrider_marksman',
+    baseStats: { attack: 28, defense: 24, maxHp: 135, critChance: 7, speed: 5 },
+    icon: 'windrider_marksman_hood',
+    description: '2nd-Job slate-teal hunter cowl trimmed with mithril sighting lenses and gale plumes. Requires 66 DEX.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  windrider_marksman_brigandine: {
+    id: 'windrider_marksman_brigandine',
+    name: 'Windrider Brigandine',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { dex: 66 },
+    setId: 'windrider_marksman',
+    baseStats: { attack: 36, defense: 38, maxHp: 210, critChance: 7, speed: 6 },
+    icon: 'windrider_marksman_brigandine',
+    description: 'Mithril-scaled ember-fleece hunter brigandine engineered for Marksmen and Shadowblades. Requires 66 DEX.',
+    sellValue: 485,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  windrider_marksman_bracers: {
+    id: 'windrider_marksman_bracers',
+    name: 'Windrider Gale Bracers',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { dex: 66 },
+    setId: 'windrider_marksman',
+    baseStats: { attack: 26, defense: 20, maxHp: 105, critChance: 8, speed: 7 },
+    icon: 'windrider_marksman_bracers',
+    description: 'Feather-light mithril-ribbed archery cuffs that sharpen draw speed and lethal accuracy. Requires 66 DEX.',
+    sellValue: 365,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  windrider_marksman_boots: {
+    id: 'windrider_marksman_boots',
+    name: 'Windrider Stride Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { dex: 66 },
+    setId: 'windrider_marksman',
+    baseStats: { attack: 24, defense: 24, maxHp: 120, critChance: 6, speed: 10 },
+    icon: 'windrider_marksman_boots',
+    description: 'Sleek storm-teal leather greaves stitched with wind-crest spurs for unmatched kiting. Requires 66 DEX.',
+    sellValue: 355,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  cinderstalker_hood: {
+    id: 'cinderstalker_hood',
+    name: 'Cinderstalker Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 48,
+    reqStats: { dex: 85 },
+    setId: 'cinderstalker',
+    baseStats: { attack: 52, defense: 36, maxHp: 180, critChance: 9, speed: 7 },
+    icon: 'cinderstalker_hood',
+    description: 'Ash-charred ember-fleece hood with blazing copper goggles for Ashen Borderlands skirmishers. Requires 85 DEX.',
+    sellValue: 540,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  cinderstalker_vest: {
+    id: 'cinderstalker_vest',
+    name: 'Cinderstalker Leather Vest',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 48,
+    reqStats: { dex: 85 },
+    setId: 'cinderstalker',
+    baseStats: { attack: 64, defense: 52, maxHp: 260, critChance: 9, speed: 8 },
+    icon: 'cinderstalker_vest',
+    description: 'Scorch-treated ranger brigandine reinforced with mithril buckles and glowing ember seams. Requires 85 DEX.',
+    sellValue: 640,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  cinderstalker_treads: {
+    id: 'cinderstalker_treads',
+    name: 'Cinderstalker Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 48,
+    reqStats: { dex: 85 },
+    setId: 'cinderstalker',
+    baseStats: { attack: 48, defense: 40, maxHp: 180, critChance: 8, speed: 11 },
+    icon: 'cinderstalker_treads',
+    description: 'Cinder-soled stalking boots built to sprint effortlessly over burning ruins. Requires 85 DEX.',
+    sellValue: 510,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // ==================== STR-GATED KNIGHT 2ND-JOB WARPLATE SET (Lv.30) ====================
+  valiant_bastion_helm: {
+    id: 'valiant_bastion_helm',
+    name: 'Valiant Bastion Greathelm',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'knight',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { str: 66 },
+    setId: 'valiant_bastion',
+    baseStats: { attack: 24, defense: 36, maxHp: 195, critChance: 4 },
+    icon: 'valiant_bastion_helm',
+    description: 'Crested 2nd-Job mithril-and-gold greathelm forged for Paladins and Berserkers. Requires 66 STR.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  valiant_bastion_plate: {
+    id: 'valiant_bastion_plate',
+    name: 'Valiant Bastion Warplate',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'knight',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { str: 66 },
+    setId: 'valiant_bastion',
+    baseStats: { attack: 32, defense: 56, maxHp: 315, critChance: 4 },
+    icon: 'valiant_bastion_plate',
+    description: 'Heavy cobalt-steel and gilded mithril warplate built to break Era 2 warfronts. Requires 66 STR.',
+    sellValue: 485,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  valiant_bastion_gauntlets: {
+    id: 'valiant_bastion_gauntlets',
+    name: 'Valiant Bastion Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'knight',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { str: 66 },
+    setId: 'valiant_bastion',
+    baseStats: { attack: 24, defense: 28, maxHp: 165, critChance: 5, speed: 4 },
+    icon: 'valiant_bastion_gauntlets',
+    description: 'Articulated mithril war-gauntlets weighted for crushing cleaves and steadfast guard. Requires 66 STR.',
+    sellValue: 365,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  valiant_bastion_greaves: {
+    id: 'valiant_bastion_greaves',
+    name: 'Valiant Bastion Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'knight',
+    requiredJobTier: 2,
+    minLevel: 30,
+    reqStats: { str: 66 },
+    setId: 'valiant_bastion',
+    baseStats: { attack: 22, defense: 32, maxHp: 175, speed: 4 },
+    icon: 'valiant_bastion_greaves',
+    description: 'Gilded mithril sabatons anchored for immovable frontline charges. Requires 66 STR.',
+    sellValue: 355,
+    stackable: false,
+    defaultRarity: 'epic'
   }
 };
+
+/** Returns the primary core stat governing a class's gear requirements (Knight=STR, Wizard=INT, Ranger=DEX). */
+export function getClassPrimaryStat(classId: ClassId): CoreStatKey {
+  if (classId === 'wizard') return 'int';
+  if (classId === 'ranger') return 'dex';
+  return 'str';
+}
+
+/**
+ * Unified, strictly monotonic primary-stat requirement curve shared equally across Knight (STR),
+ * Wizard (INT), and Ranger (DEX) so all three classes scale together cleanly alongside +5 AP/level.
+ */
+export function computeClassGearStatReq(minLevel: number): number {
+  const lv = Math.max(1, Math.floor(minLevel || 1));
+  if (lv <= 1) return 4;
+  if (lv <= 30) return Math.round(4 + (lv - 1) * 2.0);
+  if (lv <= 70) return Math.round(62 + (lv - 30) * 1.25);
+  return Math.round(112 + (lv - 70) * 0.75);
+}
+
+const ARCHETYPE_SET_PRIMARY_STAT: Partial<Record<SetBonusId, CoreStatKey>> = {
+  // Knight / Melee STR sets
+  boarhide_bruiser: 'str',
+  bronze_bulwark: 'str',
+  ironfang_vanguard: 'str',
+  valiant_bastion: 'str',
+  ashen_raider: 'str',
+  // Wizard / Caster INT sets
+  starthread_novice: 'int',
+  oak_acolyte: 'int',
+  leysilk_scholar: 'int',
+  astral_weaver: 'int',
+  starlight_arcana: 'int',
+  shamanic_hexweave: 'int',
+  archmage_spire: 'int',
+  emberglass_pyre: 'int',
+  // Ranger / Agile DEX sets
+  meadowscout: 'dex',
+  briarstalker: 'dex',
+  wolf_stalker: 'dex',
+  thornwood_ranger: 'dex',
+  goblin_cutthroat: 'dex',
+  timberland_stalker: 'dex',
+  windrider_marksman: 'dex',
+  cinderstalker: 'dex'
+};
+
+const STARTER_ARCHETYPE_PRIMARY_STAT: Record<string, CoreStatKey> = {
+  squire_hauberk: 'str',
+  initiate_robe: 'int',
+  scout_jerkin: 'dex'
+};
+
+// Enforce unified primary-stat gating on 100% of class-restricted equipment AND pure-archetype sets
+// so Knight (STR), Wizard (INT), and Ranger (DEX) gear all scale monotonically on the exact same curve.
+for (const tpl of Object.values(ITEM_TEMPLATES)) {
+  if (tpl.kind !== 'equipment') continue;
+  const primaryStat: CoreStatKey | null = tpl.classRestriction
+    ? getClassPrimaryStat(tpl.classRestriction)
+    : tpl.setId
+      ? (ARCHETYPE_SET_PRIMARY_STAT[tpl.setId] ?? null)
+      : (STARTER_ARCHETYPE_PRIMARY_STAT[tpl.id] ?? null);
+  if (!primaryStat) continue;
+  const baseline = computeClassGearStatReq(tpl.minLevel);
+  const existing = tpl.reqStats?.[primaryStat] ?? 0;
+  tpl.reqStats = {
+    ...(tpl.reqStats ?? {}),
+    [primaryStat]: Math.max(baseline, existing)
+  };
+}
 
 export const PQ_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note: string }> = [
   { templateId: 'pq_ribbon_cap', tokenCost: 6, note: 'Epic PQ Helm (+★ Aspect)' },

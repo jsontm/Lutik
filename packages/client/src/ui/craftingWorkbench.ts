@@ -1,6 +1,8 @@
 import {
   canStationCraftSmithingRecipe,
   COOKING_RECIPES,
+  CORE_STAT_KEYS,
+  CORE_STAT_META,
   CRAFTING_RECIPES,
   FLETCHING_RECIPES,
   getConsumableQuantity,
@@ -561,6 +563,15 @@ export interface CraftInspectorOptions {
 
 export function renderCraftInspector(opts: CraftInspectorOptions): string {
   const r = RARITY_TABLE[opts.rarity];
+  const outTpl = ITEM_TEMPLATES[opts.outputTemplateId];
+  const reqStats = outTpl?.kind === 'equipment' ? outTpl.reqStats : undefined;
+  const statReqList = reqStats
+    ? CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0).map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
+    : [];
+  const statReqPillHtml =
+    statReqList.length > 0
+      ? `<span class="craft-meta-pill" style="color:#fde68a; border-color:rgba(250,204,21,0.45);">Req ${esc(statReqList.join(' • '))}</span>`
+      : '';
   return `
     <div class="craft-inspector-card" style="border-color:${r.color}44;">
       <div class="craft-inspector-scroll">
@@ -571,7 +582,7 @@ export function renderCraftInspector(opts: CraftInspectorOptions): string {
           })}
           <div class="craft-inspector-title-col">
             <div class="craft-inspector-name" style="color:${r.color};">${esc(opts.name)}${opts.qtySuffix ?? ''}</div>
-            <div class="craft-inspector-pills">${opts.metaPillsHtml}</div>
+            <div class="craft-inspector-pills">${opts.metaPillsHtml}${statReqPillHtml}</div>
           </div>
         </div>
         <div class="craft-inspector-summary">${esc(opts.summary)}</div>

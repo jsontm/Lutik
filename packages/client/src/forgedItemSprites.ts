@@ -1282,7 +1282,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
     kind: 'sword',
     shape: 'cryptblade',
     primaryResource: 'mithril',
-    secondaryResource: 'elderwood',
+    secondaryResource: 'willow',
     alteration: 'phylactery'
   },
   citadel_broadsword: {
@@ -1295,7 +1295,6 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
     kind: 'sword',
     shape: 'sovereign_claymore',
     primaryResource: 'mithril',
-    secondaryResource: 'starlight',
     alteration: 'ashen_titan'
   },
   glacier_greatsword: {
@@ -1356,7 +1355,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   phylactery_warbow: {
     kind: 'bow',
     shape: 'phylactery',
-    primaryResource: 'elderwood',
+    primaryResource: 'willow',
     secondaryResource: 'mithril',
     alteration: 'phylactery'
   },
@@ -1369,7 +1368,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   ashen_sovereign_bow: {
     kind: 'bow',
     shape: 'ashen_sovereign',
-    primaryResource: 'elderwood',
+    primaryResource: 'willow',
     secondaryResource: 'mithril',
     alteration: 'ashen_titan'
   },
@@ -1434,7 +1433,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   phylactery_runestaff: {
     kind: 'staff',
     shape: 'phylactery_spire',
-    primaryResource: 'elderwood',
+    primaryResource: 'willow',
     secondaryResource: 'mithril',
     alteration: 'phylactery'
   },
@@ -1448,7 +1447,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
     kind: 'staff',
     shape: 'ashen_scepter',
     primaryResource: 'mithril',
-    secondaryResource: 'starlight',
+    secondaryResource: 'willow',
     alteration: 'ashen_titan'
   },
   glacier_longstaff: {
@@ -1504,21 +1503,20 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   emberglass_diadem: {
     kind: 'helm',
     shape: 'diadem',
-    primaryResource: 'starlight',
-    alteration: 'pure_rune'
+    primaryResource: 'mithril',
+    alteration: 'ashen_titan'
   },
   frostguard_helm: {
     kind: 'helm',
     shape: 'horned_greathelm',
     primaryResource: 'starlight',
-    secondaryResource: 'magma'
+    secondaryResource: 'mithril'
   },
   sanctuary_helm: {
     kind: 'helm',
     shape: 'winged_crown',
     primaryResource: 'mithril',
-    secondaryResource: 'starlight',
-    alteration: 'magma'
+    alteration: 'rune_essence'
   },
   caldera_obsidian_helm: {
     kind: 'helm',
@@ -1562,8 +1560,8 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   briarstalker_jerkin: {
     kind: 'armor',
     shape: 'stalker_jerkin',
-    primaryResource: 'iron',
-    secondaryResource: 'wolf_pelt',
+    primaryResource: 'boar_hide',
+    secondaryResource: 'bronze',
     alteration: 'spider_silk'
   },
   mithril_bastion_plate: {
@@ -1580,8 +1578,8 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   emberglass_robe: {
     kind: 'armor',
     shape: 'spell_robe',
-    primaryResource: 'starlight',
-    alteration: 'pure_rune'
+    primaryResource: 'mithril',
+    alteration: 'ashen_titan'
   },
   frostguard_cuirass: {
     kind: 'armor',
@@ -1604,8 +1602,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
     kind: 'armor',
     shape: 'cathedral_plate',
     primaryResource: 'mithril',
-    secondaryResource: 'starlight',
-    alteration: 'magma'
+    alteration: 'rune_essence'
   },
   caldera_obsidian_plate: {
     kind: 'armor',
@@ -1651,8 +1648,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
     kind: 'gloves',
     shape: 'articulated_gauntlets',
     primaryResource: 'mithril',
-    secondaryResource: 'starlight',
-    alteration: 'magma'
+    alteration: 'rune_essence'
   },
   caldera_cinder_gauntlets: {
     kind: 'gloves',
@@ -1684,8 +1680,8 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   sunsteel_quiver: {
     kind: 'quiver',
     shape: 'willow_mithril_quiver',
-    primaryResource: 'willow',
-    secondaryResource: 'mithril'
+    primaryResource: 'elderwood',
+    secondaryResource: 'starlight'
   },
   obsidian_quiver: {
     kind: 'quiver',
@@ -1704,7 +1700,8 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   sunsteel_grimoire: {
     kind: 'grimoire',
     shape: 'willow_grimoire',
-    primaryResource: 'willow',
+    primaryResource: 'elderwood',
+    secondaryResource: 'starlight',
     alteration: 'pure_rune'
   },
   obsidian_grimoire: {
@@ -1731,9 +1728,8 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   sanctuary_mantle: {
     kind: 'cape',
     shape: 'tri_alloy_cape',
-    primaryResource: 'starlight',
-    secondaryResource: 'mithril',
-    alteration: 'magma'
+    primaryResource: 'mithril',
+    alteration: 'rune_essence'
   },
 
   // === Forged Amulets & Rings (3) ===
@@ -1753,8 +1749,7 @@ export const FORGED_ITEM_VISUAL_SPECS: Record<string, ForgedItemVisualSpec> = {
   emberglass_signet: {
     kind: 'ring',
     shape: 'prismatic_signet',
-    primaryResource: 'starlight',
-    alteration: 'pure_rune'
+    primaryResource: 'mithril'
   },
 
   // === Forged Obsidian Hatchet ===
@@ -2142,26 +2137,26 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
     case 'emberglass_diadem':
       return drawForgedHelm24({
         shape: 'diadem',
-        primary: P.starlight,
-        secondary: P.pure_rune,
-        trim: P.pure_rune.hi,
-        accent: P.pure_rune.edge
+        primary: P.mithril,
+        secondary: P.ashen_titan,
+        trim: P.ashen_titan.hi,
+        accent: P.ashen_titan.edge
       });
     case 'frostguard_helm':
       return drawForgedHelm24({
         shape: 'horned_greathelm',
         primary: P.starlight,
-        secondary: P.pure_rune,
-        trim: P.magma.hi,
-        accent: P.pure_rune.hi
+        secondary: P.mithril,
+        trim: P.mithril.hi,
+        accent: P.mithril.edge
       });
     case 'sanctuary_helm':
       return drawForgedHelm24({
         shape: 'winged_crown',
         primary: P.mithril,
-        secondary: P.starlight,
-        trim: P.magma.hi,
-        accent: P.starlight.edge
+        secondary: P.rune_essence,
+        trim: P.rune_essence.hi,
+        accent: P.mithril.edge
       });
     case 'caldera_obsidian_helm':
       return drawForgedHelm24({
@@ -2211,8 +2206,8 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
     case 'briarstalker_jerkin':
       return drawForgedArmor24({
         shape: 'stalker_jerkin',
-        primary: P.iron,
-        secondary: P.wolf_pelt,
+        primary: P.boar_hide,
+        secondary: P.bronze,
         trim: P.spider_silk.hi
       });
     case 'mithril_bastion_plate':
@@ -2232,10 +2227,10 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
     case 'emberglass_robe':
       return drawForgedArmor24({
         shape: 'spell_robe',
-        primary: P.starlight,
-        secondary: P.pure_rune,
-        trim: P.pure_rune.hi,
-        accent: P.pure_rune.edge
+        primary: P.ashen_titan,
+        secondary: P.mithril,
+        trim: P.ashen_titan.hi,
+        accent: P.ashen_titan.edge
       });
     case 'frostguard_cuirass':
       return drawForgedArmor24({
@@ -2263,9 +2258,9 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
       return drawForgedArmor24({
         shape: 'cathedral_plate',
         primary: P.mithril,
-        secondary: P.starlight,
-        trim: P.magma.hi,
-        accent: P.starlight.edge
+        secondary: P.rune_essence,
+        trim: P.rune_essence.hi,
+        accent: P.mithril.edge
       });
     case 'caldera_obsidian_plate':
       return drawForgedArmor24({
@@ -2317,8 +2312,8 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
       return drawForgedGloves24({
         shape: 'articulated_gauntlets',
         primary: P.mithril,
-        secondary: P.starlight,
-        trim: P.magma.hi
+        secondary: P.rune_essence,
+        trim: P.rune_essence.hi
       });
     case 'caldera_cinder_gauntlets':
       return drawForgedGloves24({
@@ -2357,11 +2352,11 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
       });
     case 'sunsteel_quiver':
       return drawForgedQuiver24({
-        body: P.willow,
-        rim: P.mithril,
-        fletchA: P.mithril.hi,
-        fletchB: P.mithril.edge,
-        strap: P.mithril.mid
+        body: P.elderwood,
+        rim: P.starlight,
+        fletchA: P.starlight.hi,
+        fletchB: P.starlight.edge,
+        strap: P.starlight.mid
       });
     case 'obsidian_quiver':
       return drawForgedQuiver24({
@@ -2383,8 +2378,8 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
       });
     case 'sunsteel_grimoire':
       return drawForgedGrimoire24({
-        cover: P.willow,
-        clasp: P.pure_rune.hi,
+        cover: P.elderwood,
+        clasp: P.starlight.hi,
         pages: '#e0f2fe',
         sigil: P.pure_rune.mid,
         sigilCore: P.pure_rune.edge
@@ -2417,10 +2412,10 @@ export function getForgedItemSpriteCanvas(templateId: string): HTMLCanvasElement
     case 'sanctuary_mantle':
       return drawForgedCape24({
         shape: 'tri_alloy_cape',
-        primary: P.starlight,
-        secondary: P.mithril,
-        trim: P.magma.hi,
-        clasp: P.magma.edge
+        primary: P.mithril,
+        secondary: P.rune_essence,
+        trim: P.rune_essence.hi,
+        clasp: P.mithril.edge
       });
 
     // === Forged Amulets & Rings ===

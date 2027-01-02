@@ -3661,8 +3661,12 @@ export class GameWorld {
         fromY: startY,
         toX: bestX,
         toY: bestY,
+        angle: Math.atan2(aimY, aimX),
         text: 'BLINK!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       if (isTutorialZoneId(zone.id)) {
@@ -3680,6 +3684,9 @@ export class GameWorld {
           radius: decoyRadius,
           text: 'FROST DECOY!',
           color: '#8ce3ff',
+          sourcePlayerId: sp.state.id,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -5727,6 +5734,7 @@ export class GameWorld {
           text: `ICE SHATTER! -${iceDmg}`,
           color: '#bae6fd',
           sourcePlayerId: sp.state.id,
+          spellId: 'cryo_shatter_lance',
           sourceLabel: 'Ice Shatter',
           timestamp: nowMs
         });
@@ -5772,6 +5780,7 @@ export class GameWorld {
           text: `SOLAR COMBUSTION! -${combDmg}`,
           color: '#fb923c',
           sourcePlayerId: sp.state.id,
+          spellId: 'pyro_cinder_nova',
           sourceLabel: 'Solar Combustion',
           timestamp: nowMs
         });
