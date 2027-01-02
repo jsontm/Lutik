@@ -34,5 +34,9 @@ export const MUSIC_STEM_MANIFEST: Record<MusicTrackId, MusicStemEntry> = {
   frostpeak: { url: './music/frostpeak.mp3', loopDurationSec: 41.73913, overlapTailSec: 0.32, bpm: 92, loopBeats: 64, bytes: 589941 },
   dungeon: { url: './music/dungeon.mp3', loopDurationSec: 33.684211, overlapTailSec: 0.32, bpm: 114, loopBeats: 64, bytes: 476935 },
   sunken_sanctum: { url: './music/sunken_sanctum.mp3', loopDurationSec: 38.4, overlapTailSec: 0.32, bpm: 100, loopBeats: 64, bytes: 543130 },
-  rift: { url: './music/rift.mp3', loopDurationSec: 30.967742, overlapTailSec: 0.32, bpm: 124, loopBeats: 64, bytes: 438901 }
+  rift: { url: './music/rift.mp3', loopDurationSec: 30.967742, overlapTailSec: 0.32, bpm: 124, loopBeats: 64, bytes: 438901 },
+  frontier_bastion: { url: './music/frontier_bastion.mp3', loopDurationSec: 35.555556, overlapTailSec: 0.32, bpm: 108, loopBeats: 64, bytes: 503267 },
+  warfront: { url: './music/warfront.mp3', loopDurationSec: 30.47619, overlapTailSec: 0.32, bpm: 126, loopBeats: 64, bytes: 431953 },
+  world_boss: { url: './music/world_boss.mp3', loopDurationSec: 29.090909, overlapTailSec: 0.32, bpm: 132, loopBeats: 64, bytes: 412570 },
+  tavern: { url: './music/tavern.mp3', loopDurationSec: 33.684211, overlapTailSec: 0.32, bpm: 114, loopBeats: 64, bytes: 476935 }
 };

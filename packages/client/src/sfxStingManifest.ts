@@ -10,7 +10,11 @@ export type SfxStingId =
   | 'quest_complete'
   | 'mythic_drop'
   | 'pq_clear'
-  | 'boss_horn';
+  | 'boss_horn'
+  | 'defeat'
+  | 'boss_spawn'
+  | 'boss_victory'
+  | 'forge_success';
 
 export interface SfxStingEntry {
   url: string;
@@ -30,5 +34,9 @@ export const SFX_STING_MANIFEST: Record<SfxStingId, SfxStingEntry> = {
   quest_complete: { url: './sfx/quest_complete.mp3', label: 'Quest Complete Cadence', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1100, bytes: 9004 },
   mythic_drop: { url: './sfx/mythic_drop.mp3', label: 'Mythic Drop Chime', durationSec: 1.78, duckDepth: 0.34, duckHoldMs: 1120, bytes: 9396 },
   pq_clear: { url: './sfx/pq_clear.mp3', label: 'Party Quest Victory', durationSec: 2.02, duckDepth: 0.24, duckHoldMs: 1450, bytes: 10571 },
-  boss_horn: { url: './sfx/boss_horn.mp3', label: 'Boss War-Horn', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1120, bytes: 9004 }
+  boss_horn: { url: './sfx/boss_horn.mp3', label: 'Boss War-Horn', durationSec: 1.72, duckDepth: 0.3, duckHoldMs: 1120, bytes: 9004 },
+  defeat: { url: './sfx/defeat.mp3', label: 'Fallen Hero Elegy', durationSec: 1.85, duckDepth: 0.24, duckHoldMs: 1300, bytes: 9657 },
+  boss_spawn: { url: './sfx/boss_spawn.mp3', label: 'World Boss Herald', durationSec: 2.02, duckDepth: 0.26, duckHoldMs: 1450, bytes: 10571 },
+  boss_victory: { url: './sfx/boss_victory.mp3', label: 'World Boss Vanquished', durationSec: 2.2, duckDepth: 0.2, duckHoldMs: 1650, bytes: 11486 },
+  forge_success: { url: './sfx/forge_success.mp3', label: 'Masterwork Temper Chime', durationSec: 1.42, duckDepth: 0.58, duckHoldMs: 700, bytes: 7567 }
 };

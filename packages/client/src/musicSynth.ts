@@ -32,7 +32,11 @@ export type MusicTrackId =
   | 'frostpeak'
   | 'dungeon'
   | 'sunken_sanctum'
-  | 'rift';
+  | 'rift'
+  | 'frontier_bastion'
+  | 'warfront'
+  | 'world_boss'
+  | 'tavern';
 
 export interface MusicTrackMeta {
   id: MusicTrackId;

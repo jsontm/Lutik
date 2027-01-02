@@ -268,6 +268,94 @@ const STINGS = [
       ...chord('strings', 0.02, 0.42, [38, 45, 50, 53], 0.74),
       ...chord('strings', 0.4, 1.05, [34, 41, 46, 53], 0.82)
     ]
+  },
+  {
+    id: 'defeat',
+    label: 'Fallen Hero Elegy',
+    durationSec: 1.85,
+    duckDepth: 0.24,
+    duckHoldMs: 1300,
+    events: [
+      // Solemn low D-minor descending strings & mournful French horn sigh
+      ...chord('strings', 0.0, 0.78, [38, 45, 50, 53], 0.72),
+      ...chord('strings', 0.72, 1.0, [36, 43, 48, 52], 0.66),
+      note('horn', 0.04, 0.62, 57, 0.72),
+      note('horn', 0.64, 0.92, 53, 0.68),
+      note('horn', 0.64, 0.92, 50, 0.56),
+      // Soft descending Concert Harp + muted Celesta toll
+      ...arp('harp', 0.06, 0.14, 0.85, [69, 65, 62, 57, 53, 50], 0.68, 0.48),
+      note('celesta', 0.76, 0.9, 62, 0.56)
+    ]
+  },
+  {
+    id: 'boss_spawn',
+    label: 'World Boss Herald',
+    durationSec: 2.02,
+    duckDepth: 0.26,
+    duckHoldMs: 1450,
+    events: [
+      // Rolling war-timpani thunder into realm-wide herald strike
+      note('timpani', 0.0, 0.35, 38, 0.76),
+      note('timpani', 0.18, 0.35, 38, 0.84),
+      note('timpani', 0.36, 0.52, 45, 0.92),
+      note('timpani', 0.86, 1.0, 38, 0.98),
+      perc(0.86, 49, 0.56),
+      // Distant resonant French Horn realm herald fifth (D3 -> A3 -> D4 -> F4)
+      note('horn', 0.04, 0.34, 50, 0.88),
+      note('horn', 0.36, 0.48, 57, 0.94),
+      note('horn', 0.84, 1.02, 62, 0.98),
+      note('horn', 0.84, 1.02, 50, 0.86),
+      note('trumpet', 0.86, 0.96, 65, 0.74),
+      // Epic dark choir + low strings bloom
+      ...chord('strings', 0.36, 1.4, [38, 45, 50, 53], 0.74),
+      ...chord('choir', 0.84, 1.0, [50, 57, 62, 65], 0.68)
+    ]
+  },
+  {
+    id: 'boss_victory',
+    label: 'World Boss Vanquished',
+    durationSec: 2.2,
+    duckDepth: 0.2,
+    duckHoldMs: 1650,
+    events: [
+      // Monumental Timpani & Cymbal arrival
+      note('timpani', 0.0, 0.26, 43, 0.78),
+      note('timpani', 0.15, 0.26, 43, 0.82),
+      note('timpani', 0.3, 0.4, 50, 0.9),
+      note('timpani', 0.74, 1.1, 43, 0.98),
+      perc(0.74, 49, 0.64),
+      // Monumental G-Major French Horn + Trumpet triumph
+      note('horn', 0.0, 0.16, 62, 0.82),
+      note('horn', 0.15, 0.16, 67, 0.86),
+      note('horn', 0.3, 0.22, 71, 0.9),
+      note('horn', 0.52, 0.22, 74, 0.9),
+      note('horn', 0.74, 1.12, 79, 0.98),
+      note('horn', 0.74, 1.12, 71, 0.82),
+      note('trumpet', 0.3, 0.22, 71, 0.76),
+      note('trumpet', 0.52, 0.22, 74, 0.82),
+      note('trumpet', 0.74, 1.05, 79, 0.92),
+      // Sweeping Concert Harp + Celesta + Choir climax
+      ...arp('harp', 0.68, 0.04, 1.2, [55, 59, 62, 67, 71, 74, 79, 83, 86], 0.76, 0.98),
+      ...arp('celesta', 0.82, 0.072, 1.0, [79, 83, 86, 91], 0.8, 0.96),
+      ...chord('strings', 0.74, 1.2, [55, 62, 67, 71], 0.78),
+      ...chord('choir', 0.76, 1.15, [62, 67, 71, 74], 0.72)
+    ]
+  },
+  {
+    id: 'forge_success',
+    label: 'Masterwork Temper Chime',
+    durationSec: 1.42,
+    duckDepth: 0.58,
+    duckHoldMs: 700,
+    events: [
+      // Bright tempered-steel ringing Glockenspiel + Celesta shimmer in E Major
+      ...arp('glock', 0.0, 0.06, 0.78, [76, 80, 83, 88], 0.78, 0.96),
+      ...arp('celesta', 0.04, 0.068, 0.88, [76, 80, 83, 88, 92], 0.76, 0.96),
+      // Radiant Concert Harp sweep + warm French Horn resolution
+      ...arp('harp', 0.02, 0.048, 0.92, [64, 68, 71, 76, 80, 83], 0.72, 0.94),
+      note('horn', 0.24, 0.8, 64, 0.68),
+      note('horn', 0.24, 0.8, 71, 0.62)
+    ]
   }
 ];
 
@@ -459,7 +547,7 @@ function main() {
     join(OUT_DIR, 'CREDITS.txt'),
     [
       'Lutik Studio Orchestral SFX Fanfares & Boss Cues',
-      'All 7 orchestral fanfare & boss sting compositions are original works created for Lutik.',
+      `All ${STINGS.length} orchestral fanfare, boss, defeat & crafting sting compositions are original works created for Lutik.`,
       '',
       'Orchestral instrument samples rendered via FluidSynth using the FluidR3_GM SoundFont:',
       '  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen',
@@ -481,7 +569,11 @@ export type SfxStingId =
   | 'quest_complete'
   | 'mythic_drop'
   | 'pq_clear'
-  | 'boss_horn';
+  | 'boss_horn'
+  | 'defeat'
+  | 'boss_spawn'
+  | 'boss_victory'
+  | 'forge_success';
 
 export interface SfxStingEntry {
   url: string;

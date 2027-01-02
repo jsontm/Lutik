@@ -1,10 +1,11 @@
 /**
  * Original multi-section chamber-orchestral soundtrack library for Lutik.
  *
- * Includes 18 distinct zone & instance themes (16–24 full bars each) spanning
- * sunlit starter islands, bustling town squares, pastoral meadows, shimmering lakes,
- * moonlit harbors, enchanted groves, dwarven highlands, desert bazaars, aurora summits,
- * volcanic crucibles, the clockwork Fractured Belfry PQ, sunken vaults, and cosmic rifts.
+ * Includes 22 distinct zone & instance themes (16–24 full bars each) spanning
+ * sunlit starter islands, bustling town squares, cozy taverns, Frontier Bastion,
+ * pastoral meadows, shimmering lakes, moonlit harbors, enchanted groves, dwarven highlands,
+ * desert bazaars, aurora summits, volcanic crucibles, the clockwork Fractured Belfry PQ,
+ * Ironfang Warfront Siege PQ, monumental World Boss clashes, sunken vaults, and cosmic rifts.
  */
 
 import type {
@@ -2409,6 +2410,503 @@ function buildRiftTrack(): TrackComposition {
   });
 }
 
+/**
+ * 19. Frontier Bastion Garrison (Era 2 Safe Hub — 108 BPM, G Major / D Mixolydian)
+ * Proud rustic garrison theme with acoustic guitar strums, noble French horn melody,
+ * nimble flute counter-phrases, harp arpeggios, warm strings, and crisp march percussion.
+ */
+function buildFrontierBastionTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+
+  // 16-bar two-section harmonic progression (G Maj -> D/F# -> Em -> C -> G -> C -> Am -> D7,
+  // then B section lifts through C -> D -> Bm -> Em -> C -> Am -> D7 -> G)
+  const chords: ChordBar[] = [
+    // Section A: Watchtower Courtyard
+    { bass: 43, mid: [55, 59, 62], walk: 42 }, // G
+    { bass: 42, mid: [54, 57, 62], walk: 40 }, // D/F#
+    { bass: 40, mid: [55, 59, 64], walk: 43 }, // Em
+    { bass: 48, mid: [55, 60, 64], walk: 47 }, // C
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 48, mid: [55, 60, 64], walk: 45 }, // C
+    { bass: 45, mid: [57, 60, 64], walk: 47 }, // Am
+    { bass: 50, mid: [57, 62, 66], walk: 47 }, // D
+    // Section B: Bastion Banner March
+    { bass: 48, mid: [55, 60, 64], walk: 50 }, // C
+    { bass: 50, mid: [57, 62, 66], walk: 47 }, // D
+    { bass: 47, mid: [54, 59, 62], walk: 45 }, // Bm
+    { bass: 40, mid: [55, 59, 64], walk: 43 }, // Em
+    { bass: 48, mid: [55, 60, 64], walk: 45 }, // C
+    { bass: 45, mid: [57, 60, 64], walk: 48 }, // Am
+    { bass: 50, mid: [57, 62, 66], walk: 45 }, // D
+    { bass: 43, mid: [55, 59, 62], walk: 50 }  // G
+  ];
+
+  chords.forEach((ch, bar) => {
+    const b = bar * 4;
+    addWalkingBass(notes, bar, ch.bass, ch.walk, bar >= 8 ? 'bouncy' : 'lyrical', 0.36);
+    addBarArp(notes, bar, ch.mid, 'guitar', [0, 1, 2, 1, 0, 2, 1, 2], 0.5, 0.85, 0.31);
+    addBarArp(notes, bar, ch.mid, 'harp', [0, -1, 2, -1, 1, -1, 3, -1], 0.5, 1.3, 0.25);
+    addBarPad(notes, bar, ch.mid, 'strings', bar >= 8 ? 0.19 : 0.14, 4.15);
+
+    // Crisp rustic garrison march pulse
+    perc.push({ beat: b, kind: 'kick', vel: 0.34 });
+    perc.push({ beat: b + 1.5, kind: 'tamb', vel: 0.22 });
+    perc.push({ beat: b + 2, kind: 'snare', vel: bar >= 8 ? 0.28 : 0.2 });
+    perc.push({ beat: b + 3.5, kind: 'tamb', vel: 0.24 });
+    if (bar % 4 === 3) {
+      perc.push({ beat: b + 3, kind: 'timpani', midi: ch.bass, vel: 0.34 });
+      perc.push({ beat: b + 3.5, kind: 'snare', vel: 0.24 });
+    }
+  });
+
+  // Heroic sentinel French horn theme (Section A + soaring octave lift in Section B)
+  addPhrase(
+    notes,
+    0,
+    'horn',
+    [
+      // Section A
+      [62, 0.5], [67, 1.5, 0.44, 'accent'], [71, 1], [69, 1],
+      [66, 2], [62, 1.5], [64, 0.5],
+      [67, 1.5], [71, 1], [74, 1.5],
+      [72, 2.5], [null, 1.5],
+      [71, 1], [67, 1], [69, 1], [71, 1],
+      [72, 1.5], [74, 0.5], [72, 1], [69, 1],
+      [67, 1.5], [69, 1], [71, 1.5],
+      [69, 3], [null, 1],
+      // Section B
+      [72, 1.5, 0.46, 'accent'], [71, 0.5], [72, 1], [76, 1],
+      [74, 2], [71, 1], [69, 1],
+      [71, 1.5], [74, 1], [71, 1.5],
+      [67, 2.5], [null, 1.5],
+      [72, 1], [74, 1], [76, 1.5], [74, 0.5],
+      [72, 1.5], [69, 1], [72, 1.5],
+      [74, 2], [72, 1], [69, 1],
+      [67, 3], [null, 1]
+    ],
+    0.42
+  );
+
+  // Airy fife/flute counter-melody dancing above the bastion
+  addPhrase(
+    notes,
+    0,
+    'flute',
+    [
+      [null, 2], [74, 0.5], [76, 0.5], [79, 1],
+      [78, 1.5], [74, 1.5], [null, 1],
+      [null, 2], [79, 1], [83, 1],
+      [84, 1.5], [83, 0.5], [79, 2],
+      [null, 4],
+      [84, 1], [83, 0.5], [81, 0.5], [79, 2],
+      [81, 1], [83, 1], [84, 1], [81, 1],
+      [78, 2.5], [null, 1.5],
+      // B section bright unison/sixth harmony
+      [76, 1.5], [74, 0.5], [76, 1], [79, 1],
+      [81, 2], [78, 1], [74, 1],
+      [78, 1.5], [79, 1], [83, 1.5],
+      [79, 2.5], [null, 1.5],
+      [84, 1], [83, 1], [81, 1], [79, 1],
+      [81, 1.5], [79, 1], [76, 1.5],
+      [78, 2], [79, 1], [81, 1],
+      [79, 3], [null, 1]
+    ],
+    0.34
+  );
+
+  addHarpGliss(notes, 30.8, [55, 59, 62, 66, 67, 71, 74, 79], 0.28, 0.12, 1.5);
+  addHarpGliss(notes, 62.6, [55, 59, 62, 67, 71, 74, 79], 0.26, 0.14, 1.4);
+
+  return finalizeTrack({
+    id: 'frontier_bastion',
+    title: 'Frontier Bastion Garrison',
+    vibe: 'Proud frontier French horn, acoustic guitar, fife flute & warm garrison strings',
+    bpm: 108,
+    loopBeats: 64,
+    reverbMix: 0.44,
+    delayMix: 0.15,
+    delayBeats: 0.75,
+    sections: [
+      { name: 'Watchtower Courtyard', startBeat: 0 },
+      { name: 'Bastion Banner March', startBeat: 32 }
+    ],
+    notes,
+    perc
+  });
+}
+
+/**
+ * 20. Ironfang Warfront Siege (Era 2 Flagship 6-Chamber PQ — 126 BPM, D Minor / Dorian)
+ * Urgent tactical siege march with galloping pizzicato, crisp snare & pitched timpani,
+ * harpsichord drive, and dual solo violin + noble French horn battle themes.
+ */
+function buildWarfrontTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+
+  const chords: ChordBar[] = [
+    // Section A: Siege Barricade Advance
+    { bass: 38, mid: [50, 53, 57], walk: 45 }, // Dm
+    { bass: 46, mid: [53, 58, 62], walk: 45 }, // Bb
+    { bass: 48, mid: [55, 60, 64], walk: 45 }, // C
+    { bass: 45, mid: [52, 57, 61], walk: 43 }, // A
+    { bass: 38, mid: [50, 53, 57], walk: 43 }, // Dm
+    { bass: 43, mid: [55, 58, 62], walk: 45 }, // Gm
+    { bass: 46, mid: [53, 58, 62], walk: 48 }, // Bb
+    { bass: 45, mid: [52, 57, 61], walk: 43 }, // A
+    // Section B: Twin-Pylon Rampart Push
+    { bass: 46, mid: [53, 58, 62], walk: 48 }, // Bb
+    { bass: 48, mid: [55, 60, 64], walk: 45 }, // C
+    { bass: 38, mid: [50, 53, 57], walk: 41 }, // Dm
+    { bass: 41, mid: [53, 57, 60], walk: 43 }, // F
+    { bass: 43, mid: [55, 58, 62], walk: 46 }, // Gm
+    { bass: 38, mid: [50, 53, 57], walk: 45 }, // Dm
+    { bass: 46, mid: [53, 58, 62], walk: 45 }, // Bb
+    { bass: 45, mid: [52, 57, 61], walk: 38 }  // A7 -> Dm
+  ];
+
+  chords.forEach((ch, bar) => {
+    const b = bar * 4;
+    addWalkingBass(notes, bar, ch.bass, ch.walk, 'driving', 0.4);
+    addBarArp(notes, bar, ch.mid, 'pizz', [0, 2, 1, 2, 0, 2, 1, 3], 0.5, 0.36, 0.36);
+    addBarArp(notes, bar, ch.mid, 'harpsichord', [0, 1, 2, 3, 2, 1, 2, 0], 0.5, 0.42, 0.22);
+    addBarPad(notes, bar, ch.mid, 'strings', bar >= 8 ? 0.21 : 0.16, 4.1);
+
+    // Tactical war-march percussion
+    perc.push({ beat: b, kind: 'timpani', midi: ch.bass, vel: 0.44 });
+    perc.push({ beat: b + 1, kind: 'snare', vel: 0.28 });
+    perc.push({ beat: b + 2, kind: 'timpani', midi: ch.bass + 7, vel: 0.36 });
+    perc.push({ beat: b + 2.5, kind: 'snare', vel: 0.22 });
+    perc.push({ beat: b + 3, kind: 'snare', vel: 0.32 });
+    perc.push({ beat: b + 3.5, kind: 'wood', vel: 0.2 });
+    if (bar === 0 || bar === 8) {
+      perc.push({ beat: b, kind: 'cymbal', vel: 0.32 });
+    }
+    if (bar % 4 === 3) {
+      perc.push({ beat: b + 3.25, kind: 'snare', vel: 0.28 });
+      perc.push({ beat: b + 3.5, kind: 'timpani', midi: ch.bass, vel: 0.42 });
+      perc.push({ beat: b + 3.75, kind: 'snare', vel: 0.32 });
+    }
+  });
+
+  // Urgent heroic solo violin battle theme
+  addPhrase(
+    notes,
+    0,
+    'violin',
+    [
+      // Section A
+      [74, 0.5], [77, 0.5], [81, 1.5, 0.46, 'accent'], [79, 0.5], [77, 1],
+      [74, 1.5], [70, 1], [74, 1.5],
+      [76, 1], [79, 1], [76, 1], [72, 1],
+      [73, 2.5], [76, 0.5], [79, 1],
+      [81, 1.5, 0.48, 'accent'], [77, 0.5], [74, 1], [77, 1],
+      [79, 1.5], [82, 1], [79, 1.5],
+      [77, 1], [74, 1], [70, 1], [74, 1],
+      [73, 3], [null, 1],
+      // Section B — Rampart Breakthrough
+      [70, 0.5], [74, 0.5], [77, 1.5, 0.48, 'accent'], [79, 1.5],
+      [81, 1], [79, 1], [76, 1], [72, 1],
+      [74, 1.5], [77, 0.5], [81, 2],
+      [81, 1], [84, 1], [81, 1], [77, 1],
+      [79, 1.5], [77, 0.5], [74, 1], [79, 1],
+      [81, 2], [77, 1], [74, 1],
+      [77, 1.5], [74, 1], [70, 1.5],
+      [73, 2.5], [76, 0.5], [79, 1]
+    ],
+    0.43
+  );
+
+  // Brass French horn war-calls anchoring the siege
+  addPhrase(
+    notes,
+    0,
+    'horn',
+    [
+      [62, 2], [69, 2],
+      [65, 2], [62, 2],
+      [64, 2], [67, 2],
+      [69, 3], [null, 1],
+      [62, 2], [65, 2],
+      [67, 2], [70, 2],
+      [70, 2], [65, 2],
+      [69, 3], [null, 1],
+      // B Section soaring counter-brass
+      [70, 2, 0.42, 'accent'], [65, 2],
+      [67, 2], [72, 2],
+      [69, 2], [62, 2],
+      [65, 2], [69, 2],
+      [67, 2], [70, 2],
+      [69, 2], [65, 2],
+      [70, 2], [65, 2],
+      [69, 3], [null, 1]
+    ],
+    0.36
+  );
+
+  return finalizeTrack({
+    id: 'warfront',
+    title: 'Ironfang Warfront Siege',
+    vibe: 'Driving siege pizzicato, pitched timpani march, solo violin & French horn',
+    bpm: 126,
+    loopBeats: 64,
+    reverbMix: 0.48,
+    delayMix: 0.18,
+    delayBeats: 0.75,
+    sections: [
+      { name: 'Outer Siege Barricade', startBeat: 0 },
+      { name: 'Overlord Siege Deck', startBeat: 32 }
+    ],
+    notes,
+    perc
+  });
+}
+
+/**
+ * 21. Sovereign of the Realm (World Boss Confrontation & Ironfang Fortress — 132 BPM, E Minor)
+ * Monumental boss-battle theme with thunderous timpani, epic choir swells, fierce French horn
+ * calls, soaring solo violin, concert harp sweeps, and relentless string ostinato.
+ */
+function buildWorldBossTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+
+  const chords: ChordBar[] = [
+    // Section A: Sovereign Awakening
+    { bass: 40, mid: [52, 55, 59], walk: 47 }, // Em
+    { bass: 48, mid: [55, 60, 64], walk: 47 }, // C
+    { bass: 45, mid: [52, 57, 60], walk: 47 }, // Am
+    { bass: 47, mid: [54, 59, 63], walk: 45 }, // B
+    { bass: 40, mid: [52, 55, 59], walk: 43 }, // Em
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 48, mid: [55, 60, 64], walk: 47 }, // C
+    { bass: 47, mid: [54, 59, 63], walk: 40 }, // B
+    // Section B: Titan Clash (Epic Choir Climax)
+    { bass: 48, mid: [55, 60, 64], walk: 50 }, // C
+    { bass: 50, mid: [57, 62, 66], walk: 47 }, // D
+    { bass: 40, mid: [52, 55, 59], walk: 43 }, // Em
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 45, mid: [52, 57, 60], walk: 48 }, // Am
+    { bass: 48, mid: [55, 60, 64], walk: 47 }, // C
+    { bass: 47, mid: [54, 59, 63], walk: 47 }, // B
+    { bass: 47, mid: [54, 59, 63], walk: 40 }  // B7 -> Em
+  ];
+
+  chords.forEach((ch, bar) => {
+    const b = bar * 4;
+    addWalkingBass(notes, bar, ch.bass, ch.walk, 'driving', 0.44);
+    addBarArp(notes, bar, ch.mid, 'pizz', [0, 1, 2, 1, 0, 2, 1, 3], 0.5, 0.34, 0.36);
+    addBarPad(notes, bar, ch.mid, 'strings', 0.22, 4.15);
+    addBarPad(notes, bar, ch.mid.map((m) => m + 12), 'choir', bar >= 8 ? 0.22 : 0.14, 4.15);
+
+    // Relentless boss timpani + snare + cymbal
+    perc.push({ beat: b, kind: 'timpani', midi: ch.bass, vel: 0.48 });
+    perc.push({ beat: b + 0.75, kind: 'timpani', midi: ch.bass, vel: 0.32 });
+    perc.push({ beat: b + 1.5, kind: 'snare', vel: 0.32 });
+    perc.push({ beat: b + 2, kind: 'timpani', midi: ch.bass + 7, vel: 0.42 });
+    perc.push({ beat: b + 3, kind: 'snare', vel: 0.36 });
+    perc.push({ beat: b + 3.5, kind: 'timpani', midi: ch.bass, vel: 0.38 });
+    if (bar === 0 || bar === 8 || bar === 14) {
+      perc.push({ beat: b, kind: 'cymbal', vel: 0.38 });
+    }
+    if (bar % 4 === 3) {
+      perc.push({ beat: b + 2.5, kind: 'snare', vel: 0.3 });
+      perc.push({ beat: b + 3.25, kind: 'snare', vel: 0.32 });
+      perc.push({ beat: b + 3.75, kind: 'timpani', midi: ch.bass + 7, vel: 0.44 });
+    }
+  });
+
+  // Epic French Horn brass leitmotif
+  addPhrase(
+    notes,
+    0,
+    'horn',
+    [
+      // Section A
+      [64, 1.5, 0.48, 'accent'], [67, 0.5], [71, 2],
+      [72, 1.5], [71, 0.5], [67, 2],
+      [69, 1.5], [72, 1], [69, 1.5],
+      [66, 3], [null, 1],
+      [64, 1], [67, 1], [71, 1.5], [74, 0.5],
+      [71, 2], [67, 2],
+      [72, 1.5], [71, 1], [69, 1.5],
+      [66, 3], [null, 1],
+      // Section B — Soaring Clash
+      [72, 1.5, 0.5, 'accent'], [76, 1], [74, 1.5],
+      [74, 1.5], [78, 1], [74, 1.5],
+      [76, 2], [71, 2],
+      [74, 1.5], [71, 1], [67, 1.5],
+      [69, 1.5], [72, 1], [76, 1.5],
+      [72, 2], [76, 2],
+      [75, 2.5], [71, 1.5],
+      [75, 3], [null, 1]
+    ],
+    0.45
+  );
+
+  // Fierce solo violin cutting across the choir
+  addPhrase(
+    notes,
+    0,
+    'violin',
+    [
+      [76, 1.5], [79, 0.5], [83, 2],
+      [84, 1.5], [83, 0.5], [79, 2],
+      [81, 1], [84, 1], [81, 1], [76, 1],
+      [78, 2.5], [79, 0.5], [81, 1],
+      [83, 1.5], [79, 0.5], [76, 1], [79, 1],
+      [83, 2], [86, 2],
+      [84, 1.5], [83, 1], [81, 1.5],
+      [78, 3], [null, 1],
+      // Section B — High Octaves
+      [84, 1.5], [88, 1], [86, 1.5],
+      [86, 1.5], [90, 1], [86, 1.5],
+      [88, 2], [83, 2],
+      [86, 1.5], [83, 1], [79, 1.5],
+      [81, 1.5], [84, 1], [88, 1.5],
+      [84, 2], [88, 2],
+      [87, 2.5], [83, 1.5],
+      [87, 3], [null, 1]
+    ],
+    0.42
+  );
+
+  addHarpGliss(notes, 30.8, [52, 55, 59, 63, 64, 67, 71, 76], 0.3, 0.11, 1.4);
+  addHarpGliss(notes, 62.6, [52, 55, 59, 63, 64, 67, 71, 76], 0.3, 0.11, 1.4);
+
+  return finalizeTrack({
+    id: 'world_boss',
+    title: 'Sovereign of the Realm',
+    vibe: 'Monumental World Boss choir, dual French horn, fierce violin & thunderous timpani',
+    bpm: 132,
+    loopBeats: 64,
+    reverbMix: 0.56,
+    delayMix: 0.2,
+    delayBeats: 0.75,
+    sections: [
+      { name: 'Sovereign Awakening', startBeat: 0 },
+      { name: 'Titan Clash', startBeat: 32 }
+    ],
+    notes,
+    perc
+  });
+}
+
+/**
+ * 22. Hearth & Tankard Tavern (Valenhold Tavern & The Iron Mug — 114 BPM, D Major)
+ * Cozy rollicking hearthside folk jig featuring warm accordion chords, acoustic guitar strums,
+ * bouncy upright bass, cheerful flute & solo violin melodies, and wooden tavern percussion.
+ */
+function buildTavernTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+
+  const chords: ChordBar[] = [
+    // Section A: Fireside Jig
+    { bass: 50, mid: [57, 62, 66], walk: 45 }, // D
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 45, mid: [57, 61, 64], walk: 47 }, // A
+    { bass: 50, mid: [57, 62, 66], walk: 47 }, // D
+    { bass: 47, mid: [54, 59, 62], walk: 45 }, // Bm
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 45, mid: [57, 61, 64], walk: 43 }, // A
+    { bass: 50, mid: [57, 62, 66], walk: 45 }, // D
+    // Section B: Tankard Toast
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 50, mid: [57, 62, 66], walk: 47 }, // D
+    { bass: 45, mid: [57, 61, 64], walk: 47 }, // A
+    { bass: 47, mid: [54, 59, 62], walk: 45 }, // Bm
+    { bass: 43, mid: [55, 59, 62], walk: 45 }, // G
+    { bass: 50, mid: [57, 62, 66], walk: 47 }, // D
+    { bass: 45, mid: [57, 61, 64], walk: 45 }, // A
+    { bass: 50, mid: [57, 62, 66], walk: 45 }  // D
+  ];
+
+  chords.forEach((ch, bar) => {
+    const b = bar * 4;
+    addWalkingBass(notes, bar, ch.bass, ch.walk, 'bouncy', 0.36);
+    addBarArp(notes, bar, ch.mid, 'guitar', [0, 1, 2, 1, 0, 2, 1, 2], 0.5, 0.72, 0.34);
+    // Cozy off-beat accordion bellows pump
+    addRolledChord(notes, b + 1, ch.mid, 'accordion', 0.25, 0.8, 0.025);
+    addRolledChord(notes, b + 3, ch.mid, 'accordion', 0.24, 0.75, 0.025);
+    addBarArp(notes, bar, ch.mid, 'pizz', [0, -1, 2, -1, 1, -1, 2, -1], 0.5, 0.35, 0.24);
+
+    // Warm tavern hand-drum, woodblock, and tambourine clink
+    perc.push({ beat: b, kind: 'goblet', vel: 0.32 });
+    perc.push({ beat: b + 1, kind: 'tamb', vel: 0.24 });
+    perc.push({ beat: b + 2, kind: 'wood', vel: 0.24 });
+    perc.push({ beat: b + 3, kind: 'tamb', vel: 0.26 });
+    if (bar % 2 === 1) {
+      perc.push({ beat: b + 3.5, kind: 'goblet', vel: 0.22 });
+    }
+  });
+
+  // Lively cheerful flute folk tune (Section A) + fiddler duet (Section B)
+  addPhrase(
+    notes,
+    0,
+    'flute',
+    [
+      // Section A
+      [74, 0.5], [76, 0.5], [78, 1], [81, 1], [78, 1],
+      [79, 1], [83, 1], [79, 1], [74, 1],
+      [76, 0.5], [78, 0.5], [79, 1], [76, 1], [73, 1],
+      [74, 2.5], [null, 1.5],
+      [78, 1], [81, 1], [83, 1], [81, 1],
+      [79, 1.5], [78, 0.5], [74, 2],
+      [76, 1], [78, 1], [79, 1], [76, 1],
+      [74, 3], [null, 1],
+      // Section B — Cheerful Refrain
+      [79, 1], [83, 1], [86, 1.5], [83, 0.5],
+      [81, 1], [78, 1], [74, 2],
+      [76, 1], [79, 1], [81, 1], [76, 1],
+      [78, 2.5], [null, 1.5],
+      [79, 1], [83, 1], [86, 1], [83, 1],
+      [81, 1.5], [78, 0.5], [74, 1], [78, 1],
+      [76, 1], [79, 1], [76, 1], [73, 1],
+      [74, 3], [null, 1]
+    ],
+    0.42
+  );
+
+  // Solo violin rustic fiddle counterpoint in Section B
+  addPhrase(
+    notes,
+    32,
+    'violin',
+    [
+      [74, 1], [79, 1], [83, 1.5], [79, 0.5],
+      [78, 1], [74, 1], [69, 2],
+      [73, 1], [76, 1], [79, 1], [73, 1],
+      [74, 2.5], [null, 1.5],
+      [74, 1], [79, 1], [83, 1], [79, 1],
+      [78, 1.5], [74, 0.5], [69, 1], [74, 1],
+      [73, 1], [76, 1], [73, 1], [69, 1],
+      [74, 3], [null, 1]
+    ],
+    0.34
+  );
+
+  return finalizeTrack({
+    id: 'tavern',
+    title: 'Hearth & Tankard Tavern',
+    vibe: 'Cozy hearthside folk accordion, acoustic guitar, flute & lively fiddle',
+    bpm: 114,
+    loopBeats: 64,
+    reverbMix: 0.36,
+    delayMix: 0.12,
+    delayBeats: 0.75,
+    swing: 0.08,
+    sections: [
+      { name: 'Fireside Jig', startBeat: 0 },
+      { name: 'Tankard Toast', startBeat: 32 }
+    ],
+    notes,
+    perc
+  });
+}
+
 export const TRACKS: Record<MusicTrackId, TrackComposition> = {
   lobby: buildLobbyTrack(),
   starfall_dawn: buildStarfallDawnTrack(),
@@ -2427,5 +2925,9 @@ export const TRACKS: Record<MusicTrackId, TrackComposition> = {
   frostpeak: buildFrostpeakTrack(),
   dungeon: buildDungeonTrack(false),
   sunken_sanctum: buildDungeonTrack(true),
-  rift: buildRiftTrack()
+  rift: buildRiftTrack(),
+  frontier_bastion: buildFrontierBastionTrack(),
+  warfront: buildWarfrontTrack(),
+  world_boss: buildWorldBossTrack(),
+  tavern: buildTavernTrack()
 };
