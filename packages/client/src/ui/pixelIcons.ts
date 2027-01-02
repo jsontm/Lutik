@@ -72,6 +72,12 @@ export type PixelIconKey =
   | 'biome_skull'
   | 'arrow_up'
   | 'arrow_down'
+  | 'arrow_left'
+  | 'arrow_right'
+  | 'play_crest'
+  | 'delete_cross'
+  | 'music_note'
+  | 'plus_crest'
   | 'flame'
   | 'leaf'
   | 'clover'
@@ -732,6 +738,111 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 6, 11, '#f59e0b', 4, 2);
         px(ctx, 6, 11, '#fde047', 2, 2);
         px(ctx, 7, 13, '#d97706', 2, 2);
+        break;
+      }
+      case 'arrow_left': {
+        // Beveled 16-bit antique gold left chevron matching arrow_up / arrow_down
+        px(ctx, 3, 7, '#fef9c3', 2, 2);
+        px(ctx, 5, 5, '#fde047', 2, 6);
+        px(ctx, 7, 3, '#fde047', 2, 10);
+        px(ctx, 9, 2, '#f59e0b', 3, 12);
+        // Specular top edge & warm bronze lower bevel
+        px(ctx, 5, 5, '#fef9c3', 2, 2);
+        px(ctx, 7, 3, '#fef9c3', 2, 2);
+        px(ctx, 9, 2, '#fde047', 3, 2);
+        px(ctx, 7, 11, '#d97706', 2, 2);
+        px(ctx, 9, 11, '#b45309', 3, 3);
+        px(ctx, 11, 4, '#b45309', 1, 8);
+        break;
+      }
+      case 'arrow_right': {
+        // Beveled 16-bit antique gold right chevron matching arrow_up / arrow_down
+        px(ctx, 11, 7, '#fef9c3', 2, 2);
+        px(ctx, 9, 5, '#fde047', 2, 6);
+        px(ctx, 7, 3, '#fde047', 2, 10);
+        px(ctx, 4, 2, '#f59e0b', 3, 12);
+        // Specular top edge & warm bronze lower bevel
+        px(ctx, 4, 2, '#fef9c3', 3, 2);
+        px(ctx, 7, 3, '#fef9c3', 2, 2);
+        px(ctx, 9, 5, '#fef9c3', 2, 2);
+        px(ctx, 4, 11, '#b45309', 3, 3);
+        px(ctx, 7, 11, '#d97706', 2, 2);
+        px(ctx, 4, 4, '#d97706', 1, 8);
+        break;
+      }
+      case 'play_crest': {
+        // Forged steel-and-ivory RPG adventure play chevron (pops sharply on golden buttons)
+        px(ctx, 3, 2, '#94a3b8', 2, 12);
+        px(ctx, 5, 3, '#cbd5e1', 2, 10);
+        px(ctx, 7, 4, '#cbd5e1', 2, 8);
+        px(ctx, 9, 5, '#94a3b8', 2, 6);
+        px(ctx, 11, 6, '#94a3b8', 2, 4);
+        px(ctx, 13, 7, '#e2e8f0', 1, 2);
+        // Gleaming upper-left forged steel highlight
+        px(ctx, 3, 2, '#f8fafc', 2, 3);
+        px(ctx, 5, 3, '#f8fafc', 2, 2);
+        px(ctx, 7, 4, '#f1f5f9', 2, 2);
+        px(ctx, 9, 5, '#e2e8f0', 2, 2);
+        px(ctx, 11, 6, '#e2e8f0', 2, 1);
+        // Deep iron lower bevel & gold hilt pin
+        px(ctx, 3, 12, '#475569', 2, 2);
+        px(ctx, 5, 11, '#475569', 2, 2);
+        px(ctx, 7, 10, '#475569', 2, 2);
+        px(ctx, 9, 9, '#334155', 2, 2);
+        px(ctx, 11, 9, '#334155', 2, 1);
+        px(ctx, 4, 7, '#fde047', 2, 2);
+        break;
+      }
+      case 'delete_cross': {
+        // Forged crimson-and-ivory medieval RPG dismiss X emblem
+        for (let i = 0; i <= 8; i++) {
+          // Main diagonal (\)
+          px(ctx, 3 + i, 3 + i, '#ef4444', 2, 2);
+          // Cross diagonal (/)
+          px(ctx, 11 - i, 3 + i, '#ef4444', 2, 2);
+        }
+        // Bright ivory-rose upper bevel for crisp readability
+        for (let i = 0; i <= 7; i++) {
+          px(ctx, 3 + i, 3 + i, '#fecaca', 1, 1);
+          px(ctx, 11 - i, 3 + i, '#fecaca', 1, 1);
+        }
+        // Core gleam & deep ruby shadow tips
+        px(ctx, 7, 7, '#fef2f2', 2, 2);
+        px(ctx, 11, 12, '#b91c1c', 2, 1);
+        px(ctx, 3, 12, '#b91c1c', 2, 1);
+        break;
+      }
+      case 'music_note': {
+        // 16-bit golden beamed eighth-note matching Lutik's brass & gold HUD palette
+        // Angled top beam
+        px(ctx, 6, 3, '#fde047', 4, 2);
+        px(ctx, 10, 2, '#fef08a', 4, 2);
+        px(ctx, 6, 5, '#d97706', 4, 1);
+        px(ctx, 10, 4, '#d97706', 4, 1);
+        // Twin stems
+        px(ctx, 6, 5, '#f59e0b', 2, 6);
+        px(ctx, 12, 4, '#f59e0b', 2, 6);
+        px(ctx, 6, 5, '#fef9c3', 1, 5);
+        px(ctx, 12, 4, '#fef9c3', 1, 5);
+        // Left & right rounded noteheads
+        px(ctx, 3, 10, '#f59e0b', 5, 4);
+        px(ctx, 4, 10, '#fde047', 3, 2);
+        px(ctx, 4, 11, '#fef9c3', 1, 1);
+        px(ctx, 9, 9, '#f59e0b', 5, 4);
+        px(ctx, 10, 9, '#fde047', 3, 2);
+        px(ctx, 10, 10, '#fef9c3', 1, 1);
+        break;
+      }
+      case 'plus_crest': {
+        // Forged steel-and-ivory RPG plus crest for Create Hero
+        px(ctx, 6, 2, '#cbd5e1', 4, 12);
+        px(ctx, 2, 6, '#cbd5e1', 12, 4);
+        px(ctx, 6, 2, '#f8fafc', 3, 4);
+        px(ctx, 2, 6, '#f8fafc', 5, 2);
+        px(ctx, 9, 6, '#e2e8f0', 5, 2);
+        px(ctx, 6, 12, '#475569', 4, 2);
+        px(ctx, 2, 9, '#475569', 12, 1);
+        px(ctx, 7, 7, '#fde047', 2, 2);
         break;
       }
       case 'flame': {
