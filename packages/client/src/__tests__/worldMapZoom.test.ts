@@ -383,7 +383,7 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
       zoneId: 'valenhold',
       scale: ENTER_ZONE_SCALE + 0.1,
       focusX: 0.295,
-      focusY: 0.685,
+      focusY: 0.665,
       trigger: 'button_in',
       currentZoneId: 'valenhold',
       validZoneIds: VALID_ZONES
@@ -400,7 +400,7 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
     expect(fpFocus.fy).toBeCloseTo((20 - frostpeak.cropBox!.y0) / frostpeak.cropBox!.span, 2);
 
     const heartland = WORLD_MAP_REGION_MAP.heartland_valleys!;
-    const picked = pickZoneForRegionPoint(heartland, 0.415, 0.63, { validZoneIds: VALID_ZONES });
+    const picked = pickZoneForRegionPoint(heartland, 0.41, 0.615, { validZoneIds: VALID_ZONES });
     expect(picked.id).toBe('meadows');
   });
 
