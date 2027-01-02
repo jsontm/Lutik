@@ -36,7 +36,9 @@ export type MusicTrackId =
   | 'frontier_bastion'
   | 'warfront'
   | 'world_boss'
-  | 'tavern';
+  | 'tavern'
+  | 'library'
+  | 'atelier';
 
 export interface MusicTrackMeta {
   id: MusicTrackId;
@@ -62,7 +64,15 @@ export type InstrumentKind =
   | 'horn'
   | 'marimba'
   | 'harpsichord'
-  | 'choir';
+  | 'choir'
+  | 'epiano'
+  | 'vibes'
+  | 'panflute'
+  | 'harmonica'
+  | 'steel_guitar'
+  | 'ebass'
+  | 'fantasia'
+  | 'overdrive_guitar';
 
 export type PercKind =
   | 'kick'
@@ -75,7 +85,11 @@ export type PercKind =
   | 'timpani'
   | 'shaker'
   | 'chime'
-  | 'cymbal';
+  | 'cymbal'
+  | 'hat_closed'
+  | 'hat_open'
+  | 'ride'
+  | 'rim';
 
 export type ArticulationKind = 'legato' | 'staccato' | 'accent' | 'grace';
 
@@ -114,8 +128,13 @@ export interface TrackSectionMarker {
 
 export interface TrackComposition extends MusicTrackMeta {
   bpm: number;
-  /** Total loop length in beats */
+  /** Total composition beat span (0 <= event.beat < loopBeats) */
   loopBeats: number;
+  /**
+   * Optional one-time opening intro length in beats (e.g. 16 = 4-bar OSMS intro).
+   * Beats [0, introBeats) play once on track start; beats [introBeats, loopBeats) repeat seamlessly.
+   */
+  introBeats?: number;
   /** Wet concert-hall reverb blend (0..0.75) */
   reverbMix: number;
   /** Musical stereo ping-pong delay blend (0..0.42) */
@@ -151,20 +170,28 @@ export interface StageMixConfig {
  */
 export const INSTRUMENT_STAGE: Record<InstrumentKind, StageMixConfig> = {
   bass: { pan: 0.0, dry: 1.0, hall: 0.08, delay: 0.0 },
+  ebass: { pan: 0.0, dry: 1.0, hall: 0.08, delay: 0.0 },
   piano: { pan: -0.12, dry: 0.92, hall: 0.42, delay: 0.12, keyPanSpread: 0.22 },
+  epiano: { pan: -0.16, dry: 0.90, hall: 0.48, delay: 0.18, keyPanSpread: 0.20 },
+  vibes: { pan: 0.24, dry: 0.88, hall: 0.56, delay: 0.28, keyPanSpread: 0.22 },
   harp: { pan: -0.36, dry: 0.84, hall: 0.62, delay: 0.34, keyPanSpread: 0.16 },
   guitar: { pan: 0.30, dry: 0.95, hall: 0.32, delay: 0.12 },
+  steel_guitar: { pan: 0.28, dry: 0.95, hall: 0.34, delay: 0.14 },
+  overdrive_guitar: { pan: 0.26, dry: 0.92, hall: 0.42, delay: 0.22 },
   oud: { pan: 0.26, dry: 0.94, hall: 0.38, delay: 0.16 },
   pizz: { pan: -0.28, dry: 0.96, hall: 0.28, delay: 0.08 },
   marimba: { pan: 0.32, dry: 0.94, hall: 0.34, delay: 0.18, keyPanSpread: 0.18 },
   harpsichord: { pan: 0.26, dry: 0.94, hall: 0.36, delay: 0.14 },
   flute: { pan: -0.08, dry: 0.88, hall: 0.54, delay: 0.24 },
+  panflute: { pan: -0.12, dry: 0.86, hall: 0.60, delay: 0.28 },
+  harmonica: { pan: 0.14, dry: 0.90, hall: 0.46, delay: 0.18 },
   oboe: { pan: 0.12, dry: 0.88, hall: 0.52, delay: 0.20 },
   violin: { pan: -0.20, dry: 0.86, hall: 0.58, delay: 0.20 },
   accordion: { pan: 0.18, dry: 0.92, hall: 0.36, delay: 0.10 },
   horn: { pan: -0.24, dry: 0.82, hall: 0.62, delay: 0.16 },
   strings: { pan: 0.0, dry: 0.78, hall: 0.74, delay: 0.14 },
   choir: { pan: 0.0, dry: 0.72, hall: 0.82, delay: 0.22 },
+  fantasia: { pan: 0.0, dry: 0.74, hall: 0.80, delay: 0.36 },
   glock: { pan: 0.20, dry: 0.84, hall: 0.60, delay: 0.38, keyPanSpread: 0.24 },
   celesta: { pan: -0.18, dry: 0.82, hall: 0.64, delay: 0.42, keyPanSpread: 0.24 },
   waterbell: { pan: 0.14, dry: 0.80, hall: 0.68, delay: 0.48, keyPanSpread: 0.28 }
@@ -174,6 +201,10 @@ const PERC_STAGE: Record<PercKind, StageMixConfig> = {
   kick: { pan: 0.0, dry: 1.0, hall: 0.12, delay: 0.0 },
   timpani: { pan: -0.18, dry: 0.92, hall: 0.38, delay: 0.0 },
   snare: { pan: 0.08, dry: 0.96, hall: 0.26, delay: 0.04 },
+  rim: { pan: 0.12, dry: 0.96, hall: 0.26, delay: 0.06 },
+  hat_closed: { pan: -0.22, dry: 0.96, hall: 0.20, delay: 0.04 },
+  hat_open: { pan: -0.22, dry: 0.92, hall: 0.28, delay: 0.08 },
+  ride: { pan: 0.28, dry: 0.88, hall: 0.40, delay: 0.10 },
   goblet: { pan: -0.14, dry: 0.96, hall: 0.26, delay: 0.08 },
   wood: { pan: 0.24, dry: 0.96, hall: 0.24, delay: 0.14 },
   tamb: { pan: 0.32, dry: 0.92, hall: 0.32, delay: 0.10 },
@@ -203,9 +234,12 @@ type WaveProfileName =
   | 'violin'
   | 'strings'
   | 'piano'
+  | 'epiano'
   | 'harp'
   | 'guitar'
+  | 'overdrive_guitar'
   | 'accordion'
+  | 'harmonica'
   | 'horn'
   | 'harpsichord'
   | 'oud'
@@ -223,9 +257,12 @@ const HARMONIC_PROFILES: Record<WaveProfileName, number[]> = {
   violin: [0, 1.0, 0.72, 0.56, 0.40, 0.32, 0.23, 0.16, 0.10, 0.065, 0.038, 0.02],
   strings: [0, 1.0, 0.62, 0.42, 0.28, 0.19, 0.13, 0.085, 0.055, 0.032, 0.018],
   piano: [0, 1.0, 0.54, 0.32, 0.21, 0.14, 0.09, 0.058, 0.036, 0.022, 0.012],
+  epiano: [0, 1.0, 0.24, 0.14, 0.05, 0.02, 0.01],
   harp: [0, 1.0, 0.46, 0.22, 0.11, 0.06, 0.032, 0.016, 0.008],
   guitar: [0, 1.0, 0.64, 0.38, 0.22, 0.13, 0.075, 0.04, 0.02],
+  overdrive_guitar: [0, 0.92, 0.78, 0.72, 0.54, 0.44, 0.34, 0.24, 0.16, 0.11, 0.07],
   accordion: [0, 0.86, 0.66, 0.58, 0.45, 0.34, 0.26, 0.19, 0.13, 0.085, 0.05, 0.03],
+  harmonica: [0, 0.95, 0.62, 0.74, 0.38, 0.42, 0.22, 0.16, 0.09, 0.05],
   horn: [0, 1.0, 0.78, 0.56, 0.35, 0.19, 0.095, 0.045, 0.02],
   harpsichord: [0, 0.62, 0.80, 0.74, 0.60, 0.48, 0.36, 0.28, 0.21, 0.15, 0.105, 0.075, 0.05],
   oud: [0, 0.86, 0.76, 0.64, 0.48, 0.33, 0.20, 0.12, 0.065, 0.03],
@@ -241,9 +278,12 @@ const FALLBACK_OSC_TYPE: Record<WaveProfileName, OscillatorType> = {
   violin: 'sawtooth',
   strings: 'sawtooth',
   piano: 'triangle',
+  epiano: 'sine',
   harp: 'triangle',
   guitar: 'triangle',
+  overdrive_guitar: 'sawtooth',
   accordion: 'sawtooth',
+  harmonica: 'sawtooth',
   horn: 'sawtooth',
   harpsichord: 'sawtooth',
   oud: 'sawtooth',
@@ -1588,7 +1628,313 @@ export class OrchestralSynth {
     }
 
     // ------------------------------------------------------------------------
-    // 18. DESERT OUD — Double-course exotic plucked wooden lute
+    // 18. WARM RHODES ELECTRIC PIANO — Bell tine transient + silky sine body
+    // ------------------------------------------------------------------------
+    if (inst === 'epiano') {
+      const osc = ctx.createOscillator();
+      const tine = ctx.createOscillator();
+      const tineG = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc, 'epiano');
+      osc.frequency.setValueAtTime(freq, when);
+      tine.type = 'sine';
+      tine.frequency.setValueAtTime(Math.min(14000, freq * 3.0), when);
+      tineG.gain.setValueAtTime(velScaled * 0.14, when);
+      tineG.gain.exponentialRampToValueAtTime(0.0002, when + 0.24);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 4.2, 1100, 3800), when);
+      lp.frequency.exponentialRampToValueAtTime(clamp(freq * 1.9, 650, 1800), when + Math.min(effDur, 0.7));
+
+      const tail = effDur + 0.32;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.34, when + 0.008);
+      out.gain.exponentialRampToValueAtTime(safeExpTarget(velScaled * 0.16), when + Math.max(0.1, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(lp);
+      tine.connect(tineG);
+      tineG.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      tine.start(when);
+      osc.stop(when + tail + 0.04);
+      tine.stop(when + 0.28);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 19. CONCERT VIBRAPHONE — Warm aluminum bar with gentle motor tremolo
+    // ------------------------------------------------------------------------
+    if (inst === 'vibes') {
+      const osc = ctx.createOscillator();
+      const p4 = ctx.createOscillator();
+      const p4G = ctx.createGain();
+      const out = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, when);
+      p4.type = 'sine';
+      p4.frequency.setValueAtTime(Math.min(16000, freq * 3.98), when);
+      p4G.gain.setValueAtTime(velScaled * 0.11, when);
+      p4G.gain.exponentialRampToValueAtTime(0.0002, when + 0.18);
+
+      const tail = Math.min(1.55, effDur + 0.75);
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.34, when + 0.006);
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(out);
+      p4.connect(p4G);
+      p4G.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      p4.start(when);
+      osc.stop(when + tail + 0.04);
+      p4.stop(when + 0.22);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 20. BREATHY PAN FLUTE — Airy bamboo chiff + expressive singing legato scoop
+    // ------------------------------------------------------------------------
+    if (inst === 'panflute') {
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc, 'flute');
+      if (ev.slideFrom !== undefined) {
+        osc.frequency.setValueAtTime(midiToFreq(ev.slideFrom), when);
+        osc.frequency.exponentialRampToValueAtTime(freq, when + Math.min(0.085, effDur * 0.35));
+      } else {
+        osc.frequency.setValueAtTime(freq, when);
+      }
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 4.2, 1600, 5600), when);
+
+      const tail = effDur + 0.22;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.32, when + 0.045);
+      out.gain.linearRampToValueAtTime(velScaled * 0.28, when + Math.max(0.08, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(lp);
+      lp.connect(out);
+      this.playTransientBurst(out, when, 0.055, 'bandpass', clamp(freq * 2.2, 1400, 5200), 2.2, velScaled * 0.065);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      osc.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 21. SUNNY FOLK HARMONICA — Expressive free-reed warmth with legato bend
+    // ------------------------------------------------------------------------
+    if (inst === 'harmonica') {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const o2G = ctx.createGain();
+      const bp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc1, 'harmonica');
+      this.applyWave(osc2, 'harmonica');
+      const startF = ev.slideFrom !== undefined ? midiToFreq(ev.slideFrom) : freq;
+      osc1.frequency.setValueAtTime(startF, when);
+      osc2.frequency.setValueAtTime(startF * 1.003, when);
+      if (ev.slideFrom !== undefined) {
+        const gEnd = when + Math.min(0.08, effDur * 0.35);
+        osc1.frequency.exponentialRampToValueAtTime(freq, gEnd);
+        osc2.frequency.exponentialRampToValueAtTime(freq * 1.003, gEnd);
+      }
+      o2G.gain.value = 0.45;
+
+      bp.type = 'peaking';
+      bp.frequency.setValueAtTime(1650, when);
+      bp.Q.value = 1.6;
+      bp.gain.value = 3.2;
+
+      const tail = effDur + 0.16;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.27, when + 0.032);
+      out.gain.linearRampToValueAtTime(velScaled * 0.24, when + Math.max(0.06, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc1.connect(bp);
+      osc2.connect(o2G);
+      o2G.connect(bp);
+      bp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc1, out);
+      osc1.start(when);
+      osc2.start(when);
+      osc1.stop(when + tail + 0.04);
+      osc2.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 22. STEEL-STRING FOLK GUITAR — Bright crisp strummed acoustic guitar
+    // ------------------------------------------------------------------------
+    if (inst === 'steel_guitar') {
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+      this.applyWave(osc, 'guitar');
+      osc.frequency.setValueAtTime(freq, when);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 6.5, 1800, 5200), when);
+      lp.frequency.exponentialRampToValueAtTime(clamp(freq * 2.1, 680, 2100), when + Math.min(effDur, 0.4));
+
+      const tail = effDur + 0.22;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.28, when + 0.005);
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(lp);
+      lp.connect(out);
+      this.playTransientBurst(lp, when, 0.011, 'highpass', 2400, 1.2, velScaled * 0.06);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      osc.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 23. FINGERED ELECTRIC BASS — Punchy warm pop/rock/bossa low-end groove
+    // ------------------------------------------------------------------------
+    if (inst === 'ebass') {
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc, 'bass');
+      osc.frequency.setValueAtTime(freq, when);
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(freq, when);
+      subG.gain.value = 0.55;
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 5.2, 420, 1600), when);
+      lp.frequency.exponentialRampToValueAtTime(clamp(freq * 2.4, 220, 720), when + Math.min(effDur, 0.26));
+
+      const tail = effDur + 0.14;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.42, when + 0.007);
+      out.gain.exponentialRampToValueAtTime(safeExpTarget(velScaled * 0.26), when + Math.max(0.08, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(lp);
+      sub.connect(subG);
+      subG.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      sub.start(when);
+      osc.stop(when + tail + 0.04);
+      sub.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 24. FANTASIA CRYSTAL PAD — Iconic 2000s shimmering bell-attack dreamy pad
+    // ------------------------------------------------------------------------
+    if (inst === 'fantasia') {
+      const pad1 = ctx.createOscillator();
+      const pad2 = ctx.createOscillator();
+      const bell = ctx.createOscillator();
+      const bellG = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(pad1, 'choir');
+      this.applyWave(pad2, 'strings');
+      pad1.frequency.setValueAtTime(freq, when);
+      pad2.frequency.setValueAtTime(freq * 1.004, when);
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(Math.min(14000, freq * 2.0), when);
+      bellG.gain.setValueAtTime(velScaled * 0.12, when);
+      bellG.gain.exponentialRampToValueAtTime(0.0002, when + 0.36);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2800, when);
+
+      const tail = effDur + 0.45;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.24, when + 0.12);
+      out.gain.linearRampToValueAtTime(velScaled * 0.21, when + Math.max(0.16, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      pad1.connect(lp);
+      pad2.connect(lp);
+      bell.connect(bellG);
+      bellG.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(pad1, out);
+      pad1.start(when);
+      pad2.start(when);
+      bell.start(when);
+      pad1.stop(when + tail + 0.04);
+      pad2.stop(when + tail + 0.04);
+      bell.stop(when + 0.4);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 25. OVERDRIVE ELECTRIC GUITAR — Heroic symphonic-rock boss lead & power chords
+    // ------------------------------------------------------------------------
+    if (inst === 'overdrive_guitar') {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const o2G = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc1, 'overdrive_guitar');
+      this.applyWave(osc2, 'overdrive_guitar');
+      osc1.frequency.setValueAtTime(freq, when);
+      osc2.frequency.setValueAtTime(freq * 1.0038, when);
+      o2G.gain.value = 0.55;
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 6.0, 1800, 4200), when);
+      lp.frequency.exponentialRampToValueAtTime(clamp(freq * 3.0, 1000, 2600), when + Math.min(effDur, 0.5));
+
+      const tail = effDur + 0.18;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.28, when + 0.008);
+      out.gain.linearRampToValueAtTime(velScaled * 0.24, when + Math.max(0.06, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc1.connect(lp);
+      osc2.connect(o2G);
+      o2G.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc1, out);
+      osc1.start(when);
+      osc2.start(when);
+      osc1.stop(when + tail + 0.04);
+      osc2.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 26. DESERT OUD — Double-course exotic plucked wooden lute
     // ------------------------------------------------------------------------
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
@@ -1848,6 +2194,58 @@ export class OrchestralSynth {
       out.gain.value = 1.0;
       this.playTransientBurst(out, when, 0.068, 'bandpass', 6200, 1.4, v * 0.17);
       this.routeToTrackBus(out, bus, stage, ev.pan);
+      return;
+    }
+
+    if (kind === 'hat_closed' || kind === 'hat_open') {
+      // Crisp OSMS pop/folk hi-hat (strictly one-shot, loop = false)
+      const out = ctx.createGain();
+      out.gain.value = 1.0;
+      const isOpen = kind === 'hat_open';
+      this.playTransientBurst(out, when, isOpen ? 0.24 : 0.048, 'highpass', 6800, 1.1, v * (isOpen ? 0.16 : 0.14));
+      this.playTransientBurst(out, when, isOpen ? 0.18 : 0.035, 'bandpass', 9600, 1.8, v * 0.09);
+      this.routeToTrackBus(out, bus, stage, ev.pan);
+      return;
+    }
+
+    if (kind === 'ride') {
+      // Airy jazz/bossa ride cymbal shimmer (strictly one-shot, loop = false)
+      const out = ctx.createGain();
+      out.gain.value = 1.0;
+      const ping = ctx.createOscillator();
+      const pingG = ctx.createGain();
+      ping.type = 'sine';
+      ping.frequency.setValueAtTime(2489, when);
+      pingG.gain.setValueAtTime(v * 0.055, when);
+      pingG.gain.exponentialRampToValueAtTime(0.0002, when + 0.32);
+      ping.connect(pingG);
+      pingG.connect(out);
+      this.playTransientBurst(out, when, 0.34, 'highpass', 5800, 1.0, v * 0.13);
+      this.routeToTrackBus(out, bus, stage, ev.pan);
+      this.trackVoiceLifecycle(ping, out);
+      ping.start(when);
+      ping.stop(when + 0.36);
+      return;
+    }
+
+    if (kind === 'rim') {
+      // Warm acoustic bossa side-stick rimshot (strictly one-shot, loop = false)
+      const out = ctx.createGain();
+      out.gain.value = 1.0;
+      const click = ctx.createOscillator();
+      const clickG = ctx.createGain();
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(1420, when);
+      click.frequency.exponentialRampToValueAtTime(520, when + 0.028);
+      clickG.gain.setValueAtTime(v * 0.24, when);
+      clickG.gain.exponentialRampToValueAtTime(0.0003, when + 0.045);
+      click.connect(clickG);
+      clickG.connect(out);
+      this.playTransientBurst(out, when, 0.028, 'bandpass', 2400, 1.6, v * 0.15);
+      this.routeToTrackBus(out, bus, stage, ev.pan);
+      this.trackVoiceLifecycle(click, out);
+      click.start(when);
+      click.stop(when + 0.06);
       return;
     }
 

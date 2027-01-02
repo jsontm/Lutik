@@ -38,7 +38,7 @@ export function getTrackHarmonicMap(track: TrackComposition): BarHarmony[] {
     // Prefer the bar's downbeat bass note for exact harmonic grounding
     let rootMidi: number | null = null;
     for (const n of track.notes) {
-      if (n.inst === 'bass' && n.beat >= start && n.beat < start + 1.1) {
+      if ((n.inst === 'bass' || n.inst === 'ebass') && n.beat >= start && n.beat < start + 1.1) {
         rootMidi = n.midi;
         break;
       }
@@ -62,7 +62,8 @@ export function getTrackHarmonicMap(track: TrackComposition): BarHarmony[] {
         n.beat < start + 2 &&
         n.midi >= 52 &&
         n.midi <= 69 &&
-        n.inst !== 'bass'
+        n.inst !== 'bass' &&
+        n.inst !== 'ebass'
       ) {
         const pcDiff = ((n.midi - resolvedRoot) % 12 + 12) % 12;
         if (pcDiff === 3 || pcDiff === 4 || pcDiff === 7) {

@@ -448,13 +448,20 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     const { music, resolveZoneTrackId, TRACKS } = await import('../music');
     const { OrchestralSynth } = await import('../musicSynth');
 
-    // Fractured Belfry PQ + Era 2 Bastion, Warfront, Tavern, and World Boss routing
+    // Fractured Belfry PQ + Era 2 Bastion, Warfront, Tavern, Library, Atelier, and World Boss routing
     expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s0')).toBe('belfry');
     expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s8')).toBe('belfry');
     expect(resolveZoneTrackId('frontier_outpost')).toBe('frontier_bastion');
     expect(resolveZoneTrackId('frontier_outpost_forge')).toBe('frontier_bastion');
     expect(resolveZoneTrackId('valenhold_tavern')).toBe('tavern');
+    expect(resolveZoneTrackId('valenhold_hall')).toBe('tavern');
     expect(resolveZoneTrackId('frontier_outpost_tavern')).toBe('tavern');
+    expect(resolveZoneTrackId('valenhold_library')).toBe('library');
+    expect(resolveZoneTrackId('valenhold_wizard_tower')).toBe('library');
+    expect(resolveZoneTrackId('valenhold_forge')).toBe('atelier');
+    expect(resolveZoneTrackId('valenhold_shop')).toBe('atelier');
+    expect(resolveZoneTrackId('valenhold_sanctuary')).toBe('atelier');
+    expect(resolveZoneTrackId('valenhold_bakery')).toBe('atelier');
     expect(resolveZoneTrackId('pq_warfront')).toBe('warfront');
     expect(resolveZoneTrackId('ironfang_fortress')).toBe('world_boss');
 
@@ -469,9 +476,15 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(stereoPansUsed.some((p) => p < -0.1)).toBe(true);
     expect(stereoPansUsed.some((p) => p > 0.1)).toBe(true);
 
-    // Tavern dedicated track keeps crisp acoustic clarity instead of muffled low-pass filter
+    // Dedicated interior themes (tavern, arcane library, craft atelier) keep crisp acoustic clarity
     music.setZone('valenhold_tavern', true);
     expect(music.getDebugState().trackId).toBe('tavern');
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+    music.setZone('valenhold_library', true);
+    expect(music.getDebugState().trackId).toBe('library');
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+    music.setZone('valenhold_forge', true);
+    expect(music.getDebugState().trackId).toBe('atelier');
     expect(music.isInteriorAcousticsActive()).toBe(false);
     music.setZone('valenhold', false);
 
@@ -487,7 +500,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
 
     // Soundtrack Jukebox preview switches track cleanly and returns to zone track on reset
     music.setZone('valenhold', false);
-    expect(music.getTrackCatalog()).toHaveLength(22);
+    expect(music.getTrackCatalog()).toHaveLength(24);
     music.previewTrack('belfry');
     expect(music.getDebugState().trackId).toBe('belfry');
     expect(music.getPreviewTrackId()).toBe('belfry');
@@ -526,6 +539,31 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       delay: master.delaySend
     };
 
+    // Flagship OSMS masterworks are full 32–36 bar multi-movement tracks with iconic 4-bar intros
+    const osmsFlagships = [
+      'lobby',
+      'valenhold',
+      'starfall_dawn',
+      'meadows',
+      'mirrorlake',
+      'whisperwood',
+      'belfry',
+      'ruins',
+      'frontier_bastion',
+      'tavern',
+      'warfront',
+      'world_boss',
+      'library',
+      'atelier'
+    ] as const;
+    for (const id of osmsFlagships) {
+      const t = TRACKS[id];
+      expect(t.loopBeats, `${id} full OSMS length`).toBeGreaterThanOrEqual(128);
+      expect(t.introBeats, `${id} 4-bar iconic intro`).toBe(16);
+      expect(t.sections && t.sections.length, `${id} multi-movement sections`).toBeGreaterThanOrEqual(4);
+    }
+    expect(TRACKS.ruins.title).toBe('Cinders of the First Foundry');
+
     for (const track of Object.values(TRACKS)) {
       expect(track.loopBeats, `${track.id} loopBeats`).toBeGreaterThanOrEqual(64);
       expect(track.sections && track.sections.length, `${track.id} sections`).toBeGreaterThanOrEqual(2);
@@ -555,7 +593,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(paramErrors).toEqual([]);
     expect(startedBuffers.length).toBeGreaterThan(0);
     expect(startedBuffers.filter((b) => b.loop)).toHaveLength(0);
-  }, 15_000);
+  }, 20_000);
 
   it('streams Studio Orchestra MP3 stems on-demand with 3-track LRU caching, phase-locked upgrade, zero looping buffers, and offline Live Synth fallback', async () => {
     const fetchedUrls: string[] = [];
@@ -606,13 +644,18 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       start() {}
       stop() {}
     }
+    const startedStemCalls: Array<{ loop: boolean; offset: number }> = [];
+    const streamCtxRef: { current: StreamAudioContext | null } = { current: null };
     class StreamBufSrc extends StreamNode {
       buffer: AudioBuffer | null = null;
       loop = false;
       playbackRate = new StreamParam();
       onended: (() => void) | null = null;
-      start() {
+      start(_when?: number, offset?: number) {
         startedBufs.push({ loop: this.loop });
+        if (this.buffer && this.buffer.duration >= 30) {
+          startedStemCalls.push({ loop: this.loop, offset: offset ?? 0 });
+        }
       }
       stop() {}
     }
@@ -621,6 +664,9 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       currentTime = 2.0;
       state = 'running';
       destination = new StreamNode();
+      constructor() {
+        streamCtxRef.current = this;
+      }
       addEventListener() {}
       resume() {
         return Promise.resolve();
@@ -654,7 +700,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
         };
       }
       decodeAudioData() {
-        return Promise.resolve(this.createBuffer(2, 44100 * 42, 44100));
+        return Promise.resolve(this.createBuffer(2, 44100 * 96, 44100));
       }
     }
 
@@ -680,9 +726,9 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       });
     });
 
-    const { music } = await import('../music');
-    const flushAsync = async () => {
-      await new Promise((resolve) => globalThis.setTimeout(resolve, 15));
+    const { music, MUSIC_STEM_MANIFEST } = await import('../music');
+    const flushAsync = async (ms = 15) => {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, ms));
     };
 
     music.setZone('valenhold');
@@ -690,6 +736,18 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(fetchedUrls).toContain('./music/valenhold.mp3');
     expect(music.getActiveRenderSource()).toBe('studio');
     expect(music.getDebugState().cachedStems).toBe(1);
+    expect(startedStemCalls.length).toBeGreaterThanOrEqual(1);
+    expect(startedStemCalls[0].offset).toBeLessThan(1);
+
+    // Advance clock to the end of Pass 0 -> Pass 1 must start at introDurationSec (skipping the one-time intro!)
+    const valenEntry = MUSIC_STEM_MANIFEST.valenhold;
+    if (streamCtxRef.current && valenEntry.introDurationSec > 0) {
+      streamCtxRef.current.currentTime = 2.06 + valenEntry.introDurationSec + valenEntry.loopDurationSec - 0.25;
+      await flushAsync(210);
+      expect(
+        startedStemCalls.some((c) => Math.abs(c.offset - valenEntry.introDurationSec) < 0.05)
+      ).toBe(true);
+    }
 
     // Visit 4 more zones -> bounded 3-track LRU cache never exceeds 3 decoded AudioBuffers!
     for (const z of ['meadows', 'belfry', 'frostpeak_summit', 'obsidian_caldera']) {
@@ -713,7 +771,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     music.setEnabled(false);
   }, 15_000);
 
-  it('ships all 22 studio-rendered MP3 orchestral stems and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
+  it('ships all 24 studio-rendered MP3 orchestral stems and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
     const { existsSync, readFileSync, statSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const { MUSIC_STEM_MANIFEST, TRACKS } = await import('../music');
@@ -722,12 +780,20 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(existsSync(resolve(musicDir, 'CREDITS.txt'))).toBe(true);
     const credits = readFileSync(resolve(musicDir, 'CREDITS.txt'), 'utf8');
     expect(credits).toContain('MIT License');
+    expect(credits).toContain('MuseScore_General_HQ');
 
     const trackIds = Object.keys(TRACKS) as Array<keyof typeof TRACKS>;
-    expect(trackIds).toHaveLength(22);
+    expect(trackIds).toHaveLength(24);
     for (const id of trackIds) {
       const entry = MUSIC_STEM_MANIFEST[id];
+      const track = TRACKS[id];
       expect(entry, `manifest entry for ${id}`).toBeDefined();
+      expect(entry.introBeats, `${id} introBeats`).toBe(track.introBeats ?? 0);
+      if ((track.introBeats ?? 0) > 0) {
+        expect(entry.introDurationSec, `${id} introDurationSec`).toBeGreaterThan(5);
+      } else {
+        expect(entry.introDurationSec, `${id} introDurationSec`).toBe(0);
+      }
       const mp3Path = resolve(musicDir, `${id}.mp3`);
       expect(existsSync(mp3Path), `missing rendered stem ${id}.mp3`).toBe(true);
       const sz = statSync(mp3Path).size;
