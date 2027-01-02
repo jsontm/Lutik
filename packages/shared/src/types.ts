@@ -2027,6 +2027,22 @@ export interface AccountProfile {
   lastLoginAt: number;
 }
 
+export interface CharacterSlotStats {
+  maxHp: number;
+  maxMp: number;
+  attackPower: number;
+  magicPower: number;
+  defense: number;
+  critChance: number;
+  powerLevel: number;
+  totalSkillLevel: number;
+  xp: number;
+  xpToNext: number;
+  coreStats: CoreStatAllocation;
+  questsCompleted: number;
+  bestTrialWave: number;
+}
+
 export interface CharacterSlotSummary {
   id: string;
   slotIndex: number;
@@ -2040,6 +2056,20 @@ export interface CharacterSlotSummary {
   gold: number;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
+  equippedNames?: {
+    weapon?: string;
+    offhand?: string;
+    armor?: string;
+    helm?: string;
+    cape?: string;
+  };
+  cosmetics?: CharacterCosmetics;
+  stats?: CharacterSlotStats;
+  activePetId?: PetId | null;
+  guildTag?: string | null;
+  guildName?: string | null;
+  guildColor?: string | null;
+  titleText?: string | null;
   updatedAt: number;
 }
 
