@@ -5739,6 +5739,26 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           ${sfxPresetHtml}
         </div>
       </div>
+      ${
+        ctx.onPreviewSfxFanfare
+          ? `<div id="modal-sfx-fanfare-row" class="settings-range-row${ctx.soundEnabled ? '' : ' settings-row-disabled'}">
+              <div class="settings-range-head">
+                <div class="settings-toggle-info">
+                  <strong>Orchestral SFX Fanfares</strong>
+                  <span class="settings-toggle-desc">Studio harp, celesta, French horn &amp; timpani stings with smooth BGM ducking. Tap any cue to audition:</span>
+                </div>
+              </div>
+              <div class="settings-size-presets" role="group" aria-label="Audition Orchestral SFX Fanfares">
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="level_up" ${ctx.soundEnabled ? '' : 'disabled'}>Level Up</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="job_advance" ${ctx.soundEnabled ? '' : 'disabled'}>Job</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="quest_complete" ${ctx.soundEnabled ? '' : 'disabled'}>Quest</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="mythic_drop" ${ctx.soundEnabled ? '' : 'disabled'}>Mythic</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="pq_clear" ${ctx.soundEnabled ? '' : 'disabled'}>PQ Clear</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="boss_horn" ${ctx.soundEnabled ? '' : 'disabled'}>Boss Horn</button>
+              </div>
+            </div>`
+          : ''
+      }
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Minimap Overlay</strong>
@@ -6074,6 +6094,8 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   const sfxVolVal = container.querySelector<HTMLElement>('#modal-sfx-vol-value');
   const sfxVolSlider = container.querySelector<HTMLInputElement>('#modal-sfx-vol-slider');
   const sfxPresetBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-sfx-preset]'));
+  const sfxFanfareRow = container.querySelector<HTMLElement>('#modal-sfx-fanfare-row');
+  const sfxFanfareBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-sfx-fanfare]'));
 
   const syncSfxVolUi = (vol: number, enabled: boolean) => {
     const nextPct = Math.round(vol * 100);
@@ -6086,6 +6108,10 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     sfxPresetBtns.forEach((btn) => {
       const v = Number(btn.dataset.sfxPreset);
       btn.classList.toggle('active', Math.abs(vol - v) < 0.04);
+      btn.disabled = !enabled;
+    });
+    if (sfxFanfareRow) sfxFanfareRow.classList.toggle('settings-row-disabled', !enabled);
+    sfxFanfareBtns.forEach((btn) => {
       btn.disabled = !enabled;
     });
   };
@@ -6177,6 +6203,23 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       const vol = Number(btn.dataset.sfxPreset);
       ctx.onChangeSfxVolume(vol);
       syncSfxVolUi(vol, true);
+    });
+  });
+
+  sfxFanfareBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.sfxFanfare as
+        | 'level_up'
+        | 'skill_level_up'
+        | 'job_advance'
+        | 'quest_complete'
+        | 'mythic_drop'
+        | 'pq_clear'
+        | 'boss_horn'
+        | undefined;
+      if (id) {
+        ctx.onPreviewSfxFanfare?.(id);
+      }
     });
   });
 

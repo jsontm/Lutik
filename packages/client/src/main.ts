@@ -4846,11 +4846,35 @@ network.subscribe((msg: ServerMessage) => {
         if (celSpec) {
           const isNearOrSelf =
             !selfPlayer || Math.hypot(e.toX - selfPlayer.x, e.toY - selfPlayer.y) <= 2.2;
-          if (isNearOrSelf) {
-            audio.playLevelUp(celSpec.tier);
-            hapticNotify(celSpec.tier === 'grand');
-          } else if (spatial) {
-            audio.playLevelUp(celSpec.tier, spatial);
+          const celSpatial = isNearOrSelf ? undefined : spatial;
+          if (isNearOrSelf || spatial) {
+            switch (celSpec.sfxKind) {
+              case 'job_advance':
+                audio.playJobAdvance(celSpatial);
+                break;
+              case 'pq_clear':
+                audio.playPqClear(celSpatial);
+                break;
+              case 'quest_complete':
+                audio.playQuestComplete(celSpatial);
+                break;
+              case 'mythic_drop':
+                if (isNearOrSelf) {
+                  audio.playLootBeamChime('mythic');
+                } else {
+                  audio.playLevelUp('grand', celSpatial);
+                }
+                break;
+              case 'skill_level_up':
+                audio.playLevelUp('skill', celSpatial);
+                break;
+              default:
+                audio.playLevelUp('grand', celSpatial);
+                break;
+            }
+            if (isNearOrSelf) {
+              hapticNotify(celSpec.tier === 'grand');
+            }
           }
         } else if (e.kind === 'levelup') {
           audio.playLevelUp('skill', spatial);
@@ -8728,6 +8752,9 @@ function buildModalContext(winId: ModalId): ModalContext {
     onToggleCombatPreview: (active: boolean) => {
       music.setCombatPreview(active);
       renderGameWindow('settings');
+    },
+    onPreviewSfxFanfare: (stingId) => {
+      audio.playStudioFanfarePreview(stingId);
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
