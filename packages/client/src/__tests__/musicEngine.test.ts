@@ -448,14 +448,20 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     const { music, resolveZoneTrackId, TRACKS } = await import('../music');
     const { OrchestralSynth } = await import('../musicSynth');
 
-    // Fractured Belfry PQ routes to dedicated Clockwork Belfry Waltz track
+    // Fractured Belfry PQ + Era 2 Bastion, Warfront, Tavern, and World Boss routing
     expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s0')).toBe('belfry');
     expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s8')).toBe('belfry');
+    expect(resolveZoneTrackId('frontier_outpost')).toBe('frontier_bastion');
+    expect(resolveZoneTrackId('frontier_outpost_forge')).toBe('frontier_bastion');
+    expect(resolveZoneTrackId('valenhold_tavern')).toBe('tavern');
+    expect(resolveZoneTrackId('frontier_outpost_tavern')).toBe('tavern');
+    expect(resolveZoneTrackId('pq_warfront')).toBe('warfront');
+    expect(resolveZoneTrackId('ironfang_fortress')).toBe('world_boss');
 
-    // Start live playback and verify orchestral v2 features engage
+    // Start live playback and verify studio-orchestral-v3 features engage
     music.setZone('valenhold');
     const dbg = music.getDebugState();
-    expect(dbg.engineVersion).toBe('orchestral-v2');
+    expect(dbg.engineVersion).toBe('studio-orchestral-v3');
     expect(dbg.physicalSampling).toBe(true);
     expect(dbg.isPlaying).toBe(true);
     expect(periodicWavesCreated.length).toBeGreaterThanOrEqual(12);
@@ -463,14 +469,42 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(stereoPansUsed.some((p) => p < -0.1)).toBe(true);
     expect(stereoPansUsed.some((p) => p > 0.1)).toBe(true);
 
+    // Tavern dedicated track keeps crisp acoustic clarity instead of muffled low-pass filter
+    music.setZone('valenhold_tavern', true);
+    expect(music.getDebugState().trackId).toBe('tavern');
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+    music.setZone('valenhold', false);
+
+    // Live World Boss encounter override swaps seamlessly to 'world_boss' and restores zone track after
+    music.setZone('meadows', false);
+    expect(music.getDebugState().trackId).toBe('meadows');
+    music.setWorldBossEncounter(true);
+    expect(music.getDebugState().trackId).toBe('world_boss');
+    expect(music.getDebugState().worldBossEncounter).toBe(true);
+    music.setWorldBossEncounter(false);
+    expect(music.getDebugState().trackId).toBe('meadows');
+    expect(music.getDebugState().worldBossEncounter).toBe(false);
+
     // Soundtrack Jukebox preview switches track cleanly and returns to zone track on reset
-    expect(music.getTrackCatalog()).toHaveLength(18);
+    music.setZone('valenhold', false);
+    expect(music.getTrackCatalog()).toHaveLength(22);
     music.previewTrack('belfry');
     expect(music.getDebugState().trackId).toBe('belfry');
     expect(music.getPreviewTrackId()).toBe('belfry');
     music.previewTrack(null);
     expect(music.getDebugState().trackId).toBe('valenhold');
     expect(music.getPreviewTrackId()).toBeNull();
+
+    // Dynamic Combat & Boss intensity layer controls
+    music.setCombatIntensity(0.85);
+    expect(music.getEffectiveCombatIntensity()).toBeCloseTo(0.85, 2);
+    music.setCombatPreview(true);
+    expect(music.isCombatPreviewActive()).toBe(true);
+    expect(music.getEffectiveCombatIntensity()).toBe(1.0);
+    music.setDynamicCombatEnabled(false);
+    expect(music.getEffectiveCombatIntensity()).toBe(0);
+    music.setDynamicCombatEnabled(true);
+    music.setCombatPreview(false);
 
     // Travel clears active preview
     music.previewTrack('rift');
@@ -480,8 +514,9 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
 
     music.setEnabled(false);
 
-    // Audit EVERY single composition across its entire loop for multi-section form,
-    // rich instrumentation, zero non-finite AudioParams, and zero looping buffers!
+    // Audit EVERY single composition AND its Dynamic Combat Boss Layer across its entire loop
+    // for multi-section form, rich instrumentation, zero non-finite AudioParams, and zero looping buffers!
+    const { getTrackHarmonicMap, scheduleCombatIntensityWindow } = await import('../musicCombatLayer');
     const auditCtx = new RichAudioContext() as unknown as AudioContext;
     const synth = new OrchestralSynth(auditCtx);
     const master = synth.createMasterGraph(0.5, false);
@@ -497,6 +532,9 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       const distinctInstruments = new Set(track.notes.map((n) => n.inst));
       expect(distinctInstruments.size, `${track.id} instrument richness`).toBeGreaterThanOrEqual(4);
 
+      const harmony = getTrackHarmonicMap(track);
+      expect(harmony.length, `${track.id} harmonic bars`).toBe(Math.floor(track.loopBeats / 4));
+
       const secPerBeat = 60 / track.bpm;
       for (const n of track.notes) {
         expect(n.beat).toBeGreaterThanOrEqual(0);
@@ -510,12 +548,199 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
         expect(p.beat).toBeLessThan(track.loopBeats);
         synth.triggerPerc(bus, p, 1.0 + p.beat * secPerBeat, p.vel ?? 0.2);
       }
+      // Schedule full Boss Intensity combat layer across the entire track
+      scheduleCombatIntensityWindow(synth, bus, track, 0, track.loopBeats, 1.0, secPerBeat, 1.0, 1.0);
     }
 
     expect(paramErrors).toEqual([]);
     expect(startedBuffers.length).toBeGreaterThan(0);
     expect(startedBuffers.filter((b) => b.loop)).toHaveLength(0);
   }, 15_000);
+
+  it('streams Studio Orchestra MP3 stems on-demand with 3-track LRU caching, phase-locked upgrade, zero looping buffers, and offline Live Synth fallback', async () => {
+    const fetchedUrls: string[] = [];
+    const startedBufs: Array<{ loop: boolean }> = [];
+
+    class StreamParam {
+      value = 0;
+      setValueAtTime(v: number) {
+        this.value = v;
+      }
+      linearRampToValueAtTime(v: number) {
+        this.value = v;
+      }
+      exponentialRampToValueAtTime(v: number) {
+        this.value = v;
+      }
+      setTargetAtTime(v: number) {
+        this.value = v;
+      }
+      cancelScheduledValues() {}
+    }
+    class StreamNode {
+      connect() {}
+      disconnect() {}
+    }
+    class StreamGain extends StreamNode {
+      gain = new StreamParam();
+    }
+    class StreamBiquad extends StreamNode {
+      type: BiquadFilterType = 'lowpass';
+      frequency = new StreamParam();
+      Q = new StreamParam();
+      gain = new StreamParam();
+    }
+    class StreamComp extends StreamNode {
+      threshold = new StreamParam();
+      ratio = new StreamParam();
+      attack = new StreamParam();
+      release = new StreamParam();
+    }
+    class StreamConvolver extends StreamNode {
+      buffer: AudioBuffer | null = null;
+    }
+    class StreamOsc extends StreamNode {
+      type: OscillatorType = 'sine';
+      frequency = new StreamParam();
+      onended: (() => void) | null = null;
+      start() {}
+      stop() {}
+    }
+    class StreamBufSrc extends StreamNode {
+      buffer: AudioBuffer | null = null;
+      loop = false;
+      playbackRate = new StreamParam();
+      onended: (() => void) | null = null;
+      start() {
+        startedBufs.push({ loop: this.loop });
+      }
+      stop() {}
+    }
+    class StreamAudioContext {
+      sampleRate = 44100;
+      currentTime = 2.0;
+      state = 'running';
+      destination = new StreamNode();
+      addEventListener() {}
+      resume() {
+        return Promise.resolve();
+      }
+      createGain() {
+        return new StreamGain();
+      }
+      createBiquadFilter() {
+        return new StreamBiquad();
+      }
+      createDynamicsCompressor() {
+        return new StreamComp();
+      }
+      createConvolver() {
+        return new StreamConvolver();
+      }
+      createOscillator() {
+        return new StreamOsc();
+      }
+      createBufferSource() {
+        return new StreamBufSrc();
+      }
+      createBuffer(channels: number, length: number, sampleRate: number) {
+        const arrs = Array.from({ length: channels }, () => new Float32Array(length));
+        return {
+          numberOfChannels: channels,
+          length,
+          sampleRate,
+          duration: length / sampleRate,
+          getChannelData: (idx: number) => arrs[idx]
+        };
+      }
+      decodeAudioData() {
+        return Promise.resolve(this.createBuffer(2, 44100 * 42, 44100));
+      }
+    }
+
+    const storage = new Map<string, string>();
+    vi.stubGlobal('window', {
+      AudioContext: StreamAudioContext,
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v)
+      },
+      addEventListener: () => {},
+      setInterval: (fn: () => void, ms: number) => globalThis.setInterval(fn, ms),
+      clearInterval: (id: number) => globalThis.clearInterval(id),
+      setTimeout: (fn: () => void, ms: number) => globalThis.setTimeout(fn, ms)
+    });
+    vi.stubGlobal('document', { hidden: false, addEventListener: () => {} });
+    vi.stubGlobal('fetch', (url: string) => {
+      fetchedUrls.push(String(url));
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'audio/mpeg' },
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(64))
+      });
+    });
+
+    const { music } = await import('../music');
+    const flushAsync = async () => {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 15));
+    };
+
+    music.setZone('valenhold');
+    await flushAsync();
+    expect(fetchedUrls).toContain('./music/valenhold.mp3');
+    expect(music.getActiveRenderSource()).toBe('studio');
+    expect(music.getDebugState().cachedStems).toBe(1);
+
+    // Visit 4 more zones -> bounded 3-track LRU cache never exceeds 3 decoded AudioBuffers!
+    for (const z of ['meadows', 'belfry', 'frostpeak_summit', 'obsidian_caldera']) {
+      music.setZone(z);
+      await flushAsync();
+    }
+    expect(music.getDebugState().cachedStems).toBeLessThanOrEqual(3);
+    expect(music.getActiveRenderSource()).toBe('studio');
+
+    // Offline / fetch error gracefully falls back to Live Synth without throwing
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    music.setZone('sunscorched_dunes');
+    await flushAsync();
+    expect(music.getActiveRenderSource()).toBe('synth');
+
+    // Switching to Live Synth mode explicitly stays in synth without looping buffers
+    music.setQualityMode('synth');
+    expect(music.getActiveRenderSource()).toBe('synth');
+    expect(startedBufs.filter((b) => b.loop)).toHaveLength(0);
+
+    music.setEnabled(false);
+  }, 15_000);
+
+  it('ships all 22 studio-rendered MP3 orchestral stems and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
+    const { existsSync, readFileSync, statSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const { MUSIC_STEM_MANIFEST, TRACKS } = await import('../music');
+
+    const musicDir = resolve(__dirname, '../../public/music');
+    expect(existsSync(resolve(musicDir, 'CREDITS.txt'))).toBe(true);
+    const credits = readFileSync(resolve(musicDir, 'CREDITS.txt'), 'utf8');
+    expect(credits).toContain('MIT License');
+
+    const trackIds = Object.keys(TRACKS) as Array<keyof typeof TRACKS>;
+    expect(trackIds).toHaveLength(22);
+    for (const id of trackIds) {
+      const entry = MUSIC_STEM_MANIFEST[id];
+      expect(entry, `manifest entry for ${id}`).toBeDefined();
+      const mp3Path = resolve(musicDir, `${id}.mp3`);
+      expect(existsSync(mp3Path), `missing rendered stem ${id}.mp3`).toBe(true);
+      const sz = statSync(mp3Path).size;
+      expect(sz, `${id}.mp3 size`).toBe(entry.bytes);
+      expect(sz, `${id}.mp3 non-empty`).toBeGreaterThan(200_000);
+
+      // Verify valid MP3 / ID3 header bytes
+      const head = readFileSync(mp3Path).subarray(0, 3);
+      const isId3 = head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33;
+      const isMpegSync = head[0] === 0xff && (head[1] & 0xe0) === 0xe0;
+      expect(isId3 || isMpegSync, `${id}.mp3 valid MP3 header`).toBe(true);
+    }
+  });
 
   it('renders clean, click-free, decaying physical-modeling buffers for piano, harp, guitar, pizzicato, oud, harpsichord, and marimba', async () => {
     const { synthesizePhysicalTestBuffer } = await import('../musicPhysicalModels');
@@ -551,5 +776,268 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       expect(earlyEnergy, `${inst} acoustic decay`).toBeGreaterThan(lateEnergy * 2);
     }
   });
+
+  it('ships all 11 compact FluidR3_GM studio orchestral SFX fanfare stings matching SFX_STING_MANIFEST', async () => {
+    const { existsSync, readFileSync, statSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const { SFX_STING_MANIFEST } = await import('../audio');
+
+    const sfxDir = resolve(__dirname, '../../public/sfx');
+    expect(existsSync(resolve(sfxDir, 'CREDITS.txt'))).toBe(true);
+    const credits = readFileSync(resolve(sfxDir, 'CREDITS.txt'), 'utf8');
+    expect(credits).toContain('MIT License');
+
+    const stingIds = Object.keys(SFX_STING_MANIFEST) as Array<keyof typeof SFX_STING_MANIFEST>;
+    expect(stingIds).toHaveLength(11);
+    expect(stingIds).toEqual(
+      expect.arrayContaining([
+        'level_up',
+        'skill_level_up',
+        'job_advance',
+        'quest_complete',
+        'mythic_drop',
+        'pq_clear',
+        'boss_horn',
+        'defeat',
+        'boss_spawn',
+        'boss_victory',
+        'forge_success'
+      ])
+    );
+
+    let totalBytes = 0;
+    for (const id of stingIds) {
+      const entry = SFX_STING_MANIFEST[id];
+      const mp3Path = resolve(sfxDir, `${id}.mp3`);
+      expect(existsSync(mp3Path), `missing rendered sting ${id}.mp3`).toBe(true);
+      const sz = statSync(mp3Path).size;
+      expect(sz, `${id}.mp3 byte size`).toBe(entry.bytes);
+      expect(sz, `${id}.mp3 non-empty`).toBeGreaterThan(3_000);
+      totalBytes += sz;
+
+      // Verify valid MP3 / ID3 header bytes
+      const head = readFileSync(mp3Path).subarray(0, 3);
+      const isId3 = head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33;
+      const isMpegSync = head[0] === 0xff && (head[1] & 0xe0) === 0xe0;
+      expect(isId3 || isMpegSync, `${id}.mp3 valid MP3 header`).toBe(true);
+    }
+
+    // All 11 studio orchestral SFX stings stay ultra-compact (~102 KB total)
+    expect(totalBytes).toBeLessThan(130_000);
+  });
+
+  it('plays Studio Orchestral SFX stings with smooth 350ms BGM ducking, skips ducking for distant spatial level-ups, and routes celebration sfxKind accurately', async () => {
+    const fetchedUrls: string[] = [];
+    const startedBufs: Array<{ loop: boolean; rate: number }> = [];
+    const rampEvents: Array<{ target: number; time: number }> = [];
+
+    class DuckParam {
+      value = 1;
+      setValueAtTime(v: number) {
+        this.value = v;
+      }
+      linearRampToValueAtTime(v: number, t: number) {
+        this.value = v;
+        rampEvents.push({ target: Number(v.toFixed(3)), time: Number(t.toFixed(3)) });
+      }
+      exponentialRampToValueAtTime(v: number) {
+        this.value = v;
+      }
+      setTargetAtTime(v: number) {
+        this.value = v;
+      }
+      cancelScheduledValues() {}
+    }
+
+    class DuckNode {
+      connect() {}
+      disconnect() {}
+    }
+    class DuckGain extends DuckNode {
+      gain = new DuckParam();
+    }
+    class DuckBiquad extends DuckNode {
+      type: BiquadFilterType = 'lowpass';
+      frequency = new DuckParam();
+      Q = new DuckParam();
+      gain = new DuckParam();
+    }
+    class DuckComp extends DuckNode {
+      threshold = new DuckParam();
+      ratio = new DuckParam();
+      attack = new DuckParam();
+      release = new DuckParam();
+    }
+    class DuckConvolver extends DuckNode {
+      buffer: AudioBuffer | null = null;
+    }
+    class DuckOsc extends DuckNode {
+      type: OscillatorType = 'sine';
+      frequency = new DuckParam();
+      start() {}
+      stop() {}
+    }
+    class DuckBufSrc extends DuckNode {
+      buffer: AudioBuffer | null = null;
+      loop = false;
+      playbackRate = new DuckParam();
+      onended: (() => void) | null = null;
+      start() {
+        startedBufs.push({ loop: this.loop, rate: this.playbackRate.value });
+      }
+      stop() {}
+    }
+
+    class DuckAudioContext {
+      sampleRate = 44100;
+      currentTime = 2.0;
+      state: AudioContextState = 'running';
+      destination = new DuckNode();
+      addEventListener() {}
+      resume() {
+        return Promise.resolve();
+      }
+      createGain() {
+        return new DuckGain();
+      }
+      createBiquadFilter() {
+        return new DuckBiquad();
+      }
+      createDynamicsCompressor() {
+        return new DuckComp();
+      }
+      createConvolver() {
+        return new DuckConvolver();
+      }
+      createOscillator() {
+        return new DuckOsc();
+      }
+      createBufferSource() {
+        return new DuckBufSrc();
+      }
+      createBuffer(channels: number, length: number, sampleRate: number) {
+        const arrs = Array.from({ length: channels }, () => new Float32Array(length));
+        return {
+          numberOfChannels: channels,
+          length,
+          sampleRate,
+          duration: length / sampleRate,
+          getChannelData: (idx: number) => arrs[idx]
+        };
+      }
+      decodeAudioData() {
+        return Promise.resolve(this.createBuffer(2, 44100 * 2, 44100));
+      }
+    }
+
+    const storage = new Map<string, string>();
+    vi.stubGlobal('window', {
+      AudioContext: DuckAudioContext,
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v)
+      },
+      addEventListener: () => {},
+      setInterval: (fn: () => void, ms: number) => globalThis.setInterval(fn, ms),
+      clearInterval: (id: number) => globalThis.clearInterval(id),
+      setTimeout: (fn: () => void, ms: number) => globalThis.setTimeout(fn, ms)
+    });
+    vi.stubGlobal('document', { hidden: false, addEventListener: () => {} });
+    vi.stubGlobal('fetch', (url: string) => {
+      fetchedUrls.push(String(url));
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'audio/mpeg' },
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(64))
+      });
+    });
+
+    const { audio } = await import('../audio');
+    const { music } = await import('../music');
+    const { classifyLevelUpCelebration } = await import('../levelUpCelebration');
+
+    const flushAsync = async () => {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 20));
+    };
+
+    music.setZone('valenhold');
+    await flushAsync();
+
+    // All 11 studio orchestral SFX stings preload cleanly once audio is running
+    expect(audio.getStudioSfxDebugState().cachedStings).toBe(11);
+    expect(fetchedUrls).toContain('./sfx/level_up.mp3');
+    expect(fetchedUrls).toContain('./sfx/job_advance.mp3');
+    expect(fetchedUrls).toContain('./sfx/quest_complete.mp3');
+    expect(fetchedUrls).toContain('./sfx/mythic_drop.mp3');
+    expect(fetchedUrls).toContain('./sfx/pq_clear.mp3');
+    expect(fetchedUrls).toContain('./sfx/boss_horn.mp3');
+    expect(fetchedUrls).toContain('./sfx/defeat.mp3');
+    expect(fetchedUrls).toContain('./sfx/boss_spawn.mp3');
+    expect(fetchedUrls).toContain('./sfx/boss_victory.mp3');
+    expect(fetchedUrls).toContain('./sfx/forge_success.mp3');
+
+    // Clear ramp log, then fire a player-centered Level Up fanfare -> smooth 350ms duck to 0.28 + 350ms release to 1.0
+    rampEvents.length = 0;
+    const bufsBefore = startedBufs.length;
+    audio.playLevelUp('grand');
+    expect(startedBufs.length).toBeGreaterThan(bufsBefore);
+    expect(music.getDebugState().isDucked).toBe(true);
+    expect(rampEvents.some((r) => r.target === 0.28 && Math.abs(r.time - 2.35) < 0.01)).toBe(true);
+    expect(rampEvents.some((r) => r.target === 1 && r.time > 3.5)).toBe(true);
+
+    // Distant spatial level-up must NOT trigger additional BGM ducking
+    const rampsBeforeSpatial = rampEvents.length;
+    audio.playJobAdvance({ worldX: 22, worldY: 22, listenerX: 2, listenerY: 2 });
+    expect(rampEvents.length).toBe(rampsBeforeSpatial);
+
+    // Trigger all studio fanfares, gathering polish cues, and 2nd-Job spell signatures cleanly with zero looping buffers
+    audio.playQuestComplete();
+    audio.playLootBeamChime('mythic');
+    audio.playPqClear();
+    audio.playBossPhase2();
+    audio.playDefeat();
+    audio.playBossSpawnHerald();
+    audio.playBossVictory();
+    audio.playUpgrade(true);
+    audio.playUpgrade(false);
+    audio.playTradeComplete();
+    audio.playGatherRareProc();
+    audio.playChop(false);
+    audio.playChop(true);
+    audio.playAnvilClang();
+    audio.playCatch();
+    audio.playQuestAccept();
+    audio.playReadyCheckChime();
+    audio.playStudioFanfarePreview('forge_success');
+    for (const spellId of [
+      'sniper_deadeye_shot',
+      'sniper_marked_barrage',
+      'sniper_eagle_eye',
+      'warden_venom_barrage',
+      'warden_shadow_veil',
+      'warden_eclipse_snare',
+      'cryo_glacial_blizzard',
+      'cryo_shatter_lance',
+      'cryo_frost_armor',
+      'pyro_inferno_meteor',
+      'pyro_cinder_nova',
+      'pyro_flame_aura'
+    ]) {
+      audio.playSpellCast(spellId);
+    }
+    expect(startedBufs.filter((b) => b.loop)).toHaveLength(0);
+
+    // Verify celebration sfxKind classification routes every milestone to the right sting
+    expect(classifyLevelUpCelebration({ id: '1', kind: 'levelup', text: 'LEVEL 12!', color: '#facc15' })?.sfxKind).toBe('level_up');
+    expect(classifyLevelUpCelebration({ id: '2', kind: 'levelup', text: '1ST JOB: KNIGHT!', color: '#facc15' })?.sfxKind).toBe('job_advance');
+    expect(classifyLevelUpCelebration({ id: '3', kind: 'levelup', text: '2ND JOB: PALADIN!', color: '#facc15' })?.sfxKind).toBe('job_advance');
+    expect(classifyLevelUpCelebration({ id: '4', kind: 'levelup', text: 'PQ CLEAR!', color: '#facc15' })?.sfxKind).toBe('pq_clear');
+    expect(classifyLevelUpCelebration({ id: '5', kind: 'levelup', text: 'QUEST COMPLETE!', color: '#facc15' })?.sfxKind).toBe('quest_complete');
+    expect(classifyLevelUpCelebration({ id: '6', kind: 'levelup', text: '★ MOUNT: STARLIGHT STEED', color: '#facc15' })?.sfxKind).toBe('mythic_drop');
+    expect(classifyLevelUpCelebration({ id: '7', kind: 'skillup', text: 'MINING Lv.14!', color: '#facc15' })?.sfxKind).toBe('skill_level_up');
+
+    music.setEnabled(false);
+  }, 15_000);
 });
+
 

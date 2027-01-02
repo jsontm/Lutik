@@ -5,7 +5,9 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  DEFAULT_MAX_LIVE_ERA,
   DEFAULT_WEIGHTY_COMBAT_FEEL,
+  normalizeMaxLiveEra,
   EMOTE_LIST,
   findBestResourceGatherSpot,
   findPath,
@@ -1861,7 +1863,14 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     blightwood_outskirts: 'radial-gradient(circle at 50% 45%, rgba(42, 24, 58, 0.5), rgba(10, 8, 16, 0.88))',
     blightwood_glade: 'radial-gradient(circle at 50% 45%, rgba(48, 22, 68, 0.52), rgba(10, 7, 18, 0.9))',
     goblin_outpost: 'radial-gradient(circle at 50% 45%, rgba(44, 46, 18, 0.48), rgba(11, 12, 7, 0.86))',
+    frontier_outpost: 'radial-gradient(circle at 50% 45%, rgba(56, 40, 22, 0.46), rgba(12, 10, 8, 0.86))',
+    frontier_outpost_barracks: 'radial-gradient(circle at 50% 45%, rgba(62, 32, 24, 0.54), rgba(12, 10, 12, 0.92))',
+    frontier_outpost_smithy: 'radial-gradient(circle at 50% 45%, rgba(76, 36, 16, 0.54), rgba(14, 8, 6, 0.92))',
+    frontier_outpost_tavern: 'radial-gradient(circle at 50% 45%, rgba(64, 42, 20, 0.52), rgba(14, 10, 7, 0.9))',
+    ironfang_timberlands: 'radial-gradient(circle at 50% 45%, rgba(28, 48, 26, 0.48), rgba(8, 13, 9, 0.88))',
     sunken_catacombs: 'radial-gradient(circle at 50% 45%, rgba(46, 36, 54, 0.52), rgba(10, 8, 14, 0.9))',
+    bonechill_barrows: 'radial-gradient(circle at 50% 45%, rgba(34, 46, 66, 0.52), rgba(8, 11, 18, 0.9))',
+    ironfang_fortress: 'radial-gradient(circle at 50% 45%, rgba(74, 24, 20, 0.54), rgba(14, 8, 8, 0.9))',
     whisperwood: 'radial-gradient(circle at 50% 45%, rgba(18, 46, 28, 0.46), rgba(7, 14, 10, 0.86))',
     highland_watch: 'radial-gradient(circle at 50% 45%, rgba(30, 48, 36, 0.46), rgba(9, 14, 12, 0.86))',
     mirrorlake: 'radial-gradient(circle at 50% 45%, rgba(16, 46, 66, 0.46), rgba(7, 13, 20, 0.86))',
@@ -2848,6 +2857,7 @@ let authTabMode: 'signin' | 'register' = 'signin';
 let activeSession: ActiveAccountSession | null = null;
 let pendingCreateSlotIndex = 0;
 let serverPublicConfig: ServerPublicConfig | null = null;
+let liveRealmMaxEra = DEFAULT_MAX_LIVE_ERA;
 
 let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
@@ -2887,7 +2897,9 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   frontier_bounty_surge: 'caldera_sunblade',
   catacomb_eclipse: 'starlight_stone',
   ashen_warfront_surge: 'citadel_broadsword',
-  starlight_tide_surge: 'astral_tideblade'
+  starlight_tide_surge: 'astral_tideblade',
+  ironfang_warfront_surge: 'ironfang_warcleaver',
+  timberland_iron_boom: 'iron_ore'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;
@@ -3216,9 +3228,14 @@ function updateDeathRecapOverlay(): void {
   cancelAutoApproach(false);
   bufferedSpell = null;
   const sig = `${recap.diedAt}|${recap.killerName}|${recap.recentHits.length}|${recap.canRespawnInInstance ? 1 : 0}`;
-  if (deathRecapOverlay.hidden || sig !== lastDeathRecapSig) {
+  const wasHidden = deathRecapOverlay.hidden;
+  if (wasHidden || sig !== lastDeathRecapSig) {
     lastDeathRecapSig = sig;
     deathRecapOverlay.hidden = false;
+    if (wasHidden) {
+      audio.playDefeat();
+      music.setCombatIntensity(0);
+    }
     deathRecapSub.textContent = `Slain by ${recap.killerName} in ${recap.zoneName}`;
     if (recap.canRespawnInInstance) {
       deathRecapGraceNote.textContent =
@@ -3727,7 +3744,9 @@ async function refreshServerConfigAndGoogleUi(): Promise<void> {
   try {
     const cfg = await fetchServerConfig(baseUrl);
     serverPublicConfig = cfg;
-    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online)`;
+    liveRealmMaxEra = normalizeMaxLiveEra(cfg.maxLiveEra);
+    const eraTag = liveRealmMaxEra < DEFAULT_MAX_LIVE_ERA ? ` • Era ${liveRealmMaxEra}` : '';
+    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online${eraTag})`;
 
     let anySocialEnabled = false;
     const appleClientId = cfg.appleSignInEnabled && cfg.appleClientId ? cfg.appleClientId.trim() : '';
@@ -4595,6 +4614,9 @@ network.subscribe((msg: ServerMessage) => {
       selfPlayer = msg.player;
       currentMap = msg.map;
       currentZoneEpoch = typeof msg.zoneEpoch === 'number' ? msg.zoneEpoch : 0;
+      if (typeof msg.maxLiveEra === 'number') {
+        liveRealmMaxEra = normalizeMaxLiveEra(msg.maxLiveEra);
+      }
       currentParties = msg.parties;
       currentGuild = msg.guild ?? null;
       currentGuildDirectory = msg.guildDirectory ?? [];
@@ -4836,11 +4858,35 @@ network.subscribe((msg: ServerMessage) => {
         if (celSpec) {
           const isNearOrSelf =
             !selfPlayer || Math.hypot(e.toX - selfPlayer.x, e.toY - selfPlayer.y) <= 2.2;
-          if (isNearOrSelf) {
-            audio.playLevelUp(celSpec.tier);
-            hapticNotify(celSpec.tier === 'grand');
-          } else if (spatial) {
-            audio.playLevelUp(celSpec.tier, spatial);
+          const celSpatial = isNearOrSelf ? undefined : spatial;
+          if (isNearOrSelf || spatial) {
+            switch (celSpec.sfxKind) {
+              case 'job_advance':
+                audio.playJobAdvance(celSpatial);
+                break;
+              case 'pq_clear':
+                audio.playPqClear(celSpatial);
+                break;
+              case 'quest_complete':
+                audio.playQuestComplete(celSpatial);
+                break;
+              case 'mythic_drop':
+                if (isNearOrSelf) {
+                  audio.playLootBeamChime('mythic');
+                } else {
+                  audio.playLevelUp('grand', celSpatial);
+                }
+                break;
+              case 'skill_level_up':
+                audio.playLevelUp('skill', celSpatial);
+                break;
+              default:
+                audio.playLevelUp('grand', celSpatial);
+                break;
+            }
+            if (isNearOrSelf) {
+              hapticNotify(celSpec.tier === 'grand');
+            }
           }
         } else if (e.kind === 'levelup') {
           audio.playLevelUp('skill', spatial);
@@ -4898,7 +4944,14 @@ network.subscribe((msg: ServerMessage) => {
             audio.playSpellCast(e.spellId, e.mutatorId, spatial);
           }
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
-          audio.playLoot(spatial);
+          if (
+            e.kind === 'loot' &&
+            /BIRD'S NEST|CRACKED GEODE|UNCUT |MASTERWORK|✦/i.test(e.text ?? '')
+          ) {
+            audio.playGatherRareProc(spatial);
+          } else {
+            audio.playLoot(spatial);
+          }
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
             const glintEls = [
               document.getElementById('dock-inventory'),
@@ -4983,6 +5036,13 @@ network.subscribe((msg: ServerMessage) => {
       const canonicalSender = getCanonicalChatSender(msg.message);
       if (msg.message.channel !== 'system' && canonicalSender && isSenderBlockedLocally(canonicalSender)) {
         break;
+      }
+      if (msg.message.channel === 'system' && msg.message.sender === 'World Boss') {
+        if (/WORLD BOSS SPAWNED/i.test(msg.message.text)) {
+          audio.playBossSpawnHerald();
+        } else if (/was defeated in/i.test(msg.message.text)) {
+          audio.playBossVictory();
+        }
       }
       chatLog.push(msg.message);
       if (chatLog.length > 100) chatLog.shift();
@@ -5261,6 +5321,9 @@ network.subscribe((msg: ServerMessage) => {
         const detail = colonIdx >= 0 ? msg.text.slice(colonIdx + 1).trim() : msg.text;
         showEquipErrorPopup(null, [detail]);
       } else {
+        if (/^Trade complete with /i.test(msg.text)) {
+          audio.playTradeComplete();
+        }
         showToast(msg.text, msg.tone);
       }
       break;
@@ -8430,6 +8493,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     hiscoresCategory,
     worldBoss: currentSnapshot?.worldBoss ?? null,
     miniEvent: currentSnapshot?.miniEvent ?? null,
+    maxLiveEra: liveRealmMaxEra,
     chatPrefillText,
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
@@ -8480,6 +8544,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     currentTrackVibe: track.vibe,
     musicCatalog: music.getTrackCatalog(),
     previewTrackId: music.getPreviewTrackId(),
+    musicQualityMode: music.qualityMode,
+    musicRenderSource: music.getActiveRenderSource(),
+    dynamicCombatMusic: music.dynamicCombatEnabled,
+    combatPreviewActive: music.isCombatPreviewActive(),
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
@@ -8700,6 +8768,22 @@ function buildModalContext(winId: ModalId): ModalContext {
       music.previewTrack(trackId as MusicTrackId | null);
       syncMusicUi();
       renderGameWindow('settings');
+    },
+    onChangeMusicQuality: (mode: 'studio' | 'synth') => {
+      music.setQualityMode(mode);
+      syncMusicUi();
+      renderGameWindow('settings');
+    },
+    onToggleDynamicCombatMusic: (enabled: boolean) => {
+      music.setDynamicCombatEnabled(enabled);
+      renderGameWindow('settings');
+    },
+    onToggleCombatPreview: (active: boolean) => {
+      music.setCombatPreview(active);
+      renderGameWindow('settings');
+    },
+    onPreviewSfxFanfare: (stingId) => {
+      audio.playStudioFanfarePreview(stingId);
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
@@ -10321,6 +10405,49 @@ function updateHud(): void {
     selfPlayer.targetId && currentSnapshot
       ? currentSnapshot.monsters.find((m) => m.id === selfPlayer!.targetId)
       : undefined;
+
+  // Drive beat-synchronized Dynamic Combat & Boss music intensity + live World Boss score swap
+  if (!currentSnapshot || currentSnapshot.isSafeZone) {
+    music.setWorldBossEncounter(false);
+    music.setCombatIntensity(0);
+  } else {
+    let combatLevel = currentSnapshot.trial?.isBossWave ? 1.0 : 0;
+    let inWorldBossEncounter = false;
+    if (targeted && targeted.hp > 0) {
+      if (targeted.isWorldBoss) {
+        inWorldBossEncounter = true;
+        combatLevel = Math.max(combatLevel, selfPlayer.isAttacking ? 1.0 : 0.65);
+      } else if (selfPlayer.isAttacking) {
+        if (targeted.isBoss) combatLevel = Math.max(combatLevel, 1.0);
+        else if (targeted.isElite || targeted.isSuperior) combatLevel = Math.max(combatLevel, 0.78);
+        else combatLevel = Math.max(combatLevel, 0.55);
+      }
+    }
+    for (let i = 0; i < currentSnapshot.monsters.length; i++) {
+      const m = currentSnapshot.monsters[i];
+      if (m.hp <= 0) continue;
+      if (m.isWorldBoss) {
+        const dx = m.x - selfPlayer.x;
+        const dy = m.y - selfPlayer.y;
+        const engaged = m.targetPlayerId === selfPlayer.id || (targeted?.id === m.id && selfPlayer.isAttacking);
+        if (engaged || dx * dx + dy * dy <= 16 * 16) {
+          inWorldBossEncounter = true;
+          combatLevel = Math.max(combatLevel, engaged ? 1.0 : 0.65);
+        }
+      }
+      if (m.targetPlayerId === selfPlayer.id) {
+        if (m.isBoss || m.isWorldBoss) {
+          combatLevel = 1.0;
+        } else if (m.isElite || m.isSuperior) {
+          combatLevel = Math.max(combatLevel, 0.78);
+        } else {
+          combatLevel = Math.max(combatLevel, 0.55);
+        }
+      }
+    }
+    music.setWorldBossEncounter(inWorldBossEncounter);
+    music.setCombatIntensity(combatLevel);
+  }
   if (targeted) {
     targetFrame.hidden = false;
     const affixNote =

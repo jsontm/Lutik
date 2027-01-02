@@ -1,7 +1,17 @@
 import type { TileType } from '@lutik/shared';
-import { unlockSharedAudioContext } from './audioContext.js';
+import {
+  getMusicQualityPreference,
+  onSharedAudioRunning,
+  requestMusicDuck,
+  unlockSharedAudioContext
+} from './audioContext.js';
+import { SFX_STING_MANIFEST, type SfxStingEntry, type SfxStingId } from './sfxStingManifest.js';
+
+export type { SfxStingEntry, SfxStingId };
+export { SFX_STING_MANIFEST };
 
 const SFX_VOLUME_STORAGE_KEY = 'lutik.settings.sfxVolume';
+const ALL_STING_IDS = Object.keys(SFX_STING_MANIFEST) as SfxStingId[];
 
 export interface SpatialCoords {
   worldX: number;
@@ -25,6 +35,10 @@ class RetroAudio {
   private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastPlayedAt = new Map<string, number>();
+  private stingCache = new Map<SfxStingId, AudioBuffer>();
+  private stingFetches = new Map<SfxStingId, Promise<AudioBuffer | null>>();
+  private failedStings = new Set<SfxStingId>();
+  private stingsPreloadedForCtx: AudioContext | null = null;
   private floatNodes: {
     osc1: OscillatorNode;
     osc2: OscillatorNode;
@@ -37,6 +51,13 @@ class RetroAudio {
 
   constructor() {
     this.volume = this.readSavedVolume();
+    if (typeof window !== 'undefined') {
+      onSharedAudioRunning((ctx) => {
+        if (this.enabled && this.volume > 0.001) {
+          this.preloadStudioStings(ctx);
+        }
+      });
+    }
   }
 
   private readSavedVolume(): number {
@@ -79,12 +100,173 @@ class RetroAudio {
       this.masterGain.gain.setValueAtTime(this.enabled ? this.volume : 0, ctx.currentTime);
       this.masterGain.connect(ctx.destination);
       this.noiseBuffer = null;
+      this.stingCache.clear();
+      this.stingFetches.clear();
+      this.failedStings.clear();
+      this.stingsPreloadedForCtx = null;
       this.floatNodes = null;
       this.floatActive = false;
     } else if (this.masterGain) {
       this.masterGain.gain.setValueAtTime(this.enabled ? this.volume : 0, ctx.currentTime);
     }
+    if (this.stingsPreloadedForCtx !== ctx) {
+      this.preloadStudioStings(ctx);
+    }
     return ctx;
+  }
+
+  private canLoadStudioStings(ctx: AudioContext): boolean {
+    return (
+      getMusicQualityPreference() === 'studio' &&
+      typeof fetch === 'function' &&
+      typeof ctx.decodeAudioData === 'function'
+    );
+  }
+
+  private fetchStingBuffer(ctx: AudioContext, id: SfxStingId): Promise<AudioBuffer | null> {
+    const cached = this.stingCache.get(id);
+    if (cached) return Promise.resolve(cached);
+    if (this.failedStings.has(id) || !this.canLoadStudioStings(ctx)) {
+      return Promise.resolve(null);
+    }
+    const existing = this.stingFetches.get(id);
+    if (existing) return existing;
+
+    const entry = SFX_STING_MANIFEST[id];
+    if (!entry) return Promise.resolve(null);
+
+    let fetchPromise: Promise<Response>;
+    try {
+      fetchPromise = fetch(entry.url);
+    } catch {
+      this.failedStings.add(id);
+      return Promise.resolve(null);
+    }
+
+    const req = fetchPromise
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = res.headers?.get?.('content-type') ?? '';
+        if (contentType.includes('text/html')) {
+          throw new Error('Unexpected HTML fallback for SFX sting');
+        }
+        return res.arrayBuffer();
+      })
+      .then((raw) => {
+        if (this.ctx && this.ctx !== ctx) return null;
+        return ctx.decodeAudioData(raw.slice(0));
+      })
+      .then((decoded) => {
+        if (decoded && (!this.ctx || this.ctx === ctx)) {
+          this.stingCache.set(id, decoded);
+          return decoded;
+        }
+        return null;
+      })
+      .catch(() => {
+        this.failedStings.add(id);
+        return null;
+      })
+      .finally(() => {
+        this.stingFetches.delete(id);
+      });
+
+    this.stingFetches.set(id, req);
+    return req;
+  }
+
+  private preloadStudioStings(ctx: AudioContext): void {
+    if (this.stingsPreloadedForCtx === ctx || !this.canLoadStudioStings(ctx)) return;
+    this.stingsPreloadedForCtx = ctx;
+    for (const id of ALL_STING_IDS) {
+      void this.fetchStingBuffer(ctx, id);
+    }
+  }
+
+  private playDecodedStingBuffer(
+    ctx: AudioContext,
+    buf: AudioBuffer,
+    gainLevel: number,
+    rate: number,
+    spatial?: SpatialCoords
+  ): void {
+    const { pan, atten } = computeSpatialMix(spatial);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = false;
+    if (src.playbackRate && Number.isFinite(rate) && rate !== 1) {
+      src.playbackRate.value = Math.max(0.5, Math.min(2.0, rate));
+    }
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.01, gainLevel * atten), ctx.currentTime);
+    src.connect(g);
+    g.connect(this.getOutputNode(ctx, pan));
+    src.onended = () => {
+      try {
+        src.disconnect();
+        g.disconnect();
+      } catch {
+        // Ignore teardown disconnects
+      }
+    };
+    src.start(ctx.currentTime);
+  }
+
+  /**
+   * Plays a pre-rendered FluidR3_GM studio orchestral SFX sting if decoded (triggering smooth
+   * 350ms BGM ducking for player-centered fanfares), or falls back immediately to zero-latency
+   * Web Audio synthesis while warming the studio buffer for future triggers.
+   */
+  private playStudioSting(
+    id: SfxStingId,
+    opts: {
+      gain?: number;
+      rate?: number;
+      spatial?: SpatialCoords;
+      duck?: boolean;
+      duckDepth?: number;
+      duckHoldMs?: number;
+      fallback: () => void;
+    }
+  ): boolean {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    const entry = SFX_STING_MANIFEST[id];
+
+    const shouldDuck = opts.duck !== false && !opts.spatial;
+    if (shouldDuck && entry) {
+      requestMusicDuck({
+        depth: opts.duckDepth ?? entry.duckDepth,
+        holdMs: opts.duckHoldMs ?? entry.duckHoldMs,
+        attackMs: 350,
+        releaseMs: 350
+      });
+    }
+
+    if (this.canLoadStudioStings(ctx)) {
+      const cached = this.stingCache.get(id);
+      if (cached) {
+        this.playDecodedStingBuffer(ctx, cached, opts.gain ?? 0.88, opts.rate ?? 1, opts.spatial);
+        return true;
+      }
+      // Warm buffer asynchronously for subsequent triggers and play fallback immediately
+      void this.fetchStingBuffer(ctx, id);
+    }
+
+    opts.fallback();
+    return false;
+  }
+
+  public getStudioSfxDebugState(): {
+    cachedStings: number;
+    totalStings: number;
+    manifestIds: SfxStingId[];
+  } {
+    return {
+      cachedStings: this.stingCache.size,
+      totalStings: ALL_STING_IDS.length,
+      manifestIds: [...ALL_STING_IDS]
+    };
   }
 
   private getOutputNode(ctx: AudioContext, pan = 0): AudioNode {
@@ -112,7 +294,7 @@ class RetroAudio {
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer) return this.noiseBuffer;
-    const len = Math.floor(ctx.sampleRate * 0.08);
+    const len = Math.floor(ctx.sampleRate * 0.6);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < len; i++) {
@@ -631,44 +813,198 @@ class RetroAudio {
     const key = variant === 'grand' ? 'levelup_grand' : 'levelup_skill';
     if (!this.canPlay(key, 120)) return;
     if (variant === 'grand') {
-      // Triumphant radiant arpeggio + warm harmonic foundation + high starlight shimmer
-      const lead = [440, 554.37, 659.25, 880];
-      const harmony = [220, 329.63, 440, 554.37];
-      lead.forEach((n, i) => {
-        const at = i * 0.085;
-        const dur = i === lead.length - 1 ? 0.34 : 0.14;
-        this.beepAt(n, dur, 'triangle', 0.072, undefined, at, spatial);
-        this.beepAt(harmony[i], dur * 1.1, 'sine', 0.04, undefined, at, spatial);
-      });
-      // Sunbeam landing shimmer chord
-      this.beepAt(1318.5, 0.28, 'sine', 0.028, 1760, 0.26, spatial);
-      // Three subtle firework bursts timed with the overhead visual rockets (2450ms * 0.16 / 0.27 / 0.42)
-      this.playFireworkPopAt(0.39, 1568, 0.82, spatial);
-      this.playFireworkPopAt(0.66, 1760, 0.9, spatial);
-      this.playFireworkPopAt(1.03, 2093, 1.05, spatial);
-    } else {
-      // Crisp celebratory skill level-up chime + 2 overhead firework pops (2050ms * 0.18 / 0.34)
-      const lead = [392, 493.88, 587.33, 783.99];
-      lead.forEach((n, i) => {
-        const at = i * 0.078;
-        const dur = i === lead.length - 1 ? 0.26 : 0.12;
-        this.beepAt(n, dur, 'triangle', 0.064, undefined, at, spatial);
-        if (i === lead.length - 1) {
-          this.beepAt(587.33, 0.26, 'sine', 0.032, undefined, at, spatial);
+      this.playStudioSting('level_up', {
+        gain: 0.9,
+        spatial,
+        duck: !spatial,
+        fallback: () => {
+          // Warm radiant arpeggio + harmonic foundation + starlight shimmer fallback
+          const lead = [440, 554.37, 659.25, 880];
+          const harmony = [220, 329.63, 440, 554.37];
+          lead.forEach((n, i) => {
+            const at = i * 0.085;
+            const dur = i === lead.length - 1 ? 0.34 : 0.14;
+            this.beepAt(n, dur, 'triangle', 0.072, undefined, at, spatial);
+            this.beepAt(harmony[i], dur * 1.1, 'sine', 0.04, undefined, at, spatial);
+          });
+          this.beepAt(1318.5, 0.28, 'sine', 0.028, 1760, 0.26, spatial);
         }
       });
-      this.playFireworkPopAt(0.37, 1480, 0.72, spatial);
-      this.playFireworkPopAt(0.7, 1760, 0.82, spatial);
+      // Three subtle firework bursts timed with the overhead visual rockets (2450ms * 0.16 / 0.27 / 0.42)
+      this.playFireworkPopAt(0.39, 1568, 0.72, spatial);
+      this.playFireworkPopAt(0.66, 1760, 0.78, spatial);
+      this.playFireworkPopAt(1.03, 2093, 0.86, spatial);
+    } else {
+      this.playStudioSting('skill_level_up', {
+        gain: 0.8,
+        spatial,
+        duck: !spatial,
+        fallback: () => {
+          const lead = [392, 493.88, 587.33, 783.99];
+          lead.forEach((n, i) => {
+            const at = i * 0.078;
+            const dur = i === lead.length - 1 ? 0.26 : 0.12;
+            this.beepAt(n, dur, 'triangle', 0.064, undefined, at, spatial);
+            if (i === lead.length - 1) {
+              this.beepAt(587.33, 0.26, 'sine', 0.032, undefined, at, spatial);
+            }
+          });
+        }
+      });
+      this.playFireworkPopAt(0.37, 1480, 0.62, spatial);
+      this.playFireworkPopAt(0.7, 1760, 0.7, spatial);
     }
+  }
+
+  /**
+   * Ceremonial royal brass, concert harp & timpani fanfare for 1st/2nd Job Advancement & Starfall Graduation.
+   */
+  playJobAdvance(spatial?: SpatialCoords): void {
+    if (!this.canPlay('job_advance', 320)) return;
+    this.playStudioSting('job_advance', {
+      gain: 0.94,
+      spatial,
+      duck: !spatial,
+      fallback: () => {
+        const horn = [293.66, 440, 587.33, 659.25, 739.99];
+        horn.forEach((f, i) => {
+          const at = i * 0.12;
+          const dur = i === horn.length - 1 ? 0.52 : 0.18;
+          this.beepAt(f, dur, 'triangle', 0.075, undefined, at, spatial);
+          this.beepAt(f * 0.5, dur * 1.1, 'sine', 0.045, undefined, at, spatial);
+        });
+      }
+    });
+    this.playFireworkPopAt(0.45, 1760, 0.78, spatial);
+    this.playFireworkPopAt(0.82, 2093, 0.88, spatial);
+  }
+
+  /**
+   * Celebratory party victory brass, timpani & harp fanfare for Party Quest, Rift, and Diary clears.
+   */
+  playPqClear(spatial?: SpatialCoords): void {
+    if (!this.canPlay('pq_clear', 320)) return;
+    this.playStudioSting('pq_clear', {
+      gain: 0.92,
+      spatial,
+      duck: !spatial,
+      fallback: () => {
+        const notes = [261.63, 349.23, 440, 523.25, 698.46];
+        notes.forEach((f, i) => {
+          const at = i * 0.1;
+          const dur = i === notes.length - 1 ? 0.45 : 0.16;
+          this.beepAt(f, dur, 'triangle', 0.075, undefined, at, spatial);
+          this.beepAt(f * 0.5, dur, 'sine', 0.04, undefined, at, spatial);
+        });
+      }
+    });
+    this.playFireworkPopAt(0.42, 1568, 0.76, spatial);
+    this.playFireworkPopAt(0.76, 2093, 0.85, spatial);
   }
 
   playUpgrade(success: boolean): void {
     if (success) {
-      this.beepAt(500, 0.09, 'triangle', 0.07, 750, 0);
-      this.beepAt(750, 0.16, 'triangle', 0.08, 1050, 0.09);
+      if (!this.canPlay('upgrade_ok', 220)) return;
+      this.playStudioSting('forge_success', {
+        gain: 0.88,
+        duck: true,
+        fallback: () => {
+          this.beepAt(523.3, 0.09, 'triangle', 0.07, 784, 0);
+          this.beepAt(784, 0.16, 'triangle', 0.08, 1046.5, 0.085);
+          this.beepAt(1318.5, 0.22, 'sine', 0.055, undefined, 0.16);
+        }
+      });
     } else {
-      this.beepAt(240, 0.14, 'sawtooth', 0.06, 110, 0);
+      if (!this.canPlay('upgrade_fail', 200)) return;
+      // Heavy muted tempered-iron crack + solemn descending minor third
+      this.noiseBurstAt(0.11, 'bandpass', 540, 1.4, 0.065, 0, undefined, 220);
+      this.beepAt(233.1, 0.14, 'triangle', 0.065, 196, 0);
+      this.beepAt(174.6, 0.24, 'sawtooth', 0.048, 130.8, 0.09);
     }
+  }
+
+  /**
+   * Solemn minor-key low-strings & descending harp elegy played when your hero falls in battle.
+   */
+  playDefeat(): void {
+    if (!this.canPlay('hero_defeat', 800)) return;
+    this.playStudioSting('defeat', {
+      gain: 0.9,
+      duck: true,
+      fallback: () => {
+        const notes = [392, 349.23, 329.63, 293.66];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.55 : 0.2, 'triangle', 0.065, undefined, idx * 0.18);
+          this.beepAt(f * 0.5, 0.35, 'sine', 0.04, undefined, idx * 0.18);
+        });
+      }
+    });
+  }
+
+  /**
+   * Distant resonant French horn & rolling timpani herald when a World Boss enters the realm.
+   */
+  playBossSpawnHerald(): void {
+    if (!this.canPlay('boss_spawn', 1200)) return;
+    this.playStudioSting('boss_spawn', {
+      gain: 0.92,
+      duck: true,
+      fallback: () => {
+        this.beepAt(146.8, 0.28, 'sawtooth', 0.06, undefined, 0);
+        this.beepAt(220.0, 0.34, 'triangle', 0.07, undefined, 0.28);
+        this.beepAt(293.7, 0.55, 'triangle', 0.08, undefined, 0.62);
+      }
+    });
+  }
+
+  /**
+   * Monumental orchestral victory brass, choir & harp chord when a World Boss is vanquished.
+   */
+  playBossVictory(): void {
+    if (!this.canPlay('boss_victory', 1200)) return;
+    this.playStudioSting('boss_victory', {
+      gain: 0.96,
+      duck: true,
+      fallback: () => {
+        const notes = [392, 493.88, 587.33, 783.99];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.56 : 0.16, 'triangle', 0.08, undefined, idx * 0.12);
+          this.beepAt(f * 0.5, 0.4, 'sine', 0.05, undefined, idx * 0.12);
+        });
+      }
+    });
+  }
+
+  /**
+   * Crisp twin gold-coin ring + warm acoustic harp triad when completing a player-to-player trade.
+   */
+  playTradeComplete(): void {
+    if (!this.canPlay('trade_complete', 300)) return;
+    this.beepAt(1318.5, 0.075, 'sine', 0.055, 1760, 0);
+    this.beepAt(1568.0, 0.085, 'sine', 0.058, 2093, 0.06);
+    this.beepAt(523.3, 0.16, 'triangle', 0.05, undefined, 0.1);
+    this.beepAt(659.3, 0.18, 'triangle', 0.05, undefined, 0.155);
+    this.beepAt(784.0, 0.28, 'sine', 0.06, undefined, 0.21);
+  }
+
+  /**
+   * Sparkling crystalline celesta/harp shimmer for rare gathering procs (Bird's Nest, Cracked Geode, uncut gems, masterworks).
+   */
+  playGatherRareProc(spatial?: SpatialCoords): void {
+    if (!this.canPlay('gather_rare', 220)) return;
+    const isNear = !spatial;
+    this.playStudioSting('forge_success', {
+      gain: isNear ? 0.66 : 0.54,
+      rate: 1.18,
+      spatial,
+      duck: false,
+      fallback: () => {
+        const notes = [880, 1174.7, 1318.5, 1760];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.28 : 0.11, 'sine', 0.056, undefined, idx * 0.055, spatial);
+        });
+      }
+    });
   }
 
   playWarning(spatial?: SpatialCoords): void {
@@ -678,14 +1014,25 @@ class RetroAudio {
   }
 
   /**
-   * Deep double-horn warning chime when a boss telegraphs a lethal phase/slam attack.
+   * Deep orchestral French horn & timpani war-call when a boss telegraphs a lethal phase/slam attack.
    */
   playBossWarning(spatial?: SpatialCoords): void {
-    if (!this.canPlay('boss_warn', 180)) return;
-    this.beepAt(146.8, 0.16, 'sawtooth', 0.055, 130.8, 0, spatial);
-    this.beepAt(220.0, 0.16, 'triangle', 0.045, 196.0, 0, spatial);
-    this.beepAt(130.8, 0.24, 'sawtooth', 0.06, 110.0, 0.17, spatial);
-    this.beepAt(196.0, 0.24, 'triangle', 0.05, 164.8, 0.17, spatial);
+    if (!this.canPlay('boss_warn', 260)) return;
+    const isClose = !spatial || Math.hypot(spatial.worldX - spatial.listenerX, spatial.worldY - spatial.listenerY) <= 10;
+    this.playStudioSting('boss_horn', {
+      gain: 0.8,
+      rate: 1.06,
+      spatial,
+      duck: isClose,
+      duckDepth: 0.44,
+      duckHoldMs: 850,
+      fallback: () => {
+        this.beepAt(146.8, 0.16, 'sawtooth', 0.055, 130.8, 0, spatial);
+        this.beepAt(220.0, 0.16, 'triangle', 0.045, 196.0, 0, spatial);
+        this.beepAt(130.8, 0.24, 'sawtooth', 0.06, 110.0, 0.17, spatial);
+        this.beepAt(196.0, 0.24, 'triangle', 0.05, 164.8, 0.17, spatial);
+      }
+    });
   }
 
   /**
@@ -779,9 +1126,12 @@ class RetroAudio {
   }
 
   playCatch(): void {
-    this.beepAt(523, 0.08, 'triangle', 0.065, undefined, 0);
-    this.beepAt(659, 0.09, 'triangle', 0.065, undefined, 0.07);
-    this.beepAt(784, 0.15, 'triangle', 0.075, undefined, 0.145);
+    // Warm rising acoustic chime with subtle overtone sparkle
+    const root = this.jitter(523.25, 0.025);
+    this.beepAt(root, 0.09, 'triangle', 0.062, undefined, 0);
+    this.beepAt(root * 1.26, 0.1, 'triangle', 0.064, undefined, 0.068);
+    this.beepAt(root * 1.5, 0.18, 'sine', 0.072, undefined, 0.14);
+    this.beepAt(root * 2.0, 0.22, 'sine', 0.036, undefined, 0.155);
   }
 
   playBagStow(): void {
@@ -841,11 +1191,18 @@ class RetroAudio {
     this.beepAt(this.jitter(540), 0.075, 'sine', 0.038, 840, 0.02);
   }
 
+  private gatherStrikeCycle = 0;
+
   playChop(isCrit = false, spatial?: SpatialCoords): void {
     if (!this.canPlay('chop', 50)) return;
-    this.beepAt(this.jitter(isCrit ? 220 : 165), 0.065, 'triangle', 0.075, 78, 0, spatial);
+    // 4-step organic round-robin pitch & woody/mineral transient variation so long skilling feels natural
+    const step = this.gatherStrikeCycle++ & 3;
+    const basePitch = (isCrit ? 226 : 162) * [0.95, 1.03, 0.99, 1.07][step];
+    this.beepAt(this.jitter(basePitch, 0.035), 0.068, 'triangle', 0.072, basePitch * 0.48, 0, spatial);
+    this.noiseBurstAt(0.032, 'bandpass', 1150 + step * 190, 1.6, 0.036, 0, spatial, 520);
     if (isCrit) {
-      this.beepAt(this.jitter(640), 0.07, 'triangle', 0.055, 860, 0.035, spatial);
+      this.beepAt(this.jitter(659.3, 0.03), 0.075, 'triangle', 0.056, 880, 0.03, spatial);
+      this.beepAt(this.jitter(1318.5, 0.03), 0.09, 'sine', 0.036, 1760, 0.055, spatial);
     }
   }
 
@@ -963,40 +1320,146 @@ class RetroAudio {
   }
 
   playQuestAccept(): void {
-    this.beepAt(440, 0.08, 'triangle', 0.06, undefined, 0);
-    this.beepAt(554, 0.09, 'triangle', 0.06, undefined, 0.075);
-    this.beepAt(659, 0.14, 'triangle', 0.07, undefined, 0.15);
+    // Warm storybook harp triad + bright flute pickup
+    this.beepAt(440, 0.13, 'triangle', 0.056, undefined, 0);
+    this.beepAt(554.37, 0.14, 'triangle', 0.058, undefined, 0.068);
+    this.beepAt(659.25, 0.19, 'sine', 0.068, undefined, 0.136);
+    this.beepAt(880, 0.22, 'sine', 0.04, undefined, 0.17);
   }
 
-  playQuestComplete(): void {
-    const notes = [523, 659, 784, 1046];
-    notes.forEach((freq, idx) => {
-      this.beepAt(freq, idx === notes.length - 1 ? 0.28 : 0.11, 'triangle', 0.08, undefined, idx * 0.095);
+  playQuestComplete(spatial?: SpatialCoords): void {
+    if (!this.canPlay('quest_complete', 380)) return;
+    this.playStudioSting('quest_complete', {
+      gain: 0.9,
+      spatial,
+      duck: !spatial,
+      fallback: () => {
+        const notes = [523, 659, 784, 1046];
+        notes.forEach((freq, idx) => {
+          this.beepAt(freq, idx === notes.length - 1 ? 0.28 : 0.11, 'triangle', 0.08, undefined, idx * 0.095, spatial);
+        });
+      }
     });
   }
 
   /**
-   * Rare / Epic / Mythic ground drop arpeggio chime scheduled accurately on the Web Audio clock.
+   * Rare / Epic / Mythic ground drop chime — Mythic triggers the full FluidR3_GM celestial sting
+   * with smooth 350ms BGM ducking; Epic plays a brisk luminous studio chime without ducking.
    */
   playLootBeamChime(rarity: 'rare' | 'epic' | 'mythic'): void {
     if (rarity === 'mythic') {
-      const notes = [587.3, 880, 1174.7, 1568, 1760];
-      notes.forEach((freq, idx) => {
-        const delay = idx * 0.07;
-        this.beepAt(freq, idx === notes.length - 1 ? 0.42 : 0.14, 'sine', 0.075, undefined, delay);
-        if (idx === 0 || idx === notes.length - 1) {
-          this.beepAt(freq * 0.5, 0.26, 'triangle', 0.045, undefined, delay);
+      if (!this.canPlay('loot_mythic', 320)) return;
+      this.playStudioSting('mythic_drop', {
+        gain: 0.92,
+        duck: true,
+        fallback: () => {
+          const notes = [587.3, 880, 1174.7, 1568, 1760];
+          notes.forEach((freq, idx) => {
+            const delay = idx * 0.07;
+            this.beepAt(freq, idx === notes.length - 1 ? 0.42 : 0.14, 'sine', 0.075, undefined, delay);
+            if (idx === 0 || idx === notes.length - 1) {
+              this.beepAt(freq * 0.5, 0.26, 'triangle', 0.045, undefined, delay);
+            }
+          });
         }
       });
     } else if (rarity === 'epic') {
-      const notes = [523.3, 784, 1046.5, 1318.5];
-      notes.forEach((freq, idx) => {
-        this.beepAt(freq, idx === notes.length - 1 ? 0.28 : 0.1, 'triangle', 0.065, undefined, idx * 0.065);
+      if (!this.canPlay('loot_epic', 180)) return;
+      this.playStudioSting('mythic_drop', {
+        gain: 0.66,
+        rate: 1.08,
+        duck: false,
+        fallback: () => {
+          const notes = [523.3, 784, 1046.5, 1318.5];
+          notes.forEach((freq, idx) => {
+            this.beepAt(freq, idx === notes.length - 1 ? 0.28 : 0.1, 'triangle', 0.065, undefined, idx * 0.065);
+          });
+        }
       });
     } else {
       this.beepAt(659.3, 0.09, 'triangle', 0.052, undefined, 0);
       this.beepAt(987.8, 0.16, 'sine', 0.055, undefined, 0.065);
     }
+  }
+
+  /**
+   * Auditions any Studio Orchestral SFX fanfare directly from Settings (fetches if not yet warm,
+   * then plays with smooth 350ms BGM ducking so players can preview the cohesive mix anytime).
+   */
+  playStudioFanfarePreview(id: SfxStingId): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const entry = SFX_STING_MANIFEST[id];
+    if (!entry) return;
+
+    const triggerDuck = (): void => {
+      requestMusicDuck({
+        depth: entry.duckDepth,
+        holdMs: entry.duckHoldMs,
+        attackMs: 350,
+        releaseMs: 350
+      });
+    };
+
+    const runFallback = (): void => {
+      switch (id) {
+        case 'level_up':
+          this.playLevelUp('grand');
+          break;
+        case 'skill_level_up':
+          this.playLevelUp('skill');
+          break;
+        case 'job_advance':
+          this.playJobAdvance();
+          break;
+        case 'quest_complete':
+          this.playQuestComplete();
+          break;
+        case 'mythic_drop':
+          this.playLootBeamChime('mythic');
+          break;
+        case 'pq_clear':
+          this.playPqClear();
+          break;
+        case 'boss_horn':
+          this.playBossPhase2();
+          break;
+        case 'defeat':
+          this.playDefeat();
+          break;
+        case 'boss_spawn':
+          this.playBossSpawnHerald();
+          break;
+        case 'boss_victory':
+          this.playBossVictory();
+          break;
+        case 'forge_success':
+          this.playUpgrade(true);
+          break;
+      }
+    };
+
+    if (!this.canLoadStudioStings(ctx)) {
+      runFallback();
+      return;
+    }
+
+    const cached = this.stingCache.get(id);
+    if (cached) {
+      triggerDuck();
+      this.playDecodedStingBuffer(ctx, cached, 0.92, 1);
+      return;
+    }
+
+    void this.fetchStingBuffer(ctx, id).then((decoded) => {
+      if (!this.enabled || this.volume <= 0.001) return;
+      if (decoded && (!this.ctx || this.ctx === ctx)) {
+        triggerDuck();
+        this.playDecodedStingBuffer(ctx, decoded, 0.92, 1);
+      } else {
+        runFallback();
+      }
+    });
   }
 
   playMountToggle(mounting: boolean): void {
@@ -1034,9 +1497,13 @@ class RetroAudio {
   }
 
   playReadyCheckChime(): void {
-    this.beepAt(523.3, 0.09, 'triangle', 0.06, undefined, 0);
-    this.beepAt(659.3, 0.09, 'triangle', 0.06, undefined, 0.085);
-    this.beepAt(784.0, 0.16, 'sine', 0.065, undefined, 0.17);
+    // Crisp crystalline celesta-style orchestral bell triad for party ready checks
+    this.beepAt(523.25, 0.14, 'triangle', 0.056, undefined, 0);
+    this.beepAt(1046.5, 0.14, 'sine', 0.034, undefined, 0.005);
+    this.beepAt(659.25, 0.14, 'triangle', 0.058, undefined, 0.082);
+    this.beepAt(1318.5, 0.14, 'sine', 0.036, undefined, 0.088);
+    this.beepAt(783.99, 0.26, 'sine', 0.068, undefined, 0.165);
+    this.beepAt(1567.98, 0.28, 'sine', 0.04, undefined, 0.17);
   }
 
   playMiss(spatial?: SpatialCoords): void {
@@ -1059,16 +1526,27 @@ class RetroAudio {
 
   playBossPhase2(): void {
     if (!this.canPlay('boss_phase2', 500)) return;
-    this.beepAt(146.8, 0.24, 'sawtooth', 0.075, 110, 0);
-    this.beepAt(220, 0.2, 'sawtooth', 0.065, 196, 0.14);
-    this.beepAt(293.7, 0.34, 'triangle', 0.08, 440, 0.28);
+    this.playStudioSting('boss_horn', {
+      gain: 0.94,
+      rate: 0.96,
+      duck: true,
+      fallback: () => {
+        this.beepAt(146.8, 0.24, 'sawtooth', 0.075, 110, 0);
+        this.beepAt(220, 0.2, 'sawtooth', 0.065, 196, 0.14);
+        this.beepAt(293.7, 0.34, 'triangle', 0.08, 440, 0.28);
+      }
+    });
   }
+
+  private anvilStrikeCycle = 0;
 
   playAnvilClang(spatial?: SpatialCoords): void {
     if (!this.canPlay('anvil', 80)) return;
-    this.beepAt(this.jitter(1240), 0.09, 'triangle', 0.07, 980, 0, spatial);
-    this.beepAt(this.jitter(2480), 0.14, 'sine', 0.048, 1820, 0.015, spatial);
-    this.beepAt(this.jitter(620), 0.08, 'square', 0.04, 420, 0.01, spatial);
+    const step = this.anvilStrikeCycle++ & 3;
+    const mult = [0.97, 1.04, 0.99, 1.06][step];
+    this.beepAt(this.jitter(1240 * mult, 0.03), 0.095, 'triangle', 0.072, 980 * mult, 0, spatial);
+    this.beepAt(this.jitter(2480 * mult, 0.03), 0.145, 'sine', 0.05, 1820 * mult, 0.014, spatial);
+    this.beepAt(this.jitter(620 * mult, 0.03), 0.082, 'square', 0.04, 420 * mult, 0.01, spatial);
   }
 
   /** Metallic raw-ore shovel clatter + dark coal rumble into blast furnace! */
@@ -1132,7 +1610,7 @@ class RetroAudio {
     const startAt = ctx.currentTime + Math.max(0, delaySec);
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
-    noise.loop = true;
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
     filter.frequency.setValueAtTime(Math.max(40, freq), startAt);
@@ -1434,20 +1912,42 @@ class RetroAudio {
         return;
       }
 
-      case 'ranger_piercing_shot':
-      case 'sniper_deadeye_shot':
-      case 'sniper_marked_barrage': {
+      case 'ranger_piercing_shot': {
         this.noiseBurstAt(0.09, 'highpass', 2200, 1.4, 0.055, 0, spatial, 3800);
         this.beepAt(this.jitter(680), 0.11, 'triangle', 0.065, 290, 0, spatial);
-        if (spellId !== 'ranger_piercing_shot') {
-          this.beepAt(1320, 0.14, 'sine', 0.055, 520, 0.02, spatial);
+        return;
+      }
+
+      case 'sniper_deadeye_shot': {
+        // Lv.30 PRECISION: Taut draw snap -> supersonic steel crack + crystalline bullseye overtone
+        this.beepAt(this.jitter(392, 0.025), 0.055, 'triangle', 0.05, 587.3, 0, spatial);
+        this.noiseBurstAt(0.11, 'highpass', 2800, 1.8, 0.072, 0.04, spatial, 5400);
+        this.beepAt(this.jitter(920, 0.025), 0.12, 'sawtooth', 0.058, 220, 0.04, spatial);
+        this.beepAt(1760, 0.16, 'sine', 0.048, 1318.5, 0.065, spatial);
+        return;
+      }
+
+      case 'sniper_marked_barrage': {
+        // Lv.34 VOLLEY: Lock-on telemetry chime -> 4 rapid whistling precision bolts
+        this.beepAt(1568, 0.07, 'sine', 0.052, 2093, 0, spatial);
+        for (let i = 0; i < 4; i++) {
+          const d = 0.055 + i * 0.05;
+          this.noiseBurstAt(0.05, 'highpass', 2500 + i * 260, 1.6, 0.046, d, spatial, 4200);
+          this.beepAt(this.jitter(820 + i * 110, 0.03), 0.06, 'triangle', 0.052, 340, d, spatial);
         }
         return;
       }
 
+      case 'sniper_eagle_eye': {
+        // Sharp hawk-cry focus sweep + golden harmonic lock chord
+        this.beepAt(1046.5, 0.11, 'sine', 0.048, 1568, 0, spatial);
+        this.beepAt(784, 0.16, 'triangle', 0.05, 1174.7, 0.055, spatial);
+        this.beepAt(1568, 0.22, 'sine', 0.042, undefined, 0.1, spatial);
+        return;
+      }
+
       case 'ranger_volley':
-      case 'ranger_thorn_rain':
-      case 'warden_venom_barrage': {
+      case 'ranger_thorn_rain': {
         for (let i = 0; i < 3; i++) {
           this.beepAt(this.jitter(620 + i * 90), 0.065, 'triangle', 0.05, 310, i * 0.045, spatial);
           this.noiseBurstAt(0.05, 'bandpass', 2100, 1.5, 0.038, i * 0.045, spatial, 1200);
@@ -1455,33 +1955,101 @@ class RetroAudio {
         return;
       }
 
-      case 'ranger_shadowstep':
-      case 'ranger_wind_haste':
-      case 'sniper_eagle_eye':
-      case 'warden_shadow_veil':
+      case 'warden_venom_barrage': {
+        // Lv.30 TOXIC: 3 swift venom-fletched shafts + emerald acid-mist hiss
+        for (let i = 0; i < 3; i++) {
+          const d = i * 0.048;
+          this.beepAt(this.jitter(540 + i * 80, 0.03), 0.06, 'triangle', 0.052, 260, d, spatial);
+          this.noiseBurstAt(0.06, 'bandpass', 2600 + i * 250, 2.0, 0.044, d, spatial, 1500);
+        }
+        this.noiseBurstAt(0.16, 'highpass', 3200, 1.3, 0.042, 0.08, spatial, 1800);
+        return;
+      }
+
+      case 'warden_shadow_veil': {
+        // Lv.30 STEALTH: Soft velvet shadow cloak rush + hushed obsidian fifth
+        this.noiseBurstAt(0.18, 'bandpass', 960, 1.1, 0.055, 0, spatial, 420);
+        this.beepAt(293.7, 0.16, 'sine', 0.046, 220, 0.02, spatial);
+        this.beepAt(440, 0.18, 'triangle', 0.036, 329.6, 0.06, spatial);
+        return;
+      }
+
       case 'warden_eclipse_snare': {
+        // Lv.34 BIND: Razor bramble whip -> resonant twilight snare snap + rooted bass thump
+        this.noiseBurstAt(0.1, 'bandpass', 1750, 1.4, 0.056, 0, spatial, 780);
+        this.beepAt(659.3, 0.09, 'triangle', 0.058, 392, 0.03, spatial);
+        this.beepAt(146.8, 0.18, 'triangle', 0.068, 73.4, 0.075, spatial);
+        this.beepAt(880, 0.16, 'sine', 0.044, 659.3, 0.09, spatial);
+        return;
+      }
+
+      case 'ranger_shadowstep':
+      case 'ranger_wind_haste': {
         this.noiseBurstAt(0.14, 'bandpass', 1400, 1.2, 0.048, 0, spatial, 2600);
         this.beepAt(523.3, 0.11, 'sine', 0.055, 784, 0, spatial);
         this.beepAt(1046.5, 0.16, 'triangle', 0.048, 1318.5, 0.06, spatial);
         return;
       }
 
-      case 'wizard_frost_nova':
-      case 'cryo_glacial_blizzard':
-      case 'cryo_shatter_lance':
-      case 'cryo_frost_armor': {
+      case 'wizard_frost_nova': {
         this.noiseBurstAt(0.16, 'highpass', 2600, 1.5, 0.055, 0, spatial, 4600);
         this.beepAt(1174.7, 0.12, 'sine', 0.055, 1760, 0, spatial);
         this.beepAt(1568, 0.18, 'triangle', 0.052, 880, 0.05, spatial);
         return;
       }
 
-      case 'pyro_inferno_meteor':
-      case 'pyro_cinder_nova':
+      case 'cryo_glacial_blizzard': {
+        // Lv.30 GLACIAL: Sweeping frost gale + cascading crystal chime triad + ice-shelf crack
+        this.noiseBurstAt(0.28, 'bandpass', 2400, 1.2, 0.062, 0, spatial, 4800);
+        this.beepAt(1046.5, 0.12, 'sine', 0.048, 1568, 0, spatial);
+        this.beepAt(1318.5, 0.13, 'triangle', 0.048, 1975.5, 0.06, spatial);
+        this.beepAt(1568, 0.2, 'sine', 0.05, 2093, 0.12, spatial);
+        this.beepAt(165, 0.16, 'triangle', 0.055, 82, 0.08, spatial);
+        return;
+      }
+
+      case 'cryo_shatter_lance': {
+        // Lv.34 SHATTER: High-velocity crystalline spear whistle -> razor diamond shatter ring
+        this.noiseBurstAt(0.09, 'highpass', 3000, 1.7, 0.058, 0, spatial, 5800);
+        this.beepAt(this.jitter(1480, 0.025), 0.1, 'triangle', 0.058, 2217.5, 0, spatial);
+        this.noiseBurstAt(0.11, 'highpass', 4200, 2.0, 0.06, 0.075, spatial, 2200);
+        this.beepAt(2093, 0.16, 'sine', 0.05, 1174.7, 0.08, spatial);
+        return;
+      }
+
+      case 'cryo_frost_armor': {
+        // Lv.30 WARD: Solidifying frosted crystal chord + crisp glacial shield seal
+        this.beepAt(784, 0.15, 'sine', 0.048, undefined, 0, spatial);
+        this.beepAt(1174.7, 0.18, 'triangle', 0.046, undefined, 0.05, spatial);
+        this.beepAt(1568, 0.24, 'sine', 0.044, undefined, 0.1, spatial);
+        this.noiseBurstAt(0.11, 'highpass', 3400, 1.8, 0.04, 0.04, spatial, 5200);
+        return;
+      }
+
+      case 'pyro_inferno_meteor': {
+        // Lv.30 CATACLYSM: Descending sky-shriek -> seismic magma slam + crackling cinder roar
+        this.beepAt(980, 0.12, 'sawtooth', 0.042, 220, 0, spatial);
+        this.noiseBurstAt(0.12, 'bandpass', 1900, 1.2, 0.052, 0, spatial, 620);
+        this.beepAt(128, 0.28, 'sawtooth', 0.084, 42, 0.1, spatial);
+        this.beepAt(256, 0.22, 'triangle', 0.064, 88, 0.11, spatial);
+        this.noiseBurstAt(0.28, 'lowpass', 780, 0.85, 0.082, 0.1, spatial, 210);
+        return;
+      }
+
+      case 'pyro_cinder_nova': {
+        // Lv.34 DETONATION: Explosive solar flare burst + scorching harmonic ember shimmer
+        this.beepAt(220, 0.18, 'sawtooth', 0.072, 73.4, 0, spatial);
+        this.noiseBurstAt(0.22, 'bandpass', 1350, 0.9, 0.075, 0.015, spatial, 360);
+        this.beepAt(587.3, 0.15, 'triangle', 0.052, 392, 0.04, spatial);
+        this.noiseBurstAt(0.14, 'highpass', 2600, 1.3, 0.048, 0.08, spatial, 1400);
+        return;
+      }
+
       case 'pyro_flame_aura': {
-        this.beepAt(185, 0.22, 'sawtooth', 0.072, 62, 0, spatial);
-        this.noiseBurstAt(0.24, 'bandpass', 820, 0.85, 0.072, 0.02, spatial, 290);
-        this.beepAt(440, 0.16, 'triangle', 0.048, 220, 0.05, spatial);
+        // Lv.30 IGNITE: Hearth-torch ignition whoosh + warm golden solar resonance
+        this.noiseBurstAt(0.2, 'bandpass', 760, 0.95, 0.062, 0, spatial, 1650);
+        this.beepAt(293.7, 0.18, 'triangle', 0.052, 440, 0.02, spatial);
+        this.beepAt(440, 0.22, 'sine', 0.048, 587.3, 0.08, spatial);
         return;
       }
 

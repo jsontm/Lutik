@@ -1065,14 +1065,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 820,
-      xp: 2800,
+      xp: 7500,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'health_potion', quantity: 6 }
       ],
       summaryLines: [
-        '2 Quest Points & 2,800 Hero XP',
+        '2 Quest Points & 7,500 Hero XP',
         '4× Starlight Stone & 1× Warding Charm',
         '6× Crimson Potion & 820 Gold'
       ]
@@ -1152,14 +1152,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 3,
       gold: 1250,
-      xp: 4600,
+      xp: 12500,
       items: [
         { templateId: 'pq_guardian_ring', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 4,600 Hero XP',
+        '3 Quest Points & 12,500 Hero XP',
         'Rare Crypt Guardian Ring (PQ Champion Ring)',
         '5× Starlight Stone, 1× Warding Charm & 1,250 Gold'
       ]
@@ -2495,14 +2495,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 3,
       gold: 1100,
-      xp: 3200,
+      xp: 9000,
       items: [
         { templateId: 'ascendant_signet', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 3,200 Hero XP',
+        '3 Quest Points & 9,000 Hero XP',
         'Epic Lv.30 Ascendant Mastery Signet (Ring)',
         '3× Starlight Stone, 1× Warding Charm & 1,100 Gold'
       ]
@@ -2558,12 +2558,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 520,
-      xp: 1450,
+      xp: 4000,
       items: [
         { templateId: 'cutthroat_bandana', quantity: 1 },
         { templateId: 'health_potion', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 1,450 Hero XP', 'Lv.22 Cutthroat Bandana (Set Piece)', '4× Crimson Potion & 520 Gold']
+      summaryLines: ['2 Quest Points & 4,000 Hero XP', 'Lv.22 Cutthroat Bandana (Set Piece)', '4× Crimson Potion & 520 Gold']
     },
     completionSummary: 'You broke the Goblin Outpost raid and claimed a Cutthroat Bandana!'
   },
@@ -2615,12 +2615,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 780,
-      xp: 2650,
+      xp: 7200,
       items: [
         { templateId: 'emerald_band', quantity: 1 },
         { templateId: 'cleanse_draught', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 2,650 Hero XP', 'Rare Emerald Signet Band', '3× Purity Cleanse Draught & 780 Gold']
+      summaryLines: ['2 Quest Points & 7,200 Hero XP', 'Rare Emerald Signet Band', '3× Purity Cleanse Draught & 780 Gold']
     },
     completionSummary: 'You restored the wards of Sunken Catacombs and received the Emerald Signet Band!'
   },
@@ -3375,12 +3375,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1320,
-      xp: 4100,
+      xp: 11000,
       items: [
         { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 4,100 Hero XP', '5× Starlight Stone & 1× 60% Weapon Scroll', '1,320 Gold Bounty']
+      summaryLines: ['2 Quest Points & 11,000 Hero XP', '5× Starlight Stone & 1× 60% Weapon Scroll', '1,320 Gold Bounty']
     },
     completionSummary: 'You crushed 50 Goblin Outpost raiders from the Valenhold Quest Board, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
   },
@@ -3435,13 +3435,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1950,
-      xp: 6800,
+      xp: 18500,
       items: [
         { templateId: 'starlight_stone', quantity: 6 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'scroll_60_armor', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 6,800 Hero XP', '6× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,950 Gold Bounty']
+      summaryLines: ['2 Quest Points & 18,500 Hero XP', '6× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,950 Gold Bounty']
     },
     completionSummary: 'You completed the 60-kill Undead Crusade from the Valenhold Quest Board, powering your Frontier campaign!'
   },
@@ -4149,12 +4149,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1150,
-      xp: 4800,
+      xp: 13000,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 4,800 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '1,150 Gold Bounty']
+      summaryLines: ['2 Quest Points & 13,000 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '1,150 Gold Bounty']
     },
     completionSummary: 'You broke the Goblin Outpost stockade push and claimed the Outpost Bounty Board warrant!'
   },
@@ -5957,6 +5957,1336 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You blessed Sunleaf Oil, anointed a Silvered Briar Stake, kindled the Chapel Ward Brazier, and banished Lord Malrik from Briarwood!'
+  },
+
+  // === Era 2: Frontier & Crypts Story, Exploration, Skilling, Lair, PQ & World Boss Quests (Lv.21–38) ===
+  quest_e2_bastion_arrival: {
+    id: 'quest_e2_bastion_arrival',
+    order: 60,
+    name: 'Banner of Frontier Bastion',
+    category: 'combat',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_dren',
+    startNpcName: 'Scout Captain Dren',
+    startZoneId: 'goblin_outpost',
+    startLocationHint: 'Goblin Outpost — North Watchpost',
+    startHint: 'Speak to Scout Captain Dren at Goblin Outpost at Level 21+.',
+    shortSummary:
+      'Carry Captain Dren’s scouting dispatch east into Frontier Bastion, report to Marshal Vance inside the Command Hall, and secure the timber road.',
+    requirements: { minLevel: 21 },
+    acceptDialogue: {
+      greeting:
+        'Marshal Vance just finished raising Frontier Bastion east of our stockade! Carry my patrol ledger inside the Bastion Command Hall, then help drive off Bruisers harassing the gate road.',
+      acceptLabel: 'Accept: Banner of Frontier Bastion',
+      acceptedReply: 'Head straight through the east gate into Frontier Bastion and find Marshal Vance inside the Command Hall!'
+    },
+    stages: [
+      {
+        id: 'visit_bastion',
+        journalEntry: 'Captain Dren sent me east to discover Frontier Bastion and report to Marshal Vance.',
+        objectiveLabel: 'Travel east from Goblin Outpost to Frontier Bastion',
+        objective: { kind: 'visit_zone', zoneId: 'frontier_outpost', zoneName: 'Frontier Bastion' }
+      },
+      {
+        id: 'report_marshal_vance',
+        journalEntry: 'I reached Frontier Bastion! I should enter the Command Hall & Vault and deliver Captain Dren’s dispatch to Marshal Vance.',
+        objectiveLabel: 'Speak with Marshal Vance inside Bastion Command Hall & Vault',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: "[Quest] Deliver Captain Dren's Frontier Dispatch",
+          npcReply: 'Good timing! Take a breather at our Vault and Foundry, then prove your steel against 8 Ironfang Bruisers patrolling our frontier roads.'
+        }
+      },
+      {
+        id: 'cull_bruisers',
+        journalEntry: 'Marshal Vance tasked me with clearing 8 Ironfang Bruisers along Goblin Outpost or Ironfang Timberlands.',
+        objectiveLabel: 'Defeat 8 Ironfang Bruisers',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'goblin_bruiser', count: 8, targetName: 'Ironfang Bruisers' }
+      },
+      {
+        id: 'finish_vance_banner',
+        journalEntry: 'The Bruiser patrols are broken. I should report back to Marshal Vance in Frontier Bastion Command Hall.',
+        objectiveLabel: 'Return to Marshal Vance in Bastion Command Hall & Vault',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: '[Quest] Report the Bastion road secured',
+          npcReply: 'Well struck! Frontier Bastion stands stronger with you on the line. Take this Ironfang Vanguard Greathelm and Garrison pay.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 620,
+      xp: 6000,
+      items: [
+        { templateId: 'ironfang_vanguard_helm', quantity: 1 },
+        { templateId: 'health_potion', quantity: 5 }
+      ],
+      summaryLines: ['2 Quest Points & 6,000 Hero XP', 'Lv.25 Ironfang Vanguard Greathelm (Set Piece)', '5× Crimson Potion & 620 Gold']
+    },
+    completionSummary: 'You delivered Dren’s dispatch to Marshal Vance and secured Frontier Bastion’s gates!'
+  },
+
+  quest_e2_timberland_scouts: {
+    id: 'quest_e2_timberland_scouts',
+    order: 61,
+    name: 'Shadows in the Timberlands',
+    category: 'combat',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_tracker_halen',
+    startNpcName: 'Tracker Halen',
+    startZoneId: 'ironfang_timberlands',
+    startLocationHint: 'Ironfang Timberlands — North Logging Watch',
+    startHint: 'Speak to Tracker Halen in Ironfang Timberlands at Level 22+.',
+    shortSummary:
+      'Help Tracker Halen clear Direwolf packs and Frontier Grizzlies blocking Ironfang Timberlands logging trails.',
+    requirements: { minLevel: 22 },
+    acceptDialogue: {
+      greeting:
+        'Direwolves and hungry Grizzlies have cut off our willow-logging tracks south of Frontier Bastion! Help thin their packs and bring me fresh Timberwolf Pelts for scout cloaks.',
+      acceptLabel: 'Accept: Shadows in the Timberlands',
+      acceptedReply: 'Keep your eyes on the treeline—clear those Direwolves and bring me 4 Timberwolf Pelts!'
+    },
+    stages: [
+      {
+        id: 'slay_direwolves',
+        journalEntry: 'Tracker Halen asked me to drive back 10 Timberland Direwolves in Ironfang Timberlands.',
+        objectiveLabel: 'Defeat 10 Timberland Direwolves',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'frontier_direwolf', zoneId: 'ironfang_timberlands', count: 10, targetName: 'Timberland Direwolves' }
+      },
+      {
+        id: 'slay_grizzlies',
+        journalEntry: 'Now I should drive back 6 Frontier Grizzlies patrolling the deeper timberlands.',
+        objectiveLabel: 'Defeat 6 Frontier Grizzlies',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'frontier_grizzly', zoneId: 'ironfang_timberlands', count: 6, targetName: 'Frontier Grizzlies' }
+      },
+      {
+        id: 'deliver_pelts_halen',
+        journalEntry: 'The predators are thinned out. I should deliver 4 Timberwolf Pelts to Tracker Halen.',
+        objectiveLabel: 'Deliver 4 Timberwolf Pelts to Tracker Halen',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_tracker_halen',
+          itemTemplateId: 'timberwolf_pelt',
+          count: 4,
+          consume: true,
+          buttonLabel: '[Quest] Deliver 4 Timberwolf Pelts',
+          missingHint: 'Gather 4 Timberwolf Pelts from Timberland Direwolves first.',
+          npcReply: 'Prime winter pelts—my scouts will stay warm on night watch! Take these Timberland Stalker Treads and timber bounty.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 680,
+      xp: 6800,
+      skillXp: { woodcutting: 360 },
+      items: [{ templateId: 'timberland_stalker_treads', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 6,800 Hero XP', '+360 Woodcutting XP', 'Lv.27 Timberland Stalker Treads & 680 Gold']
+    },
+    completionSummary: 'You cleared the Ironfang Timberlands hunting lanes for Tracker Halen!'
+  },
+
+  quest_e2_war_tunnel_sabotage: {
+    id: 'quest_e2_war_tunnel_sabotage',
+    order: 62,
+    name: 'Under the Palisade',
+    category: 'combat',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_dren',
+    startNpcName: 'Scout Captain Dren',
+    startZoneId: 'goblin_outpost',
+    startLocationHint: 'Goblin Outpost — North Watchpost',
+    startHint: 'Speak to Scout Captain Dren at Goblin Outpost at Level 24+.',
+    shortSummary:
+      'Infiltrate the hidden Goblin War-Tunnel beneath Goblin Outpost and wipe out the Sapper demolition crew.',
+    requirements: { minLevel: 24 },
+    acceptDialogue: {
+      greeting:
+        'Our night sentries heard picks hammering underneath the southeast stockade! Ironfang Sappers dug a hidden War-Tunnel right under our boots—descend into their burrow and shut them down.',
+      acceptLabel: 'Accept: Under the Palisade',
+      acceptedReply: 'Watch the powder kegs! Slip into the Goblin War-Tunnel in the southeast stockade and clear out their Sappers.'
+    },
+    stages: [
+      {
+        id: 'enter_war_tunnel',
+        journalEntry: 'Captain Dren told me to uncover the hidden Goblin War-Tunnel in the southeast corner of Goblin Outpost.',
+        objectiveLabel: 'Discover the Goblin War-Tunnel Lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_goblin_war_tunnel', zoneName: 'Goblin War-Tunnel' }
+      },
+      {
+        id: 'clear_war_tunnel',
+        journalEntry: 'I found the War-Tunnel! I must defeat 10 Ironfang Sappers, Bruisers, or Shamans inside.',
+        objectiveLabel: 'Defeat 10 foes inside Goblin War-Tunnel',
+        objective: { kind: 'kill_monster', zoneId: 'lair_goblin_war_tunnel', count: 10, targetName: 'Goblin War-Tunnel Raiders' }
+      },
+      {
+        id: 'report_dren_tunnel',
+        journalEntry: 'The War-Tunnel demolition crew is routed. I should report back to Captain Dren.',
+        objectiveLabel: 'Return to Scout Captain Dren at Goblin Outpost',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_dren',
+          buttonLabel: '[Quest] Report the War-Tunnel neutralized',
+          npcReply: 'Saved our palisades from going sky-high! Take this Cutthroat Lucky Signet and Starlight Stones.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 720,
+      xp: 7600,
+      items: [
+        { templateId: 'cutthroat_signet', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 2 }
+      ],
+      summaryLines: ['2 Quest Points & 7,600 Hero XP', 'Lv.22 Cutthroat Lucky Signet (Set Piece)', '2× Starlight Stone & 720 Gold']
+    },
+    completionSummary: 'You uncovered and cleared the hidden Goblin War-Tunnel beneath Goblin Outpost!'
+  },
+
+  quest_e2_foundry_requisition: {
+    id: 'quest_e2_foundry_requisition',
+    order: 63,
+    name: 'Forging the Frontier Line',
+    category: 'skilling',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_smith',
+    startNpcName: 'Forgemaster Kora',
+    startZoneId: 'frontier_outpost_smithy',
+    startLocationHint: 'Frontier Bastion — Ironfang Field Foundry',
+    startHint: 'Speak to Forgemaster Kora inside Ironfang Field Foundry at Level 24+.',
+    shortSummary:
+      'Mine Iron seams in the Timberlands, smelt bars at Kora’s Field Foundry, and earn your first piece of the Era 2 Frontier Artisan skilling set.',
+    requirements: { minLevel: 24 },
+    acceptDialogue: {
+      greeting:
+        'My new Field Foundry burns just as hot as Orin’s Grand Smithy, but the Timberland veins are barely tapped! Mine fresh ore, fire the crucible here, and I will fit you with Frontier Artisan gear.',
+      acceptLabel: 'Accept: Forging the Frontier Line',
+      acceptedReply: 'Bring your pickaxe to the Timberlands veins, smelt 4 bars at my Foundry, and bring me 4 Iron Bars!'
+    },
+    stages: [
+      {
+        id: 'mine_frontier_ore',
+        journalEntry: 'Forgemaster Kora asked me to mine 6 ore veins across the Frontier.',
+        objectiveLabel: 'Mine 6 Ore Veins',
+        objective: { kind: 'mine_ore', count: 6, targetName: 'Frontier Ore Veins' }
+      },
+      {
+        id: 'smith_at_foundry',
+        journalEntry: 'Now I should smelt or forge 4 items at Kora’s Field Foundry or any Forge.',
+        objectiveLabel: 'Smelt or Forge 4 items',
+        objective: { kind: 'smith_recipe', count: 4, targetName: 'Smelted Bars or Forged Gear' }
+      },
+      {
+        id: 'deliver_kora_bars',
+        journalEntry: 'I should deliver 4 Iron Bars to Forgemaster Kora inside Ironfang Field Foundry.',
+        objectiveLabel: 'Deliver 4 Iron Bars to Forgemaster Kora',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_frontier_smith',
+          itemTemplateId: 'iron_bar',
+          count: 4,
+          consume: true,
+          buttonLabel: '[Quest] Deliver 4 Iron Bars to Kora',
+          missingHint: 'Smelt 4 Iron Bars before reporting back to Forgemaster Kora.',
+          npcReply: 'Clean, bright steel—no slag in sight! Take this Frontier Artisan Hood and keep my Field Foundry roaring.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 740,
+      xp: 7000,
+      skillXp: { mining: 420, smithing: 480 },
+      items: [{ templateId: 'frontier_artisan_hood', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 7,000 Hero XP', '+420 Mining & +480 Smithing XP', 'Lv.24 Frontier Artisan Hood (Skilling Set) & 740 Gold']
+    },
+    completionSummary: 'You stocked Forgemaster Kora’s Field Foundry and earned the Frontier Artisan Hood!'
+  },
+
+  quest_e2_hex_totems: {
+    id: 'quest_e2_hex_totems',
+    order: 64,
+    name: 'Cleansing the Hex-Totems',
+    category: 'skilling',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_healer',
+    startNpcName: 'Sister Lydia',
+    startZoneId: 'frontier_outpost',
+    startLocationHint: 'Frontier Bastion — Central Fountain',
+    startHint: 'Speak to Sister Lydia in Frontier Bastion at Level 25+.',
+    shortSummary:
+      'Silence Ironfang Hex-Shamans poisoning the Timberlands streams and forage fresh Emberroot herbs for Sister Lydia’s wards.',
+    requirements: { minLevel: 25 },
+    acceptDialogue: {
+      greeting:
+        'Ironfang Hex-Shamans have been soaking venom-totems along the Timberlands banks! Break their coven and bring me fresh Emberroot so I can distill clean ward-tonics for our scouts.',
+      acceptLabel: 'Accept: Cleansing the Hex-Totems',
+      acceptedReply: 'May the Bastion light shield you—defeat 8 Ironfang Hex-Shamans and bring me 5 Emberroot sprigs.'
+    },
+    stages: [
+      {
+        id: 'slay_hex_shamans',
+        journalEntry: 'Sister Lydia asked me to defeat 8 Ironfang Hex-Shamans.',
+        objectiveLabel: 'Defeat 8 Ironfang Hex-Shamans',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'goblin_shaman', count: 8, targetName: 'Ironfang Hex-Shamans' }
+      },
+      {
+        id: 'forage_emberroot',
+        journalEntry: 'Now I should forage 5 herbs across Ironfang Timberlands, Barrows, or Catacombs.',
+        objectiveLabel: 'Forage 5 Wild Herbs',
+        objective: { kind: 'gather_herb', count: 5, targetName: 'Frontier Herbs' }
+      },
+      {
+        id: 'deliver_lydia_emberroot',
+        journalEntry: 'I have the Emberroot ready. I should bring 5 Emberroot to Sister Lydia in Frontier Bastion.',
+        objectiveLabel: 'Deliver 5 Emberroot to Sister Lydia',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_frontier_healer',
+          itemTemplateId: 'emberroot',
+          count: 5,
+          consume: true,
+          buttonLabel: '[Quest] Deliver 5 Emberroot to Sister Lydia',
+          missingHint: 'Gather 5 Emberroot from Timberlands, Barrows, Catacombs, or Hex-Shaman drops first.',
+          npcReply: 'Warm and bright! The hex-blight is already lifting from the river. Accept this Hexweave Cowl and Purity Cleanse Draughts.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 780,
+      xp: 8000,
+      skillXp: { herblore: 500 },
+      items: [
+        { templateId: 'hexweave_hood', quantity: 1 },
+        { templateId: 'cleanse_draught', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 8,000 Hero XP', '+500 Herblore XP', 'Lv.26 Hexweave Cowl (Set Piece) & 3× Purity Cleanse']
+    },
+    completionSummary: 'You broke the Ironfang Hex-Shaman coven and supplied Sister Lydia’s Bastion infirmary!'
+  },
+
+  quest_e2_ironfang_warfront_pq: {
+    id: 'quest_e2_ironfang_warfront_pq',
+    order: 65,
+    name: 'Storming the Ironfang Warfront',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 3,
+    startNpcId: 'npc_frontier_pq_guide',
+    startNpcName: 'Sergeant Torv',
+    startZoneId: 'frontier_outpost',
+    startLocationHint: 'Frontier Bastion — Warfront Staging Banner',
+    startHint: 'Speak to Sergeant Torv in Frontier Bastion at Level 26+.',
+    shortSummary:
+      'Lead a solo or 1–4 hero assault through all 6 interconnected chambers of the Ironfang Warfront PQ and topple Overlord Vragh.',
+    requirements: { minLevel: 26 },
+    acceptDialogue: {
+      greeting:
+        'Overlord Vragh built a six-chamber siege line behind Ironfang ridge! Enter our flagship Ironfang Warfront PQ—solo or with up to four heroes—shatter Siege-Captain Grak’s pylons, silence the War-Beacons, and bring down Vragh!',
+      acceptLabel: 'Accept: Storming the Ironfang Warfront',
+      acceptedReply: 'Queue up at the Party Quest panel for Ironfang Warfront PQ—fight through all 6 chambers and report back to me!'
+    },
+    stages: [
+      {
+        id: 'clear_warfront_pq',
+        journalEntry: 'Sergeant Torv challenged me to conquer the 6-zone Ironfang Warfront PQ.',
+        objectiveLabel: 'Complete the Ironfang Warfront PQ (1 clear)',
+        objective: { kind: 'complete_pq', pqId: 'ironfang_warfront', count: 1, targetName: 'Ironfang Warfront PQ' }
+      },
+      {
+        id: 'report_torv_warfront',
+        journalEntry: 'Overlord Vragh is defeated and the Spoils Vault is plundered! I should report back to Sergeant Torv in Frontier Bastion.',
+        objectiveLabel: 'Return to Sergeant Torv in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_pq_guide',
+          buttonLabel: '[Quest] Report Ironfang Warfront PQ conquered',
+          npcReply: 'SIX CHAMBERS CLEARED! Remember—3, 10, and 25 Warfront clears unlock exclusive Ironfang Eyewear visors too. Take these Siegebreaker Gauntlets and PQ Tokens!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 960,
+      xp: 11500,
+      items: [
+        { templateId: 'siegebreaker_gauntlets', quantity: 1 },
+        { templateId: 'pq_token', quantity: 6 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['3 Quest Points & 11,500 Hero XP', 'Lv.30 Warfront Siegebreaker Gauntlets (Epic Set Piece)', '6× PQ Token, 3× Starlight Stone & 960 Gold']
+    },
+    completionSummary: 'You led the assault through all 6 chambers of the Ironfang Warfront PQ!'
+  },
+
+  quest_e2_ironfang_mine_lair: {
+    id: 'quest_e2_ironfang_mine_lair',
+    order: 66,
+    name: 'The Collapsed Ironfang Drift',
+    category: 'combat',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_tracker_halen',
+    startNpcName: 'Tracker Halen',
+    startZoneId: 'ironfang_timberlands',
+    startLocationHint: 'Ironfang Timberlands — North Logging Watch',
+    startHint: 'Speak to Tracker Halen in Ironfang Timberlands at Level 27+.',
+    shortSummary:
+      'Cross the east river bridge in Ironfang Timberlands, enter the Collapsed Ironfang Drift lair, and clear the Deep-Drift Broodlings hoarding Mithril.',
+    requirements: { minLevel: 27 },
+    acceptDialogue: {
+      greeting:
+        'Cross the east timber bridge and you will spot a shored-up mine mouth—the Collapsed Ironfang Drift. Deep-Drift Broodlings and Siegebreakers claimed its Mithril seams. Go flush them out!',
+      acceptLabel: 'Accept: The Collapsed Ironfang Drift',
+      acceptedReply: 'Cross the east bridge in Ironfang Timberlands, descend into the Collapsed Ironfang Drift, and clear 10 monsters inside!'
+    },
+    stages: [
+      {
+        id: 'enter_ironfang_mine',
+        journalEntry: 'Tracker Halen marked the Collapsed Ironfang Drift across the east river bridge in Ironfang Timberlands.',
+        objectiveLabel: 'Discover the Collapsed Ironfang Drift Lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_ironfang_mine', zoneName: 'Collapsed Ironfang Drift' }
+      },
+      {
+        id: 'clear_ironfang_mine',
+        journalEntry: 'I must clear 10 Deep-Drift Broodlings, Sappers, or Siegebreakers inside Collapsed Ironfang Drift.',
+        objectiveLabel: 'Defeat 10 foes inside Collapsed Ironfang Drift',
+        objective: { kind: 'kill_monster', zoneId: 'lair_ironfang_mine', count: 10, targetName: 'Collapsed Ironfang Drift Foes' }
+      },
+      {
+        id: 'report_halen_mine',
+        journalEntry: 'The Mithril drift is clear! I should return to Tracker Halen in Ironfang Timberlands.',
+        objectiveLabel: 'Return to Tracker Halen in Ironfang Timberlands',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tracker_halen',
+          buttonLabel: '[Quest] Report Collapsed Ironfang Drift cleared',
+          npcReply: 'Our prospectors can work that Mithril seam in peace now! Take this Timberland Stalker Quiver and gold bounty.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 840,
+      xp: 9200,
+      skillXp: { mining: 450 },
+      items: [{ templateId: 'timberland_stalker_quiver', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 9,200 Hero XP', '+450 Mining XP', 'Lv.27 Timberland Stalker Quiver & 840 Gold']
+    },
+    completionSummary: 'You cleared the Collapsed Ironfang Drift lair for Frontier Bastion’s miners!'
+  },
+
+  quest_e2_quartermaster_feast: {
+    id: 'quest_e2_quartermaster_feast',
+    order: 67,
+    name: 'Rations for the Garrison',
+    category: 'skilling',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_merchant',
+    startNpcName: 'Quartermaster Bren',
+    startZoneId: 'frontier_outpost_tavern',
+    startLocationHint: 'Frontier Bastion — The Iron Mug Mess Hall',
+    startHint: 'Speak to Quartermaster Bren inside The Iron Mug Mess Hall at Level 27+.',
+    shortSummary:
+      'Fish the cold rapids of Ironfang Timberlands and fire hot meals in the Iron Mug Mess Kitchen to keep the Era 2 garrison fed.',
+    requirements: { minLevel: 27 },
+    acceptDialogue: {
+      greeting:
+        'An army marches on its stomach, and my pantry is scraped clean! Cast a line into the Ironfang Timberlands river, roast fresh rations on our Mess Kitchen range, and bring me a few Willow Logs for the stove.',
+      acceptLabel: 'Accept: Rations for the Garrison',
+      acceptedReply: 'Catch 6 river fish, cook 6 hot dishes, and drop off 6 Willow Logs right here in the Iron Mug!'
+    },
+    stages: [
+      {
+        id: 'fish_timberlands',
+        journalEntry: 'Quartermaster Bren asked me to catch 6 fish from the Ironfang Timberlands river or Heartland waters.',
+        objectiveLabel: 'Catch 6 Fish',
+        objective: { kind: 'gather_fish', count: 6, targetName: 'Fresh Frontier Fish' }
+      },
+      {
+        id: 'cook_garrison_meals',
+        journalEntry: 'Now I should cook 6 dishes at the Iron Mug Mess Kitchen or any hearth.',
+        objectiveLabel: 'Cook 6 Dishes',
+        objective: { kind: 'cook_recipe', count: 6, targetName: 'Cooked Rations' }
+      },
+      {
+        id: 'deliver_bren_willow',
+        journalEntry: 'I should bring 6 Willow Logs to Quartermaster Bren for the Mess Hall brick oven.',
+        objectiveLabel: 'Deliver 6 Willow Logs to Quartermaster Bren',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_frontier_merchant',
+          itemTemplateId: 'willow_log',
+          count: 6,
+          consume: true,
+          buttonLabel: '[Quest] Deliver 6 Willow Logs to Bren',
+          missingHint: 'Chop 6 Willow Logs in Ironfang Timberlands or Goblin Outpost first.',
+          npcReply: 'Smells like victory already! Take this Frontier Timberland Coat—perfect for long gathering hauls.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 820,
+      xp: 8400,
+      skillXp: { fishing: 480, cooking: 520 },
+      items: [{ templateId: 'frontier_artisan_coat', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 8,400 Hero XP', '+480 Fishing & +520 Cooking XP', 'Lv.24 Frontier Timberland Coat (Skilling Set) & 820 Gold']
+    },
+    completionSummary: 'You restocked the Iron Mug Mess Hall and earned the Frontier Timberland Coat!'
+  },
+
+  quest_e2_siegebreaker_wall: {
+    id: 'quest_e2_siegebreaker_wall',
+    order: 68,
+    name: 'Breaking the Siege Line',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_marshal_vance',
+    startNpcName: 'Marshal Vance',
+    startZoneId: 'frontier_outpost_barracks',
+    startLocationHint: 'Frontier Bastion — Command Hall & Vault',
+    startHint: 'Speak to Marshal Vance inside Bastion Command Hall at Level 29+.',
+    shortSummary:
+      'March west from Ironfang Timberlands to scout Ironfang Fortress and shatter the Siegebreaker ram crews guarding its gates.',
+    requirements: { minLevel: 29 },
+    acceptDialogue: {
+      greeting:
+        'Our outriders report Ironfang Siegebreakers assembling battering rams at Ironfang Fortress west of the Timberlands. Cross into the Fortress, break 8 Siegebreakers, and check in with Siege-Breaker Garrik at the north rampart!',
+      acceptLabel: 'Accept: Breaking the Siege Line',
+      acceptedReply: 'March west out of Ironfang Timberlands into Ironfang Fortress, smash 8 Siegebreakers, and report back to me!'
+    },
+    stages: [
+      {
+        id: 'visit_fortress',
+        journalEntry: 'Marshal Vance ordered me to scout Ironfang Fortress west of Ironfang Timberlands.',
+        objectiveLabel: 'Discover Ironfang Fortress',
+        objective: { kind: 'visit_zone', zoneId: 'ironfang_fortress', zoneName: 'Ironfang Fortress' }
+      },
+      {
+        id: 'slay_siegebreakers',
+        journalEntry: 'I reached Ironfang Fortress! Now I must defeat 8 Ironfang Siegebreakers.',
+        objectiveLabel: 'Defeat 8 Ironfang Siegebreakers',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ironfang_siegebreaker', count: 8, targetName: 'Ironfang Siegebreakers' }
+      },
+      {
+        id: 'report_vance_siege',
+        journalEntry: 'The battering ram crews are broken. I should return to Marshal Vance in Frontier Bastion.',
+        objectiveLabel: 'Return to Marshal Vance in Bastion Command Hall & Vault',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: '[Quest] Report the Siegebreaker line broken',
+          npcReply: 'Splendid! Their rams won’t roll this season. Take this Ironfang Vanguard Cuirass and keep pushing toward Warlord Krag.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 940,
+      xp: 10500,
+      items: [{ templateId: 'ironfang_vanguard_plate', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 10,500 Hero XP', 'Lv.25 Ironfang Vanguard Cuirass (Set Piece)', '940 Gold']
+    },
+    completionSummary: 'You scouted Ironfang Fortress and broke the Ironfang Siegebreaker line!'
+  },
+
+  quest_e2_barrow_vigil: {
+    id: 'quest_e2_barrow_vigil',
+    order: 69,
+    name: 'Lanterns of Bonechill Barrows',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_gravewarden_orla',
+    startNpcName: 'Gravewarden Orla',
+    startZoneId: 'bonechill_barrows',
+    startLocationHint: 'Bonechill Barrows — North Cairn Watch',
+    startHint: 'Speak to Gravewarden Orla in Bonechill Barrows at Level 31+.',
+    shortSummary:
+      'Aid Gravewarden Orla in quieting the restless Barrow Ghouls and Bonechill Wraiths rising between Goblin Outpost and Sunken Catacombs.',
+    requirements: { minLevel: 31 },
+    acceptDialogue: {
+      greeting:
+        'Since the southern crypt seals cracked, Barrow Ghouls and frost-veiled Wraiths stalk every cairn path! Help me push them back beneath the stone before travelers lose the road to Sunken Catacombs.',
+      acceptLabel: 'Accept: Lanterns of Bonechill Barrows',
+      acceptedReply: 'Keep radiant or fire steel close—banish 8 Barrow Ghouls and 6 Bonechill Wraiths, then return to my watch.'
+    },
+    stages: [
+      {
+        id: 'slay_barrow_ghouls',
+        journalEntry: 'Gravewarden Orla asked me to put 8 Barrow Ghouls to rest in Bonechill Barrows.',
+        objectiveLabel: 'Defeat 8 Barrow Ghouls',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'barrow_ghoul', zoneId: 'bonechill_barrows', count: 8, targetName: 'Barrow Ghouls' }
+      },
+      {
+        id: 'slay_crypt_wraiths',
+        journalEntry: 'Now I must banish 6 Bonechill Wraiths drifting through Bonechill Barrows or Sunken Catacombs.',
+        objectiveLabel: 'Defeat 6 Bonechill Wraiths',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'crypt_wraith', count: 6, targetName: 'Bonechill Wraiths' }
+      },
+      {
+        id: 'report_orla_vigil',
+        journalEntry: 'The barrow lanes are calmer. I should return to Gravewarden Orla.',
+        objectiveLabel: 'Return to Gravewarden Orla in Bonechill Barrows',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_gravewarden_orla',
+          buttonLabel: '[Quest] Report the Bonechill cairns quieted',
+          npcReply: 'The fog already thins around the north cairns. Take this Barrowbound Deathmask and my thanks.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1040,
+      xp: 12500,
+      items: [
+        { templateId: 'barrowbound_mask', quantity: 1 },
+        { templateId: 'cleanse_draught', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 12,500 Hero XP', 'Lv.34 Barrowbound Deathmask (Epic Set Piece)', '3× Purity Cleanse & 1,040 Gold']
+    },
+    completionSummary: 'You quieted the Barrow Ghouls and Bonechill Wraiths for Gravewarden Orla!'
+  },
+
+  quest_e2_necromancer_grimoire: {
+    id: 'quest_e2_necromancer_grimoire',
+    order: 70,
+    name: 'Tome of the Pale Choir',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_archivist',
+    startNpcName: 'Archivist Mira',
+    startZoneId: 'frontier_outpost',
+    startLocationHint: 'Frontier Bastion — South Plaza',
+    startHint: 'Speak to Archivist Mira in Frontier Bastion at Level 33+.',
+    shortSummary:
+      'Disrupt the Crypt Necromancers raising skeletons in Bonechill Barrows and bring fresh Rune Essence to Archivist Mira to counter-ward their rites.',
+    requirements: { minLevel: 33 },
+    acceptDialogue: {
+      greeting:
+        'A coven calling itself the Pale Choir is chanting through Bonechill Barrows and Sunken Catacombs! Silence their Crypt Necromancers and bring me 8 Rune Essence so I can seal their ritual circles.',
+      acceptLabel: 'Accept: Tome of the Pale Choir',
+      acceptedReply: 'Defeat 8 Crypt Necromancers and bring me 8 Rune Essence from the Barrow or Catacomb monoliths!'
+    },
+    stages: [
+      {
+        id: 'slay_necromancers',
+        journalEntry: 'Archivist Mira asked me to defeat 8 Crypt Necromancers across Bonechill Barrows or Sunken Catacombs.',
+        objectiveLabel: 'Defeat 8 Crypt Necromancers',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'bone_necromancer', count: 8, targetName: 'Crypt Necromancers' }
+      },
+      {
+        id: 'deliver_mira_essence',
+        journalEntry: 'Now I should deliver 8 Rune Essence to Archivist Mira in Frontier Bastion.',
+        objectiveLabel: 'Deliver 8 Rune Essence to Archivist Mira',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_frontier_archivist',
+          itemTemplateId: 'rune_essence',
+          count: 8,
+          consume: true,
+          buttonLabel: '[Quest] Deliver 8 Rune Essence to Mira',
+          missingHint: 'Chip 8 Rune Essence from the Barrow or Catacomb Rune Monoliths first.',
+          npcReply: 'Pure resonant crystal—that will lock the Pale Choir’s chants shut! Wear this Barrowbound Soulband with pride.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1120,
+      xp: 13500,
+      skillXp: { runecrafting: 580 },
+      items: [{ templateId: 'barrowbound_band', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 13,500 Hero XP', '+580 Enchanting XP', 'Lv.34 Barrowbound Soulband (Epic Set Piece) & 1,120 Gold']
+    },
+    completionSummary: 'You silenced the Pale Choir’s Crypt Necromancers and delivered Rune Essence to Archivist Mira!'
+  },
+
+  quest_e2_sunken_sanctum_trial: {
+    id: 'quest_e2_sunken_sanctum_trial',
+    order: 71,
+    name: 'Vault of the Sunken Sanctum',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_archivist',
+    startNpcName: 'Archivist Mira',
+    startZoneId: 'frontier_outpost',
+    startLocationHint: 'Frontier Bastion — South Plaza',
+    startHint: 'Speak to Archivist Mira in Frontier Bastion at Level 32+.',
+    shortSummary:
+      'Enter the Sunken Sanctum Party Quest, align the Astral Rune Combination, and vanquish the Abyssal Archlich.',
+    requirements: { minLevel: 32 },
+    acceptDialogue: {
+      greeting:
+        'Deep beneath Sunken Catacombs lies the Sunken Sanctum where the Abyssal Archlich guards its Phylactery Core. Rally allies—or prove your 2nd Job mastery—and clear the Sunken Sanctum PQ!',
+      acceptLabel: 'Accept: Vault of the Sunken Sanctum',
+      acceptedReply: 'Queue into Sunken Sanctum PQ from the Party Quest panel, defeat the Abyssal Archlich, and return to me!'
+    },
+    stages: [
+      {
+        id: 'clear_sanctum_pq',
+        journalEntry: 'Archivist Mira tasked me with clearing the Sunken Sanctum PQ.',
+        objectiveLabel: 'Complete the Sunken Sanctum PQ (1 clear)',
+        objective: { kind: 'complete_pq', pqId: 'sunken_sanctum', count: 1, targetName: 'Sunken Sanctum PQ' }
+      },
+      {
+        id: 'report_mira_sanctum',
+        journalEntry: 'The Abyssal Archlich has fallen! I should report back to Archivist Mira in Frontier Bastion.',
+        objectiveLabel: 'Return to Archivist Mira in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_archivist',
+          buttonLabel: '[Quest] Report the Abyssal Archlich vanquished',
+          npcReply: 'Remarkable! Any Phylactery Core you claim from the Archlich can be forged into Lv.36 Masterworks at Kora’s Field Foundry. Take this Barrowbound Revenant Shroud!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1180,
+      xp: 14500,
+      items: [
+        { templateId: 'barrowbound_shroud', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 14,500 Hero XP', 'Lv.34 Barrowbound Revenant Shroud (Epic Set Piece)', '3× Starlight Stone & 1,180 Gold']
+    },
+    completionSummary: 'You conquered the Sunken Sanctum PQ and banished the Abyssal Archlich!'
+  },
+
+  quest_e2_bone_reliquary_lair: {
+    id: 'quest_e2_bone_reliquary_lair',
+    order: 72,
+    name: 'The Sealed Bone Reliquary',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_gravewarden_orla',
+    startNpcName: 'Gravewarden Orla',
+    startZoneId: 'bonechill_barrows',
+    startLocationHint: 'Bonechill Barrows — North Cairn Watch',
+    startHint: 'Speak to Gravewarden Orla in Bonechill Barrows at Level 35+.',
+    shortSummary:
+      'Infiltrate the hidden Sealed Bone Reliquary north of Sunken Catacombs and purge the Ossuary Reavers guarding its ancient ossuary.',
+    requirements: { minLevel: 35 },
+    acceptDialogue: {
+      greeting:
+        'A hidden ossuary vault—the Sealed Bone Reliquary—opened along the northern wall of Sunken Catacombs! Ossuary Reavers are marshaling inside. Descend, cut them down, and seal the vault.',
+      acceptLabel: 'Accept: The Sealed Bone Reliquary',
+      acceptedReply: 'Find the Sealed Bone Reliquary in northern Sunken Catacombs and clear 10 undead foes inside!'
+    },
+    stages: [
+      {
+        id: 'enter_bone_reliquary',
+        journalEntry: 'Gravewarden Orla told me to uncover the Sealed Bone Reliquary in northern Sunken Catacombs.',
+        objectiveLabel: 'Discover the Sealed Bone Reliquary Lair',
+        objective: { kind: 'visit_zone', zoneId: 'lair_bone_reliquary', zoneName: 'Sealed Bone Reliquary' }
+      },
+      {
+        id: 'clear_bone_reliquary',
+        journalEntry: 'I entered the Sealed Bone Reliquary! I must defeat 10 Wraiths, Necromancers, or Ossuary Reavers inside.',
+        objectiveLabel: 'Defeat 10 foes inside Sealed Bone Reliquary',
+        objective: { kind: 'kill_monster', zoneId: 'lair_bone_reliquary', count: 10, targetName: 'Bone Reliquary Undead' }
+      },
+      {
+        id: 'report_orla_reliquary',
+        journalEntry: 'The Sealed Bone Reliquary is purged. I should report back to Gravewarden Orla.',
+        objectiveLabel: 'Return to Gravewarden Orla in Bonechill Barrows',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_gravewarden_orla',
+          buttonLabel: '[Quest] Report the Bone Reliquary purged',
+          npcReply: 'Few live to step out of that ossuary! Take these Barrowbound Greaves—you have earned every thread of silver on them.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1280,
+      xp: 15500,
+      items: [
+        { templateId: 'barrowbound_greaves', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 15,500 Hero XP', 'Lv.34 Barrowbound Greaves (Epic Set Piece)', '3× Starlight Stone & 1,280 Gold']
+    },
+    completionSummary: 'You uncovered and purged the Sealed Bone Reliquary beneath Sunken Catacombs!'
+  },
+
+  quest_e2_fortress_assault: {
+    id: 'quest_e2_fortress_assault',
+    order: 73,
+    name: 'Gates of Ironfang Fortress',
+    category: 'combat',
+    difficulty: 'experienced',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_siegebreaker_garrik',
+    startNpcName: 'Siege-Breaker Garrik',
+    startZoneId: 'ironfang_fortress',
+    startLocationHint: 'Ironfang Fortress — North Siege Gate',
+    startHint: 'Speak to Siege-Breaker Garrik inside Ironfang Fortress at Level 35+.',
+    shortSummary:
+      'Cut through the Ironfang Warhounds and Crypt Legionnaires holding Ironfang Fortress so the vanguard can contest Warlord Krag’s arena.',
+    requirements: { minLevel: 35 },
+    acceptDialogue: {
+      greeting:
+        'Look across that courtyard—Ironfang Warhounds and Crypt Legionnaires form an iron ring around Warlord Krag’s dais! Break their vanguard and carve us a staging lane straight to the center.',
+      acceptLabel: 'Accept: Gates of Ironfang Fortress',
+      acceptedReply: 'Clear 8 Ironfang Warhounds and 8 Crypt Legionnaires right here in Ironfang Fortress, then report back!'
+    },
+    stages: [
+      {
+        id: 'slay_warhounds',
+        journalEntry: 'Siege-Breaker Garrik asked me to defeat 8 Ironfang Warhounds in Ironfang Fortress.',
+        objectiveLabel: 'Defeat 8 Ironfang Warhounds',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ironfang_warhound', zoneId: 'ironfang_fortress', count: 8, targetName: 'Ironfang Warhounds' }
+      },
+      {
+        id: 'slay_legionnaires',
+        journalEntry: 'Now I must break 8 Crypt Legionnaires holding the inner ramparts of Ironfang Fortress.',
+        objectiveLabel: 'Defeat 8 Crypt Legionnaires',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'dread_legionnaire', zoneId: 'ironfang_fortress', count: 8, targetName: 'Crypt Legionnaires' }
+      },
+      {
+        id: 'report_garrik_gates',
+        journalEntry: 'The inner ramparts are breached! I should report back to Siege-Breaker Garrik.',
+        objectiveLabel: 'Return to Siege-Breaker Garrik in Ironfang Fortress',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_siegebreaker_garrik',
+          buttonLabel: '[Quest] Report the Fortress courtyard breached',
+          npcReply: 'NOW we have room to swing! Take this Warfront Siegebreaker Helm and get ready for Warlord Krag himself!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1360,
+      xp: 17000,
+      items: [{ templateId: 'siegebreaker_helm', quantity: 1 }],
+      summaryLines: ['2 Quest Points & 17,000 Hero XP', 'Lv.30 Warfront Siegebreaker Helm (Epic Set Piece)', '1,360 Gold']
+    },
+    completionSummary: 'You breached the inner courtyard of Ironfang Fortress for Siege-Breaker Garrik!'
+  },
+
+  quest_e2_warlord_crown: {
+    id: 'quest_e2_warlord_crown',
+    order: 74,
+    name: 'Fall of the Ironfang Sovereign',
+    category: 'combat',
+    difficulty: 'master',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 3,
+    startNpcId: 'npc_marshal_vance',
+    startNpcName: 'Marshal Vance',
+    startZoneId: 'frontier_outpost_barracks',
+    startLocationHint: 'Frontier Bastion — Command Hall & Vault',
+    startHint: 'Speak to Marshal Vance inside Bastion Command Hall at Level 36+.',
+    shortSummary:
+      'Break the Ossuary Reaver honor guard inside Ironfang Fortress, confront the Era 2 World Boss Warlord Krag (or Overlord Vragh), and claim the Ironfang Sovereign bounty.',
+    requirements: { minLevel: 36 },
+    acceptDialogue: {
+      greeting:
+        'This is the hour we built Frontier Bastion for! Break Warlord Krag’s Ossuary Reaver honor guard in Ironfang Fortress, then present a Warlord Ironfang Core—dropped by Warlord Krag or Overlord Vragh—to prove the Ironfang threat is shattered!',
+      acceptLabel: 'Accept: Fall of the Ironfang Sovereign',
+      acceptedReply: 'Defeat 6 Ossuary Reavers in Ironfang Fortress, claim a Warlord Ironfang Core (you keep the core!), and return to my war room!'
+    },
+    stages: [
+      {
+        id: 'slay_fortress_reavers',
+        journalEntry: 'Marshal Vance ordered me to defeat 6 Ossuary Reavers in Ironfang Fortress or the Bone Reliquary.',
+        objectiveLabel: 'Defeat 6 Ossuary Reavers',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ossuary_reaver', count: 6, targetName: 'Ossuary Reavers' }
+      },
+      {
+        id: 'show_warlord_core',
+        journalEntry: 'Now I must obtain a Warlord Ironfang Core from World Boss Warlord Krag (Ironfang Fortress) or Overlord Vragh (Ironfang Warfront PQ) and show it to Marshal Vance.',
+        objectiveLabel: 'Show 1 Warlord Ironfang Core to Marshal Vance (not consumed)',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_marshal_vance',
+          itemTemplateId: 'warlord_ironfang_core',
+          count: 1,
+          consume: false,
+          buttonLabel: '[Quest] Present the Warlord Ironfang Core',
+          missingHint: 'Claim a Warlord Ironfang Core from Warlord Krag (Ironfang Fortress World Boss) or Overlord Vragh (Ironfang Warfront PQ).',
+          npcReply: 'By the Crown—you truly broke the Ironfang Sovereign! Keep that Core for Forgemaster Kora’s Tier 3 Foundry, and accept this Warlord’s Ironfang Mantle!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 1680,
+      xp: 21000,
+      items: [
+        { templateId: 'warlord_ironfang_mantle', quantity: 1 },
+        { templateId: 'safe_charm', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 4 }
+      ],
+      summaryLines: ['3 Quest Points & 21,000 Hero XP', "Lv.38 Warlord's Ironfang Mantle (Epic Set Piece)", '1× Warding Charm, 4× Starlight Stone & 1,680 Gold']
+    },
+    completionSummary: 'You broke the Ironfang Fortress honor guard and proved the fall of the Ironfang Sovereign!'
+  },
+
+  quest_e2_frontier_masterwork: {
+    id: 'quest_e2_frontier_masterwork',
+    order: 75,
+    name: 'Masterwork of the Second Era',
+    category: 'skilling',
+    difficulty: 'master',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_smith',
+    startNpcName: 'Forgemaster Kora',
+    startZoneId: 'frontier_outpost_smithy',
+    startLocationHint: 'Frontier Bastion — Ironfang Field Foundry',
+    startHint: 'Speak to Forgemaster Kora inside Ironfang Field Foundry at Level 37+.',
+    shortSummary:
+      'Gather Era 2 Mithril & Elderwood, temper your battle gear at Kora’s Field Foundry, and prepare your steel for the Ashen Borderlands of Era 3.',
+    requirements: { minLevel: 37 },
+    acceptDialogue: {
+      greeting:
+        'You have conquered the Frontier and survived the Crypts—now it is time to forge true Second-Era steel before marching west into Ashen Ruins! Mine Mithril, temper a piece of gear, and bring me Mithril Bars for our masterwork quench.',
+      acceptLabel: 'Accept: Masterwork of the Second Era',
+      acceptedReply: 'Mine 6 ore veins, enhance or temper 1 piece of gear, and deliver 5 Mithril Bars to my Field Foundry!'
+    },
+    stages: [
+      {
+        id: 'mine_era2_mithril',
+        journalEntry: 'Forgemaster Kora asked me to mine 6 Mithril or frontier ore seams.',
+        objectiveLabel: 'Mine 6 Ore Veins',
+        objective: { kind: 'mine_ore', count: 6, targetName: 'Mithril or Frontier Veins' }
+      },
+      {
+        id: 'temper_era2_gear',
+        journalEntry: 'Now I should temper or enhance 1 piece of equipment at Forgemaster Kora or Orin.',
+        objectiveLabel: 'Enhance 1 piece of Equipment',
+        objective: { kind: 'upgrade_item', count: 1, targetName: 'Tempered Equipment' }
+      },
+      {
+        id: 'deliver_kora_mithril',
+        journalEntry: 'I should deliver 5 Mithril Bars to Forgemaster Kora in Ironfang Field Foundry.',
+        objectiveLabel: 'Deliver 5 Mithril Bars to Forgemaster Kora',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_frontier_smith',
+          itemTemplateId: 'mithril_bar',
+          count: 5,
+          consume: true,
+          buttonLabel: '[Quest] Deliver 5 Mithril Bars to Kora',
+          missingHint: 'Smelt 5 Mithril Bars before returning to Forgemaster Kora.',
+          npcReply: 'Masterwork grade—every spark sings! Take this Frontier Prospector’s Ring and Starlight Stones; Ashen Ruins won’t know what hit it!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1520,
+      xp: 18500,
+      skillXp: { mining: 680, smithing: 820 },
+      items: [
+        { templateId: 'frontier_prospector_ring', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 4 }
+      ],
+      summaryLines: ['2 Quest Points & 18,500 Hero XP', '+680 Mining & +820 Smithing XP', "Lv.24 Frontier Prospector's Ring (Set Piece) & 4× Starlight Stone"]
+    },
+    completionSummary: 'You mastered Era 2 Mithril metallurgy at Forgemaster Kora’s Ironfang Field Foundry!'
+  },
+
+  // === Era 1 Starloom Main Storyline — Heartland Valleys Saga (Ch. 1, 2, 4, 5, 7; weaves with Ch. 3, 1st Job & Ch. 6 Belfry) ===
+  quest_e1_ch1_landfall_bell: {
+    id: 'quest_e1_ch1_landfall_bell',
+    order: 1.1,
+    name: 'Heartland Ch. 1: The Violet Scorch',
+    category: 'story',
+    difficulty: 'novice',
+    length: 'short',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_angler',
+    startNpcName: 'Old Barnaby the Angler',
+    startZoneId: 'mirrorlake',
+    startLocationHint: 'Mirrorlake Shores — Main Pier',
+    startHint: 'Speak to Old Barnaby on the Mirrorlake Shores pier after arriving from Starfall Isle.',
+    shortSummary:
+      'Inspect the strange violet scorch marks on Mirrorlake’s snapped Fog-Bell with Dockhand Finn, then carry Barnaby’s warning into Valenhold Haven to Lyra the Gatekeeper.',
+    requirements: { minLevel: 1 },
+    acceptDialogue: {
+      greeting:
+        'Fresh off the Starfall crossing, eh? Hear that quiet over the lake? When Mirrorlake’s Fog-Bell snapped in the gale, Dockhand Finn found purple scorch rings burned right into the iron mount. Go see Finn inside the Boathouse—then carry word straight to Lyra the Gatekeeper in Valenhold!',
+      acceptLabel: 'Accept: Heartland Ch. 1 — The Violet Scorch',
+      acceptedReply: 'Duck inside my Boathouse on the north shore to inspect the bell mount with Finn, then head east to Valenhold Haven!'
+    },
+    stages: [
+      {
+        id: 'speak_finn_bell',
+        journalEntry: 'Old Barnaby noticed violet scorch marks on Mirrorlake’s snapped Fog-Bell. I should check the bell mount with Dockhand Finn inside Barnaby’s Boathouse.',
+        objectiveLabel: 'Speak with Dockhand Finn inside Barnaby’s Boathouse',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_finn_boathouse',
+          buttonLabel: '[Story] Inspect the violet scorch marks on the Fog-Bell',
+          npcReply: 'Cold to the touch, like lightning that froze! And a soft-spoken stranger in a pale cloak was sketching the pier right before the storm hit. Take this rubbing straight to Lyra the Gatekeeper in Valenhold Haven!'
+        }
+      },
+      {
+        id: 'visit_valenhold_plaza',
+        journalEntry: 'Finn gave me a charcoal rubbing of the violet scorch marks and mentioned a pale-cloaked stranger. I should travel east into Valenhold Haven.',
+        objectiveLabel: 'Travel east to Valenhold Haven',
+        objective: { kind: 'visit_zone', zoneId: 'valenhold', zoneName: 'Valenhold Haven' }
+      },
+      {
+        id: 'report_lyra_scorch',
+        journalEntry: 'I reached Valenhold Haven! I should show Finn’s violet scorch rubbing to Lyra the Gatekeeper in the plaza.',
+        objectiveLabel: 'Report to Lyra the Gatekeeper in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Story] Show Lyra the violet scorch rubbing from Mirrorlake',
+          npcReply: 'Violet squalls off Aunt Lyra’s reef on Starfall, and now violet scorch marks on Mirrorlake’s Fog-Bell? That is no ordinary weather. Visit Archivist Aldous in our Grand Library—he is restoring the First Charter right now!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 180,
+      xp: 420,
+      skillXp: { fishing: 100 },
+      items: [
+        { templateId: 'health_potion', quantity: 3 },
+        { templateId: 'mana_potion', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 420 Hero XP', '+100 Fishing XP', '3× Crimson Potion & 3× Sapphire Potion', '180 Gold']
+    },
+    completionSummary: 'You linked Starfall’s violet squall to Mirrorlake’s scorched Fog-Bell and alerted Lyra the Gatekeeper in Valenhold!'
+  },
+
+  quest_e1_ch2_first_charter: {
+    id: 'quest_e1_ch2_first_charter',
+    order: 1.2,
+    name: 'Heartland Ch. 2: The Pale Cartographer',
+    category: 'story',
+    difficulty: 'novice',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_librarian',
+    startNpcName: 'Archivist Aldous (Grand Librarian)',
+    startZoneId: 'valenhold_library',
+    startLocationHint: 'Valenhold Grand Library',
+    startHint: 'Speak with Archivist Aldous inside Valenhold Grand Library (Lv. 3+).',
+    shortSummary:
+      'Meet the polite visiting scholar Vesper inside Valenhold Grand Library, clear storm-felled timber off the First Guild boundary cairn in Whisperwood Grove, and uncover the secret of the Starloom.',
+    requirements: { minLevel: 3 },
+    acceptDialogue: {
+      greeting:
+        'Lyra sent word about those violet scorch marks! I was just cross-referencing Valenhold’s First Charter with a remarkably polite visiting scholar—Vesper, over in the western alcove. Chat with Vesper first, then hike up to Whisperwood Grove to clear storm-fallen branches off our First Guild boundary cairn.',
+      acceptLabel: 'Accept: Heartland Ch. 2 — The Pale Cartographer',
+      acceptedReply: 'Say hello to Vesper by the western reading tables first, then head north to Whisperwood Grove!'
+    },
+    stages: [
+      {
+        id: 'meet_vesper_stacks',
+        journalEntry: 'Archivist Aldous introduced me to Vesper, a traveling cartographer studying First Guild maps in Valenhold Grand Library.',
+        objectiveLabel: 'Speak with Vesper, the Pale Cartographer in Valenhold Grand Library',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vesper_cartographer',
+          buttonLabel: '[Story] Ask Vesper about the First Guild maps & Starloom',
+          npcReply: 'How delightful to meet a field explorer! The First Guilds anchored all of Lutik with seven tuning-pins—from Mirrorlake’s bells to the Fractured Belfry. Check the cairn in Whisperwood Grove, and do let me know if Briarwood’s old chapel hums at dusk.'
+        }
+      },
+      {
+        id: 'scout_whisperwood_arch',
+        journalEntry: 'Vesper told me about the First Guilds’ Seven Anchor-Pins. I should head north to Whisperwood Grove to check the boundary cairn.',
+        objectiveLabel: 'Visit Whisperwood Grove',
+        objective: { kind: 'visit_zone', zoneId: 'whisperwood', zoneName: 'Whisperwood Grove' }
+      },
+      {
+        id: 'gather_whisperwood_logs',
+        journalEntry: 'Storm-broken timber covers the old First Guild cairn in Whisperwood Grove. I should chop 4 trees in the grove to clear the leyline marker.',
+        objectiveLabel: 'Chop 4 trees in Whisperwood Grove',
+        objective: { kind: 'chop_tree', zoneId: 'whisperwood', count: 4, targetName: 'Whisperwood Trees' }
+      },
+      {
+        id: 'report_aldous_charter',
+        journalEntry: 'The First Guild cairn beneath Whisperwood is etched with seven anchor symbols—the Starloom! I should report back to Archivist Aldous.',
+        objectiveLabel: 'Return to Archivist Aldous in Valenhold Grand Library',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_librarian',
+          buttonLabel: '[Story] Report the Seven Anchor carvings beneath Whisperwood',
+          npcReply: 'Seven Anchor-Pins stitched across the continent—the Starloom isn’t myth after all! Someone is testing the Heartland’s first pin. Temper good steel with Orin and watch Briarwood Thicket closely!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 280,
+      xp: 720,
+      skillXp: { woodcutting: 150 },
+      items: [{ templateId: 'starlight_stone', quantity: 2 }],
+      summaryLines: ['2 Quest Points & 720 Hero XP', '+150 Woodcutting XP', '2× Starlight Stone & 280 Gold']
+    },
+    completionSummary: 'You met Vesper, cleared the Whisperwood First Guild cairn, and uncovered the ancient lore of the Starloom!'
+  },
+
+  quest_e1_ch4_briar_reckoning: {
+    id: 'quest_e1_ch4_briar_reckoning',
+    order: 3.35,
+    name: 'Heartland Ch. 4: Whispers in the Violet Mist',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_herbalist_maren',
+    startNpcName: 'Herbalist Maren',
+    startZoneId: 'valenhold_sanctuary',
+    startLocationHint: 'Valenhold Sanctuary Apothecary',
+    startHint: 'Speak with Herbalist Maren inside Valenhold Sanctuary Apothecary (Lv. 9+).',
+    shortSummary:
+      'Forage fresh herbs for Maren’s consecrated ward lantern, carry it to Ranger Kaelen in Briarwood Thicket, clear the mist-maddened spiders, and uncover a violet-wax survey seal.',
+    requirements: { minLevel: 9 },
+    acceptDialogue: {
+      greeting:
+        'A cold violet mist is seeping out of Briarwood’s old Ruined Chapel, driving the thicket wildlife into a frenzy! Forage 3 wild herbs so I can charge a ward lantern, carry it east to Ranger Kaelen, and help him find out who disturbed the chapel.',
+      acceptLabel: 'Accept: Heartland Ch. 4 — Whispers in the Violet Mist',
+      acceptedReply: 'Gather 3 wild herbs anywhere in the Heartland, then carry my ward lantern straight to Ranger Kaelen in Briarwood Thicket!'
+    },
+    stages: [
+      {
+        id: 'gather_briar_sunleaf',
+        journalEntry: 'Herbalist Maren needs 3 freshly foraged wild herbs to charge her consecrated Briarwood ward lantern.',
+        objectiveLabel: 'Forage 3 Wild Herb Patches anywhere in the Heartland',
+        objective: { kind: 'gather_herb', count: 3, targetName: 'Wild Herbs' }
+      },
+      {
+        id: 'brief_kaelen_briar',
+        journalEntry: 'The herbs are packed! I should carry Herbalist Maren’s ward lantern to Ranger Kaelen in Briarwood Thicket.',
+        objectiveLabel: 'Deliver Maren’s Ward Lantern to Ranger Kaelen in Briarwood Thicket',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_ranger_kaelen',
+          buttonLabel: '[Story] Deliver Maren’s Briarwood Ward Lantern',
+          npcReply: 'Bless Maren—this lantern cuts right through the chill! Just before dusk I spotted a polite traveler in a pale starlight cloak leaving the Ruined Chapel. Help thin 6 Briar Spiders crowding the chapel trail so we can search what they dropped!'
+        }
+      },
+      {
+        id: 'cull_briar_spiders',
+        journalEntry: 'Ranger Kaelen saw a pale-cloaked stranger near the Ruined Chapel! I need to clear 6 Briar Spiders along the thicket trail.',
+        objectiveLabel: 'Defeat 6 Briar Spiders in Briarwood Thicket',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'briar_spider', count: 6, targetName: 'Briar Spiders' }
+      },
+      {
+        id: 'report_kaelen_seal',
+        journalEntry: 'The chapel trail is clear and I spotted a wax survey seal stamped with a fractured bell! I should show it to Ranger Kaelen.',
+        objectiveLabel: 'Report back to Ranger Kaelen in Briarwood Thicket',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_ranger_kaelen',
+          buttonLabel: '[Story] Show Kaelen the Violet-Wax Survey Seal',
+          npcReply: 'A violet-wax bell seal—same crest as the scholar visiting Valenhold’s Library?! Somebody deliberately woke Briarwood’s mist. Earn your 1st Job promotion and warn Warden Sylvi in Blightwood Glade—the earth is trembling north toward Ironpeak!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 440,
+      xp: 1320,
+      skillXp: { herblore: 180 },
+      items: [
+        { templateId: 'elixir_might', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 2 }
+      ],
+      summaryLines: ['2 Quest Points & 1,320 Hero XP', '+180 Herblore XP', '2× Elixir of Might, 2× Starlight Stone & 440 Gold']
+    },
+    completionSummary: 'You traced the pale-cloaked stranger’s violet-wax seal in Briarwood Thicket and linked the chapel mist to Valenhold’s mysterious cartographer!'
+  },
+
+  quest_e1_ch5_blighted_root: {
+    id: 'quest_e1_ch5_blighted_root',
+    order: 3.38,
+    name: 'Heartland Ch. 5: Roots of the Tremor',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_warden_sylvi',
+    startNpcName: 'Warden Sylvi',
+    startZoneId: 'blightwood_glade',
+    startLocationHint: 'Blightwood Glade — Elderwood Overlook',
+    startHint: 'Speak with Warden Sylvi in Blightwood Glade (Lv. 13+).',
+    shortSummary:
+      'Trace the Heartland’s subterranean violet pulse across Ironpeak Deep Shafts and Blightwood Glade, gather resonance-charged ore, and uncover Anchor #1: the Fractured Belfry.',
+    requirements: { minLevel: 13 },
+    acceptDialogue: {
+      greeting:
+        'Ranger Kaelen’s courier wasn’t exaggerating—the violet pulse running beneath these elderwoods is rattling stone all the way into Ironpeak Deep Shafts! Scout the Deep Shafts, calm 6 tremor-maddened Moss Trolls here in Blightwood, and mine 4 ore veins so we can triangulate the epicenter.',
+      acceptLabel: 'Accept: Heartland Ch. 5 — Roots of the Tremor',
+      acceptedReply: 'Check Ironpeak Deep Shafts, mine 4 ore veins, and quell 6 Moss Trolls in Blightwood Glade!'
+    },
+    stages: [
+      {
+        id: 'delve_ironpeak_depths',
+        journalEntry: 'Warden Sylvi asked me to trace the subterranean ley-tremor into Ironpeak Deep Shafts.',
+        objectiveLabel: 'Scout Ironpeak Deep Shafts',
+        objective: { kind: 'visit_zone', zoneId: 'ironpeak_depths', zoneName: 'Ironpeak Deep Shafts' }
+      },
+      {
+        id: 'mine_depths_ore',
+        journalEntry: 'The stone in Ironpeak hums with faint violet static! I should mine 4 ore veins to collect resonance samples for Warden Sylvi.',
+        objectiveLabel: 'Mine 4 Ore Veins (Ironpeak, Deep Shafts, or Sunbrook)',
+        objective: { kind: 'mine_ore', count: 4, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'slay_moss_trolls',
+        journalEntry: 'I have the resonance samples. Next, I must calm 6 Moss Trolls driven berserk by the tremor in Blightwood Glade.',
+        objectiveLabel: 'Defeat 6 Moss Trolls in Blightwood Glade',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'moss_troll', count: 6, targetName: 'Moss Trolls' }
+      },
+      {
+        id: 'report_sylvi_belfry_key',
+        journalEntry: 'The tremor radiates directly from the old clocktower Anchor! I should report back to Warden Sylvi in Blightwood Glade.',
+        objectiveLabel: 'Return to Warden Sylvi in Blightwood Glade',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_sylvi',
+          buttonLabel: '[Story] Deliver the resonance readings to Warden Sylvi',
+          npcReply: 'Just as Archivist Aldous feared—every ley-line points straight into Anchor #1: the Fractured Belfry! Hurry back to Lyra the Gatekeeper in Valenhold for Echoes of the Belfry and quiet Horologium before the whole valley splits!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 600,
+      xp: 1900,
+      skillXp: { mining: 220 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 1,900 Hero XP', '+220 Mining XP', '3× Starlight Stone, 1× Warding Charm & 600 Gold']
+    },
+    completionSummary: 'You triangulated the Heartland tremor to Anchor #1—the Fractured Belfry—setting the stage for the Era 1 climax!'
+  },
+
+  quest_e1_ch7_road_south: {
+    id: 'quest_e1_ch7_road_south',
+    order: 3.42,
+    name: 'Heartland Ch. 7: The Vanished Cartographer',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Heartland Valleys • Era 1 Finale',
+    questPoints: 3,
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Central Plaza',
+    startHint: 'Speak with Lyra the Gatekeeper in Valenhold Haven at Lv. 18+ to conclude Era 1 and launch into Era 2.',
+    shortSummary:
+      'After steadying the Heartland against the violet tremor, confront Vesper inside Valenhold Grand Library—only to uncover a farewell cipher and a cracked Crypt Seal leading south into Era 2.',
+    requirements: { minLevel: 18 },
+    acceptDialogue: {
+      greeting:
+        'The Heartland’s ley-lines finally breathe easy again, champion—yet Kaelen’s wax seal still points straight to our polite visitor in the Grand Library. Go check on Archivist Aldous at once and see what Vesper has to say for himself!',
+      acceptLabel: 'Accept: Heartland Ch. 7 — The Vanished Cartographer',
+      acceptedReply: 'Hurry inside Valenhold Grand Library and speak with Archivist Aldous!'
+    },
+    stages: [
+      {
+        id: 'confront_aldous_vesper',
+        journalEntry: 'Lyra sent me to Valenhold Grand Library to confront Vesper about the violet-wax seal and the Belfry tremor.',
+        objectiveLabel: 'Speak with Archivist Aldous inside Valenhold Grand Library',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_librarian',
+          buttonLabel: '[Story] Ask Aldous where Vesper went',
+          npcReply: 'Gone before dawn! Vesper left only a neat thank-you card—and accidentally dropped this cracked Crypt Seal from the southern catacombs. He copied the map of Anchor #2! Warn Vex the Slayer Master outside right away!'
+        }
+      },
+      {
+        id: 'warn_vex_south',
+        journalEntry: 'Vesper vanished south with the First Charter’s map of Anchor #2! I must warn Vex the Slayer Master in Valenhold Haven.',
+        objectiveLabel: 'Warn Vex the Slayer Master in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slayer',
+          buttonLabel: '[Story] Show Vex the cracked southern Crypt Seal',
+          npcReply: 'That explains why Ironfang raiders suddenly flooded Goblin Outpost and why the Sunken Catacombs are crawling with bone-wraiths! Marshal Vance just raised Frontier Bastion east of the Outpost. Report back to Lyra—Era 2 is calling!'
+        }
+      },
+      {
+        id: 'finish_lyra_era1',
+        journalEntry: 'Vex confirmed the southern frontier is boiling over. I should report back to Lyra the Gatekeeper to claim my Heartland Steward honors.',
+        objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Story] Report Vesper’s flight south into Era 2',
+          npcReply: 'So Vesper—the Stitch-Breaker—is hunting every Anchor-Pin of the Starloom! You have defended the Heartland with distinction, Steward. March south past Briarwood into Goblin Outpost and Frontier Bastion, and stop whatever Vesper has woken in Era 2!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 900,
+      xp: 2650,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 2,650 Hero XP', '4× Starlight Stone & 1× Warding Charm', '900 Gold & Era 2 Frontier Handoff']
+    },
+    completionSummary: 'You unmasked Vesper’s trail south to Anchor #2 and completed the Era 1 Heartland Saga—onward to Frontier & Crypts!'
   }
 };
 
@@ -6101,7 +7431,20 @@ export function getQuestRegionLabel(quest: Pick<QuestDefinition, 'regionLabel' |
   if (z === 'frostpeak_summit' || z === 'glacier_ridge' || minLv >= 80) return 'Frostpeak Reaches • Era 5';
   if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || minLv >= 55) return 'Sunscorched Desert • Era 4';
   if (z === 'ruins' || z === 'ashen_citadel' || minLv >= 38) return 'Ashen Borderlands • Era 3';
-  if (z === 'goblin_outpost' || z === 'sunken_catacombs' || minLv >= 20) return 'Frontier & Crypts • Era 2';
+  if (
+    z === 'goblin_outpost' ||
+    z === 'frontier_outpost' ||
+    z === 'frontier_outpost_barracks' ||
+    z === 'frontier_outpost_smithy' ||
+    z === 'frontier_outpost_tavern' ||
+    z === 'ironfang_timberlands' ||
+    z === 'bonechill_barrows' ||
+    z === 'ironfang_fortress' ||
+    z === 'sunken_catacombs' ||
+    minLv >= 20
+  ) {
+    return 'Frontier & Crypts • Era 2';
+  }
   return 'Heartland Valleys • Era 1';
 }
 

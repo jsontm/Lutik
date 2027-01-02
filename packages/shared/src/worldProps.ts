@@ -1364,6 +1364,101 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'rock', x: 23.2, y: 16.2 }
   ],
 
+  frontier_outpost: [
+    // Fortified Era 2 garrison plaza torches, banners, benches & supply racks
+    { kind: 'brazier', x: 6.0, y: 10.0 },
+    { kind: 'brazier', x: 6.0, y: 14.0 },
+    { kind: 'brazier', x: 29.0, y: 10.0 },
+    { kind: 'brazier', x: 29.0, y: 14.0 },
+    { kind: 'shield_banner', x: 11.0, y: 6.0 },
+    { kind: 'shield_banner', x: 14.0, y: 6.0 },
+    { kind: 'shield_banner', x: 20.0, y: 6.0 },
+    { kind: 'shield_banner', x: 23.0, y: 6.0 },
+    { kind: 'supply_crates', x: 24.0, y: 16.0 },
+    { kind: 'weapon_rack', x: 27.0, y: 16.0 },
+    { kind: 'town_bench', x: 14.0, y: 15.0 },
+    { kind: 'town_bench', x: 21.0, y: 15.0 },
+    { kind: 'flowers_gold', x: 8.0, y: 18.0, groundLayer: true },
+    { kind: 'flowers_blue', x: 26.0, y: 18.0, groundLayer: true }
+  ],
+
+  ironfang_timberlands: [
+    // Tracker Halen's timberlands camp, felled logs, stumps & rocky river outcrops
+    { kind: 'brazier', x: 14.0, y: 3.0 },
+    { kind: 'brazier', x: 22.0, y: 3.0 },
+    { kind: 'hunter_tent', x: 12.0, y: 3.0 },
+    { kind: 'supply_crates', x: 14.0, y: 6.0 },
+    { kind: 'stump', x: 8.0, y: 6.0 },
+    { kind: 'stump', x: 16.0, y: 10.0 },
+    { kind: 'fallen_log', x: 6.0, y: 12.0 },
+    { kind: 'rock', x: 24.0, y: 19.0 },
+    { kind: 'rock', x: 34.0, y: 23.0 },
+    { kind: 'fern', x: 10.0, y: 12.0, groundLayer: true },
+    { kind: 'fern', x: 22.0, y: 16.0, groundLayer: true }
+  ],
+
+  bonechill_barrows: [
+    // Misty tomb lanterns, crumbling barrow pillars & central necromantic sigil
+    { kind: 'brazier', x: 15.0, y: 6.0 },
+    { kind: 'brazier', x: 20.0, y: 6.0 },
+    { kind: 'brazier', x: 15.0, y: 16.0 },
+    { kind: 'brazier', x: 20.0, y: 16.0 },
+    { kind: 'ruin_pillar', x: 7.0, y: 4.0 },
+    { kind: 'ruin_pillar', x: 28.0, y: 4.0 },
+    { kind: 'ruin_pillar', x: 7.0, y: 20.0 },
+    { kind: 'ruin_pillar', x: 28.0, y: 20.0 },
+    { kind: 'rock', x: 5.0, y: 9.0 },
+    { kind: 'rock', x: 30.0, y: 9.0 },
+    { kind: 'arcane_circle', x: 17.5, y: 11.5, groundLayer: true }
+  ],
+
+  ironfang_fortress: [
+    // Warlord Krag's fortified siege yard braziers, banners & arena circle
+    { kind: 'brazier', x: 14.0, y: 7.0 },
+    { kind: 'brazier', x: 24.0, y: 7.0 },
+    { kind: 'brazier', x: 14.0, y: 19.0 },
+    { kind: 'brazier', x: 24.0, y: 19.0 },
+    { kind: 'shield_banner', x: 16.0, y: 7.0 },
+    { kind: 'shield_banner', x: 22.0, y: 7.0 },
+    { kind: 'weapon_rack', x: 9.0, y: 4.0 },
+    { kind: 'supply_crates', x: 25.0, y: 4.0 },
+    { kind: 'rock', x: 5.0, y: 13.0 },
+    { kind: 'rock', x: 32.0, y: 16.0 },
+    { kind: 'arcane_circle', x: 19.0, y: 13.0, groundLayer: true }
+  ],
+
+  frontier_outpost_barracks: [
+    { kind: 'vault_door', x: 5.0, y: 1.0 },
+    { kind: 'coin_chest', x: 2.5, y: 3.0 },
+    { kind: 'gold_bullion_stack', x: 3.5, y: 3.0 },
+    { kind: 'war_table', x: 13.0, y: 4.0 },
+    { kind: 'shield_banner', x: 15.0, y: 2.5 },
+    { kind: 'weapon_rack', x: 2.5, y: 8.0 },
+    { kind: 'knight_armor_stand', x: 14.5, y: 8.0 },
+    { kind: 'brazier', x: 6.0, y: 9.0 },
+    { kind: 'brazier', x: 11.0, y: 9.0 }
+  ],
+
+  frontier_outpost_smithy: [
+    { kind: 'smith_tool_rack', x: 2.5, y: 3.0 },
+    { kind: 'ingot_stack', x: 14.5, y: 3.5 },
+    { kind: 'coal_bin', x: 14.5, y: 5.5 },
+    { kind: 'quench_trough', x: 14.5, y: 8.0 },
+    { kind: 'weapon_rack', x: 2.5, y: 8.5 },
+    { kind: 'brazier', x: 6.0, y: 9.5 },
+    { kind: 'brazier', x: 11.0, y: 9.5 }
+  ],
+
+  frontier_outpost_tavern: [
+    { kind: 'shop_display_rack', x: 2.5, y: 3.0 },
+    { kind: 'ale_keg_rack', x: 14.5, y: 3.0 },
+    { kind: 'banquet_table', x: 4.0, y: 8.5 },
+    { kind: 'banquet_table', x: 12.5, y: 8.5 },
+    { kind: 'supply_crates', x: 2.5, y: 10.5 },
+    { kind: 'brazier', x: 6.5, y: 10.5 },
+    { kind: 'brazier', x: 10.5, y: 10.5 }
+  ],
+
   ruins: [
     // Shattered Citadel vanguard staging camp + volcanic obsidian gateway arch framing the 4-tile stone causeway
     { kind: 'obsidian_gate_arch', x: 11.5, y: 6.4, spanTiles: 4.0 },

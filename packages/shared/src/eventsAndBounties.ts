@@ -144,6 +144,32 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusCallout: 'CRYPT ECLIPSE!'
   },
   {
+    id: 'ironfang_warfront_surge',
+    name: 'Ironfang Warfront Surge',
+    icon: '🪓',
+    description: 'Ironfang war-horns echo through Ironfang Fortress: +50% Combat XP & +35% Gold/Drop Luck from Fortress foes!',
+    zoneId: 'ironfang_fortress',
+    zoneName: 'Ironfang Fortress',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#fb7185',
+    bonusCallout: 'IRONFANG SURGE!'
+  },
+  {
+    id: 'timberland_iron_boom',
+    name: 'Timberland Harvest Surge',
+    icon: '🌲',
+    description: 'Rich heartwood rings across Ironfang Timberlands: +100% Woodcutting XP & bonus Willow/Elderwood logs!',
+    zoneId: 'ironfang_timberlands',
+    zoneName: 'Ironfang Timberlands',
+    skill: 'woodcutting',
+    bonusXpPct: 100,
+    doubleYieldChance: 0.65,
+    accentColor: '#4ade80',
+    bonusCallout: 'TIMBER BOOM!'
+  },
+  {
     id: 'ashen_warfront_surge',
     name: 'Ashen Warfront Surge',
     icon: '🔥',

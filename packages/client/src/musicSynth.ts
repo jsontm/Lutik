@@ -32,7 +32,11 @@ export type MusicTrackId =
   | 'frostpeak'
   | 'dungeon'
   | 'sunken_sanctum'
-  | 'rift';
+  | 'rift'
+  | 'frontier_bastion'
+  | 'warfront'
+  | 'world_boss'
+  | 'tavern';
 
 export interface MusicTrackMeta {
   id: MusicTrackId;
@@ -255,6 +259,7 @@ export interface OrchestralMasterGraph {
   hallWetGain: GainNode;
   delayWetGain: GainNode;
   warmFilter: BiquadFilterNode;
+  duckGain: GainNode;
   masterGain: GainNode;
   setDelayTime: (delaySec: number, now: number) => void;
 }
@@ -502,11 +507,15 @@ export class OrchestralSynth {
       }
     }
 
+    const duckGain = ctx.createGain();
+    duckGain.gain.value = 1.0;
+
     dryMix.connect(subClean);
     subClean.connect(warmShelf);
     warmShelf.connect(warmFilter);
     warmFilter.connect(comp);
-    comp.connect(masterGain);
+    comp.connect(duckGain);
+    duckGain.connect(masterGain);
     masterGain.connect(ctx.destination);
 
     const setDelayTime = (delaySec: number, now: number): void => {
@@ -529,6 +538,7 @@ export class OrchestralSynth {
       hallWetGain,
       delayWetGain,
       warmFilter,
+      duckGain,
       masterGain,
       setDelayTime
     };

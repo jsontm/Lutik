@@ -53,6 +53,12 @@ Parameters:
     Default: ''
     Description: Optional extra comma-separated moderator account emails (in addition to built-in realm moderators).
 
+  MaxLiveEra:
+    Type: String
+    Default: '10'
+    AllowedValues: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+    Description: Highest live Era region unlocked on this realm (default 10 = all regions open; never caps character or skill levels).
+
   EcsDesiredCount:
     Type: Number
     Default: 0
@@ -350,6 +356,8 @@ Resources:
               Value: !Ref SkillXpMultiplier
             - Name: LUTIK_MODERATOR_EMAILS
               Value: !Ref ModeratorEmails
+            - Name: LUTIK_MAX_LIVE_ERA
+              Value: !Ref MaxLiveEra
           Secrets:
             - Name: DATABASE_URL
               ValueFrom: !Sub '${LutikAppSecrets}:DATABASE_URL::'

@@ -123,10 +123,18 @@ export const STARFALL_HARBOR_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_thatch', x: 19, y: 16, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
+export const FRONTIER_OUTPOST_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'fortress_knight', x: 6, y: 4, w: 4, h: 2 },
+  { kind: 'cottage_forge', x: 16, y: 4, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_shop', x: 25, y: 4, w: 3, h: 2, hasChimneySmoke: true }
+];
+
 export function getZoneBuildings(zoneId: string): WorldBuildingPlacement[] {
   switch (zoneId) {
     case 'valenhold':
       return VALENHOLD_BUILDINGS;
+    case 'frontier_outpost':
+      return FRONTIER_OUTPOST_BUILDINGS;
     case 'mirrorlake':
       return MIRRORLAKE_BUILDINGS;
     case 'meadows':

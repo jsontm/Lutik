@@ -2752,6 +2752,12 @@ button {
   outline-offset: 1px;
 }
 
+.music-jukebox-controls .is-boss-preview-active {
+  background: rgba(185, 28, 28, 0.85);
+  border-color: #fca5a5;
+  color: #fff7ed;
+}
+
 .char-core-strip {
   display: flex;
   flex-direction: column;
@@ -26723,10 +26729,10 @@ body.keyboard-open .rpg-window {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #bae6fd;
-  background: linear-gradient(180deg, rgba(14, 116, 144, 0.55) 0%, rgba(12, 74, 110, 0.72) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.62);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.2);
+  color: #fef08a;
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.68) 0%, rgba(113, 63, 18, 0.82) 100%);
+  border: 1px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.22);
 }
 
 .hud-fast-xp-pill {
@@ -26746,8 +26752,8 @@ body.keyboard-open .rpg-window {
 }
 
 .settings-mod-card {
-  border-color: rgba(56, 189, 248, 0.48) !important;
-  background: linear-gradient(180deg, rgba(12, 54, 82, 0.42) 0%, rgba(18, 22, 28, 0.72) 100%) !important;
+  border-color: rgba(250, 204, 21, 0.48) !important;
+  background: linear-gradient(180deg, rgba(113, 63, 18, 0.36) 0%, rgba(18, 22, 28, 0.72) 100%) !important;
 }
 
 .settings-mod-header {
@@ -26759,7 +26765,7 @@ body.keyboard-open .rpg-window {
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #7dd3fc;
+  color: #fde047;
 }
 
 .settings-mod-rate-pill {

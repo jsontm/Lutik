@@ -2055,7 +2055,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Hah! Pull up a stool, {playerName}! I'm Chef Garrick—master of the Adventurers' Hall hearth. Half the stories in Heartland start over a hot bowl of boar stew right at these banquet tables.",
+        text: "Hah! Pull up a stool, {playerName}! I'm Chef Aldric—master of the Adventurers' Hall hearth. Half the stories in Heartland start over a hot bowl of boar stew right at these banquet tables.",
         replies: [
           {
             id: 'garrick_intro_kitchen',
@@ -2083,6 +2083,442 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             label: 'Any recipe tips for hardy dungeon rations?',
             playerLine: "What keeps a fighter on their feet longest in a boss fight?",
             npcReaction: "Roast Wild Boar Haunch and grilled Mirrorlake catches! Pair hearty food with Herbalist Maren's buff potions and you'll outlast anything in the woods."
+          }
+        ]
+      }
+    ]
+  },
+
+  // === Era 2: Frontier Bastion, Timberlands, Bonechill Barrows & Ironfang Fortress NPCs ===
+  npc_frontier_banker: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Welcome to Frontier Bastion's Garrison Vault, {playerName}! I'm Vaultkeeper Holt. Every iron chest here links straight to Valenhold's Royal Bank ledger—deposit your Mithril, Boss Cores, and spare sets without marching back north!",
+        replies: [
+          {
+            id: 'holt_intro_vault',
+            label: 'Is my Valenhold bank shared right here?',
+            playerLine: "Glad to meet you, Holt—does this vault connect directly to my Royal Bank stash?",
+            npcReaction: "Every single slot, down to the last copper! Stash heavy Ironfang loot between runs so your bag stays light for Barrows and Fortress drops."
+          },
+          {
+            id: 'holt_intro_fortress',
+            label: "How's the garrison holding up out here?",
+            playerLine: "Frontier Bastion looks sturdy—how close are Warlord Krag's raiders?",
+            npcReaction: "Close enough that we bolt the doors at dusk! Speak with Marshal Vance right beside me if you want frontline work."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Your ledger is balanced and your chests are locked tight, {playerName}. Keep those Warlord Cores safe until Kora fires the Field Foundry!",
+        replies: [
+          {
+            id: 'holt_chat_open',
+            label: 'Thanks, Holt—back to the front!',
+            playerLine: "Good knowing my loot is safe out on the frontier.",
+            npcReaction: "Anytime, {classTitle}. Come back with full sacks!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_marshal_vance: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "At ease, {playerName}—and welcome to Frontier Bastion! I'm Marshal Vance, commander of the Era 2 garrison. Between Warlord Krag's Ironfang Fortress to the southwest and the restless Bonechill Barrows, a seasoned {classTitle} is worth ten platoons.",
+        replies: [
+          {
+            id: 'vance_intro_warfront',
+            label: 'Give me the tactical picture across the Frontier.',
+            playerLine: "What are the biggest threats pressing Frontier Bastion right now, Marshal?",
+            npcReaction: "Ironfang logging gangs control the Timberlands south of here, Siegebreakers guard Ironfang Fortress to the southwest, and undead spill out of Bonechill Barrows and Sunken Catacombs."
+          },
+          {
+            id: 'vance_intro_ready',
+            label: "I'm ready to push Warlord Krag back.",
+            playerLine: "Point me toward the hardest fight on this line, Marshal Vance.",
+            npcReaction: "That's the spirit Valenhold needs! Check our Foundry and Mess Hall outside, rally Sergeant Torv for the Ironfang Warfront PQ, and take my garrison orders whenever you're ready."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Our watchtowers report heavy horn-blasts from Ironfang Fortress, {playerName}. Keep your blades keen and check Goblin Outpost's Bounty Board for daily warrants.",
+        replies: [
+          {
+            id: 'vance_chat_boss',
+            label: 'When does Warlord Krag appear?',
+            playerLine: "Where should I watch for Warlord Krag, Ironfang Sovereign?",
+            npcReaction: "Right in the central Siege Yard of Ironfang Fortress! When the realm-wide warning rings out, rally every hero you can—his Ironfang Core forges pinnacle Era 2 Masterworks."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_frontier_smith: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "*CLANG!* Mind the sparks, {playerName}! I'm Forgemaster Kora—Orin's top apprentice, sent south to run Frontier Bastion's Tier 3 Field Foundry. Smelt Mithril, forge Warlord or Phylactery Masterworks, or temper your gear up to +10 right here!",
+        replies: [
+          {
+            id: 'kora_intro_tier3',
+            label: 'Can this Field Foundry craft Boss-Core Masterworks?',
+            playerLine: "Does your Field Foundry handle Tier 3 Mithril and Boss-Core Masterworks?",
+            npcReaction: "You bet your boots! Bring a Warlord Ironfang Core or Archlich Phylactery Core plus Mithril Bars and Elderwood Logs, and we'll quench a Lv.36–38 Masterwork on the spot!"
+          },
+          {
+            id: 'kora_intro_artisan',
+            label: 'What about skilling gear for the Timberlands?',
+            playerLine: "Any forge patterns suited for Era 2 miners and woodcutters?",
+            npcReaction: "Aye—our Frontier Artisan 3-piece skilling set! Iron Bars, Willow Logs, and Timberwolf Pelts will speed up every swing of your pick and axe."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Bellows are roaring and the quench trough is cold, {playerName}. Bring me Mithril from Bonechill Barrows or Ironfang Fortress anytime!",
+        replies: [
+          {
+            id: 'kora_chat_tips',
+            label: 'Any tip for enhancing Era 2 gear?',
+            playerLine: "When should I slot a Warding Charm at your anvil?",
+            npcReaction: "Always pack a Warding Charm once you push past +5! And never sell a Warlord Ironfang Core—that's pure Era 2 Masterwork gold."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_frontier_merchant: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Step inside The Iron Mug, {playerName}! I'm Quartermaster Bren—I run Frontier Bastion's supply counter and our Tier 2 Mess Kitchen. Stock up on potions and arrows, or grill fresh Timberland fish over the brick oven beside me!",
+        replies: [
+          {
+            id: 'bren_intro_shop',
+            label: 'What supplies should I pack for the Barrows?',
+            playerLine: "Good to meet you, Bren—what sells fastest to heroes heading into Bonechill Barrows?",
+            npcReaction: "Purity Cleanse Draughts and hot cooked meals! Bonechill Wraiths chill you to the marrow, and Hex-Shamans love venom bolts."
+          },
+          {
+            id: 'bren_intro_kitchen',
+            label: 'Can I cook my own Timberlands catches here?',
+            playerLine: "Mind if I use your Mess Hall brick kitchen after fishing the river?",
+            npcReaction: "Fire it right up! A Tier 2 kitchen keeps your burns low and your cooking XP climbing."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Stew pot's bubbling and the shelves are stocked, {playerName}. Sell off your spare loot here so you can stay out on the frontier!",
+        replies: [
+          {
+            id: 'bren_chat_river',
+            label: 'Where is the best fishing spot nearby?',
+            playerLine: "Where do your scouts pull the biggest fish out here?",
+            npcReaction: "Head south into Ironfang Timberlands and follow the eastern river—great Fly Rod trout eddies up north and Spear rapid shoals further south!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_frontier_healer: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Peace be with you, {playerName}. I'm Sister Lydia, keeper of Frontier Bastion's fountain shrine. Whenever hex-venom or barrow frost weighs on your shoulders, return here and I will restore your spirit.",
+        replies: [
+          {
+            id: 'lydia_intro_heal',
+            label: 'Thank you, Sister Lydia—the Frontier hits hard.',
+            playerLine: "It's a relief having a healer right on the frontier line.",
+            npcReaction: "Sister Elara taught me well back in Valenhold! Rest by this fountain as often as you need, and let me know if you can help cleanse the Hex-Totems in the Timberlands."
+          },
+          {
+            id: 'lydia_intro_barrows',
+            label: 'What is stirring inside Bonechill Barrows?',
+            playerLine: "Can you sense what's waking the dead southwest of here?",
+            npcReaction: "Dark necromancy leaking out of Sunken Catacombs. Gravewarden Orla holds the northern barrow cairns—she would gladly welcome a brave {classTitle}."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "May the Bastion waters mend every wound, {playerName}. Carry Emberroot salves before venturing deep into Bonechill Barrows.",
+        replies: [
+          {
+            id: 'lydia_chat_blessing',
+            label: 'Keep the shrine lit for us, Sister.',
+            playerLine: "I'll check back in after my next patrol.",
+            npcReaction: "Walk safely in the light, {playerName}."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_frontier_pq_guide: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Ha! Just the hero I was hoping to spot, {playerName}! I'm Sergeant Torv, Frontier Bastion's Party Quest steward. Ready to storm the 6-chamber Ironfang Warfront PQ—or challenge the Abyssal Archlich inside Sunken Sanctum?",
+        replies: [
+          {
+            id: 'torv_intro_warfront',
+            label: 'Tell me about the Ironfang Warfront PQ!',
+            playerLine: "What awaits inside the 6 chambers of the Ironfang Warfront PQ?",
+            npcReaction: "Breach the Outer Barricade, raid Munitions Crates, shatter Twin Shield Pylons to topple Siege-Captain Grak, silence 3 War-Beacons, vanquish Overlord Vragh, and raid a 45-second Spoils Vault!"
+          },
+          {
+            id: 'torv_intro_solo',
+            label: 'Can I run Ironfang Warfront solo or with friends?',
+            playerLine: "Do I need a full 4-player squad to enter Ironfang Warfront?",
+            npcReaction: "Solo or 1–4 players—monster health scales cleanly to your squad! Plus 3, 10, and 25 clears unlock exclusive Ironfang Eyewear visors!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Warfront portal's humming hot, {playerName}! Rack up 10 Ironfang Warfront clears and claim your Epic Warfront Tactician Visor!",
+        replies: [
+          {
+            id: 'torv_chat_milestones',
+            label: 'Are the 10-clear visors repeatable?',
+            playerLine: "Can I earn another Warfront Tactician Visor every 10 clears?",
+            npcReaction: "Every ten clears—10, 20, 30—just like Fractured Belfry! Perfect for scrolling a true masterpiece."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_frontier_archivist: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Ah, a field scholar with mud on their boots! Welcome, {playerName}—I'm Archivist Mira, cataloging Era 2's beasts, barrow runes, and Ironfang relics for Valenhold's Grand Library.",
+        replies: [
+          {
+            id: 'mira_intro_bestiary',
+            label: 'How many new foes roam the Frontier & Crypts?',
+            playerLine: "What should I watch for in my Bestiary across Era 2?",
+            npcReaction: "Over twenty distinct frontier and crypt threats—from Timberland Direwolves and Hex-Shamans to Bonechill Wraiths, Ossuary Reavers, and Warlord Krag himself!"
+          },
+          {
+            id: 'mira_intro_choir',
+            label: 'Are you researching the Sunken Catacombs?',
+            playerLine: "Have your scrolls uncovered why the Catacombs and Barrows stirred?",
+            npcReaction: "A necromantic sect called the Pale Choir broke the ancient crypt wards. Speak with me once you hit Lv.32+—I need help shutting down their ritual."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Keep filling your Bestiary entries, {playerName}! Reaching 25 and 100 kills on Era 2 monsters permanently boosts your gold and rare drop rates against them.",
+        replies: [
+          {
+            id: 'mira_chat_reliquary',
+            label: 'Any hidden vaults left in the Catacombs?',
+            playerLine: "Did your old maps mention any secret chambers beneath Sunken Catacombs?",
+            npcReaction: "Look along the north wall of Sunken Catacombs—the Sealed Bone Reliquary hides Ossuary Reavers and rich Rune Essence!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tracker_halen: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Easy on the dry twigs, {playerName}—you're in Ironfang Timberlands now. I'm Tracker Halen. Direwolf packs own the south clearing, Ironfang Sappers raid the eastern river, and a collapsed Mithril drift hides past the north bridge.",
+        replies: [
+          {
+            id: 'halen_intro_wilds',
+            label: 'What resources are worth gathering out here?',
+            playerLine: "Good meeting you, Halen—what timber, ore, and fish can I gather in these woods?",
+            npcReaction: "Birch, Willow, and Elderwood along the ridge, Iron and Mithril bluffs by the water, Emberroot herbs south, and Trout & Spear Rapid fishing right off the eastern river!"
+          },
+          {
+            id: 'halen_intro_fortress',
+            label: 'Where does the western logging road lead?',
+            playerLine: "If I follow the west track straight out of these woods, where do I end up?",
+            npcReaction: "Right against the eastern wall of Ironfang Fortress—Warlord Krag's stronghold. Suit up in Frontier Bastion north of here before knocking on their door!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Wind's blowing clean off the rapid river today, {playerName}. Keep an eye out for the Collapsed Ironfang Drift across the eastern bridge!",
+        replies: [
+          {
+            id: 'halen_chat_mine',
+            label: 'What lurks inside the Collapsed Ironfang Drift?',
+            playerLine: "Is that hidden mine worth braving for a {classTitle}?",
+            npcReaction: "Packed with Sappers, Siegebreakers, and venomous Deep-Drift Broodlings—plus fresh Iron and Mithril seams if you clear them out!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_gravewarden_orla: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Keep your lantern raised, {playerName}. I'm Gravewarden Orla, holding watch over Bonechill Barrows. West lies the Sunken Catacombs, south stands Ironfang Fortress, and between them the restless dead refuse to sleep.",
+        replies: [
+          {
+            id: 'orla_intro_weakness',
+            label: 'What elements cut deepest against the Barrow dead?',
+            playerLine: "Any tactical advice against Barrow Ghouls, Wraiths, and Gargoyles?",
+            npcReaction: "Fire and Radiant strikes tear through Ghouls and Wraiths! Watch out for Catacomb Gargoyles diving from the mist—step clear of their ground rings before countering."
+          },
+          {
+            id: 'orla_intro_paths',
+            label: 'Does this road connect Goblin Outpost to Ironfang Fortress?',
+            playerLine: "Can I reach both Sunken Catacombs and Ironfang Fortress from these barrows?",
+            npcReaction: "Aye—north leads back to Goblin Outpost, west drops straight into Sunken Catacombs, and the south gate marches into Ironfang Fortress."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "The mist hangs heavy over the cairns, {playerName}. Mine the Barrow Mithril seams while the wraiths stay quiet!",
+        replies: [
+          {
+            id: 'orla_chat_reliquary',
+            label: 'Tell me about the Barrowbound armor set.',
+            playerLine: "Where do heroes salvage Barrowbound Revenant pieces?",
+            npcReaction: "Barrow Ghouls, Wraiths, Necromancers, and Gargoyles carry them—wearing the set turns critical blows into steady life leech!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_siegebreaker_garrik: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Hah! Finally, backup who didn't turn pale at the gates! I'm Siege-Breaker Garrik, {playerName}. Beyond this rampart lies Ironfang Fortress—the apex stronghold of Era 2 and the stamping ground of Warlord Krag himself!",
+        replies: [
+          {
+            id: 'garrik_intro_boss',
+            label: 'How tough is Warlord Krag when he spawns?',
+            playerLine: "What should I expect when Warlord Krag storms the Siege Yard?",
+            npcReaction: "A Lv.36 World Boss juggernaut! Dodge his radial dagger volleys, interrupt Ironfang Sovereign Quake, and claim his guaranteed Warlord Ironfang Core for Lv.36–38 Masterworks!"
+          },
+          {
+            id: 'garrik_intro_elites',
+            label: 'Who holds the courtyard between boss spawns?',
+            playerLine: "What garrison holds Ironfang Fortress around the clock?",
+            npcReaction: "Ironfang Siegebreakers, armored Warhounds, Crypt Legionnaires, and Lv.39 Ossuary Reavers! Rest at my Vanguard Campfire here whenever you need hot food."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Keep your shield high and your potions close, {playerName}! Every elite you drop in this yard weakens Warlord Krag's grip on the Frontier.",
+        replies: [
+          {
+            id: 'garrik_chat_forge',
+            label: 'Where can I spend Warlord Ironfang Cores?',
+            playerLine: "Once I claim a Warlord Ironfang Core, who can forge it?",
+            npcReaction: "Take it straight to Forgemaster Kora at Frontier Bastion's Field Foundry—or Orin in Valenhold—to smith Lv.36 Warlord weapons and Lv.38 Ironfang Warplate!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_vesper_cartographer: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Ah—mind the parchment edges, {playerName}! Vesper, traveling cartographer. That violet squall off Starfall Isle must have shaken half the sea-charts loose. Curious how the old bells and chapels hum whenever a storm rolls in, isn't it?",
+        replies: [
+          {
+            id: 'vesper_intro_charts',
+            label: 'What old maps are you studying in Valenhold?',
+            playerLine: "What brings a cartographer all the way to Valenhold's Grand Library?",
+            npcReaction: "First Guild survey scrolls! Centuries ago, smiths, anglers, and mages anchored this whole continent with seven great tuning-pins. Most folk treat Mirrorlake's Fog-Bell or the Fractured Belfry as cozy heirlooms now… though heirlooms remember more than people think."
+          },
+          {
+            id: 'vesper_intro_storm',
+            label: 'You know about the violet squall off Starfall Isle?',
+            playerLine: "Wait—how did you know the squall that wrecked the Dawnrunner was violet?",
+            npcReaction: "Haha, every dockhand at Mirrorlake talks when the mist turns lilac! If you ever wander east toward Briarwood's old chapel, do tell me whether the stone wards still chime at dusk."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'curious',
+        text: "Take your time among the stacks, {playerName}. Every valley road, every cracked bell, and every buried crypt seal is just a stitch on a much older map.",
+        replies: [
+          {
+            id: 'vesper_chat_belfry',
+            label: 'What do you know about the Fractured Belfry?',
+            playerLine: "Have your First Guild charts mentioned the Fractured Belfry clocktower?",
+            npcReaction: "Oh, the Heartland Anchor-Chime! Built to keep the whole valley's ley-lines ticking in harmony. Of course, harmony is only pleasant if you like living inside someone else's clockwork…"
+          },
+          {
+            id: 'vesper_chat_south',
+            label: 'Planning any surveys beyond the Heartland?',
+            playerLine: "Where will your mapping expeditions take you next?",
+            npcReaction: "South, eventually—past Briarwood toward the Frontier crypts and old Ashen foundries. Some doors have been bolted shut far too long."
           }
         ]
       }
@@ -5491,6 +5927,1001 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'That Ward Brazier trick turned the whole fight!',
           playerLine: "Lighting the Ward Brazier tore right through Malrik's shroud—preparation really wins fights!",
           npcReaction: "Wisdom and courage in equal measure—that's the mark of a true {classTitle}! Take this Wraithbane Sanctuary Pendant, {playerName}; you earned every glint of it."
+        }
+      ]
+    }
+  ],
+
+  // === Era 2: Frontier & Crypts Quest Conversations (16 Multi-Stage Quests) ===
+  'accept:quest_e2_bastion_arrival': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Marshal Vance raised Frontier Bastion right beyond our eastern gate, {playerName}! Carry my scout ledger into the Command Hall & Vault and help break the Ironfang Bruisers pressing the road.",
+      replies: [
+        {
+          id: 'e2_bastion_acc_1',
+          label: "I'll deliver your dispatch to Marshal Vance.",
+          playerLine: "Hand me the dispatch, Captain Dren—I'm heading east into Frontier Bastion.",
+          npcReaction: "Good boots! You'll find a Vault, a Tier 3 Field Foundry, and the Iron Mug Mess Hall waiting inside the walls."
+        },
+        {
+          id: 'e2_bastion_acc_2',
+          label: 'How heavy are the Bruiser patrols?',
+          playerLine: "What should a {classTitle} expect from Ironfang Bruisers along the road?",
+          npcReaction: "Heavy cleaver swings with a clear windup—sidestep their Ironfang Cleave and punish them fast!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_bastion_arrival:report_marshal_vance': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Marshal Vance, I brought Scout Captain Dren's frontier patrol ledger from Goblin Outpost."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Right on schedule, {playerName}! Restock at our Vault and Foundry whenever you need, then drive back 8 Ironfang Bruisers pressing our timber roads.",
+      replies: [
+        {
+          id: 'e2_bastion_mid_1',
+          label: "I'll push the Ironfang Bruisers off the road.",
+          playerLine: "Consider the eastern approach covered, Marshal.",
+          npcReaction: "Good hunting! Report back inside the Command Hall once 8 Bruisers are down."
+        },
+        {
+          id: 'e2_bastion_mid_2',
+          label: 'Where are the Bruisers gathering?',
+          playerLine: 'Which stretch of road are the Bruisers raiding hardest?',
+          npcReaction: 'You will spot them along Goblin Outpost and just south in Ironfang Timberlands. Watch for their heavy cleaver windup!'
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_bastion_arrival:finish_vance_banner': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Vance, the Ironfang Bruiser patrols along the road are scattered and Frontier Bastion's eastern approach is clear."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Fine steelwork, {playerName}! With the Bastion gates secure, you've earned an Ironfang Vanguard Greathelm and full garrison pay.",
+      replies: [
+        {
+          id: 'e2_bastion_fin_1',
+          label: 'Happy to hold the line for Frontier Bastion.',
+          playerLine: "Valenhold's northern road stays open as long as we hold here.",
+          npcReaction: "Spoken like a true {classTitle}! Check in with Kora, Bren, and Sergeant Torv outside whenever you're ready for deeper Era 2 campaigns."
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_timberland_scouts': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Timberland Direwolves and Frontier Grizzlies tore up two logging carts this morning, {playerName}. Help thin their packs and bring me 4 Timberwolf Pelts for our scout cloaks!",
+      replies: [
+        {
+          id: 'e2_timber_acc_1',
+          label: "I'll clear the hunting lanes, Halen.",
+          playerLine: "Count me in—I'll drive off the Direwolves and Grizzlies and bring those pelts.",
+          npcReaction: "Sidestep the Direwolf lunge and watch for the Grizzly maul—good hunting!"
+        },
+        {
+          id: 'e2_timber_acc_2',
+          label: 'Where do the Grizzlies roam?',
+          playerLine: "Which part of Ironfang Timberlands are the Grizzlies holding?",
+          npcReaction: "Down in the southern clearing and near the eastern river bridges—hard to miss once they roar!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_timberland_scouts:deliver_pelts_halen': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Here are 4 fresh Timberwolf Pelts, Halen—and the Direwolf and Grizzly packs won't bother your logging crews."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Sturdy pelts and clean trails—you've got sharp hunter's eyes, {playerName}! Take these Timberland Stalker Treads.",
+      replies: [
+        {
+          id: 'e2_timber_fin_1',
+          label: 'Glad the Timberlands road is clear!',
+          playerLine: "Light boots for long forest patrols—much appreciated, Halen.",
+          npcReaction: "Watch out for the Collapsed Ironfang Drift across the east bridge when you're ready for tougher prey!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_war_tunnel_sabotage': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ironfang Sappers dug a hidden Goblin War-Tunnel right under our southeast stockade, {playerName}! Drop down into their burrow and shut down their demolition crew before our walls blow.",
+      replies: [
+        {
+          id: 'e2_tunnel_acc_1',
+          label: "I'll head straight into the War-Tunnel!",
+          playerLine: "No sapper is blowing up our palisade on my watch—I'm going down there.",
+          npcReaction: "Look in the southeast corner of Goblin Outpost for the tunnel entrance. Hit hard and keep moving!"
+        },
+        {
+          id: 'e2_tunnel_acc_2',
+          label: 'What enemies are packed inside?',
+          playerLine: "Who's guarding that tunnel besides the Sappers?",
+          npcReaction: "Ironfang Bruisers and Hex-Shamans backing up their bomb-throwers—pack potions and sweep them clean."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_war_tunnel_sabotage:report_dren_tunnel': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Captain Dren—the Goblin War-Tunnel beneath the southeast palisade is cleared and their sapper crew is finished."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "You just saved half our timber wall, {playerName}! Take this Cutthroat Lucky Signet and Starlight Stones with our thanks.",
+      replies: [
+        {
+          id: 'e2_tunnel_fin_1',
+          label: 'Always glad to keep the stockade standing.',
+          playerLine: "Those Sappers won't be tunneling under Goblin Outpost again.",
+          npcReaction: "Keep an eye on the Outpost Bounty Board too—plenty of fresh Era 2 contracts posted daily!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_foundry_requisition': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Help me break in Frontier Bastion's new Tier 3 Field Foundry, {playerName}! Mine 6 frontier veins, smelt or forge 4 items, and bring me 4 Iron Bars—I'll reward you with a Frontier Artisan Hood!",
+      replies: [
+        {
+          id: 'e2_foundry_acc_1',
+          label: "I'll fire up the bellows and bring the Iron Bars.",
+          playerLine: "Sounds like a solid forge run, Kora—I'll get mining and smelting right away.",
+          npcReaction: "Iron seams line Ironfang Timberlands and Goblin War-Tunnel—see you back at the anvil!"
+        },
+        {
+          id: 'e2_foundry_acc_2',
+          label: 'What bonus does the Frontier Artisan set give?',
+          playerLine: "Tell me about that Frontier Artisan skilling set.",
+          npcReaction: "Pair the Hood, Coat, and Prospector's Ring for huge Skilling XP, double-gather luck, and faster trail speed!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_foundry_requisition:deliver_kora_bars': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Four freshly smelted Iron Bars as ordered, Forgemaster Kora—your Field Foundry runs like a dream."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Not a bubble of slag in the batch, {playerName}! Wear this Frontier Artisan Hood with pride on every mining and logging run.",
+      replies: [
+        {
+          id: 'e2_foundry_fin_1',
+          label: 'Thanks, Kora—see you when I bring Mithril!',
+          playerLine: "I'll be back once I pull Mithril and Boss Cores from the Fortress.",
+          npcReaction: "My crucibles stay white-hot day and night for a skilled {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_hex_totems': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ironfang Hex-Shamans have been cursing the Timberlands water with venom totems, {playerName}. Defeat 8 Hex-Shamans and gather 5 Emberroot sprigs so I can purify the stream!",
+      replies: [
+        {
+          id: 'e2_hex_acc_1',
+          label: "I'll stop the Hex-Shamans and bring Emberroot.",
+          playerLine: "Leave the shamans to me, Sister Lydia—I'll bring back clean Emberroot.",
+          npcReaction: "May the Bastion light watch over you—Emberroot grows across southern Timberlands and Bonechill Barrows."
+        },
+        {
+          id: 'e2_hex_acc_2',
+          label: 'How do Hex-Shamans fight?',
+          playerLine: "What should I watch out for against Ironfang Hex-Shamans?",
+          npcReaction: "Three-bolt venom spreads—sidestep between bolts and close in swiftly!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_hex_totems:deliver_lydia_emberroot': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Hex-Shamans are scattered, Sister Lydia, and here are 5 fresh Emberroot sprigs for your cleansing tonics."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Bless your steady hands, {playerName}! The river mist is already clearing—please accept this Hexweave Cowl and Purity Cleanse Draughts.",
+      replies: [
+        {
+          id: 'e2_hex_fin_1',
+          label: 'Glad to keep the Bastion water pure.',
+          playerLine: "Those Cleanse Draughts will come in handy in Bonechill Barrows.",
+          npcReaction: "Keep them slotted against crypt frost and venom—walk in peace, {playerName}."
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_ironfang_warfront_pq': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ready for Era 2's flagship expedition, {playerName}? Storm all 6 connected chambers of the Ironfang Warfront PQ—solo or with up to 4 heroes—topple Siege-Captain Grak and Overlord Vragh, and loot the Spoils Vault!",
+      replies: [
+        {
+          id: 'e2_pq_acc_1',
+          label: "I'm ready to breach the Ironfang Warfront PQ!",
+          playerLine: "Sign me up, Sergeant Torv—I'll fight through all six chambers and bring Vragh down.",
+          npcReaction: "Remember: shatter both Shield Pylons in Chamber 3 to strip Captain Grak's barrier, then silence all 3 War-Beacons in Chamber 4!"
+        },
+        {
+          id: 'e2_pq_acc_2',
+          label: 'What milestone rewards come from repeat clears?',
+          playerLine: "What do veterans unlock by clearing Ironfang Warfront multiple times?",
+          npcReaction: "Scout Goggles at 3 clears, repeatable Epic Tactician Visors every 10 clears, and the Mythic Sovereign Ironfang Visor at 25 clears!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ironfang_warfront_pq:report_torv_warfront': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sergeant Torv—Overlord Vragh is defeated, all six Warfront chambers are cleared, and we raided the Ironfang Spoils Vault!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "OUTSTANDING work, {playerName}! Take these Epic Warfront Siegebreaker Gauntlets, PQ Tokens, and Starlight Stones—you ran that siege line like a veteran commander!",
+      replies: [
+        {
+          id: 'e2_pq_fin_1',
+          label: "I'll be back for those 10-clear Visor milestones!",
+          playerLine: "Six chambers of non-stop action—count on seeing me in the Warfront queue again.",
+          npcReaction: "The portal stays hot whenever you're ready for another run, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_ironfang_mine_lair': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Across the east bridge in Ironfang Timberlands lies the Collapsed Ironfang Drift, {playerName}. Deep-Drift Broodlings and Siegebreakers overran its Mithril seams—descend and clear 10 monsters inside!",
+      replies: [
+        {
+          id: 'e2_mine_acc_1',
+          label: "I'll clear out the Collapsed Ironfang Drift.",
+          playerLine: "Point me across the east bridge, Halen—I'll reclaim that mine.",
+          npcReaction: "Mind the venomous Broodlings in the back chamber—and grab that Mithril vein once the dust settles!"
+        },
+        {
+          id: 'e2_mine_acc_2',
+          label: 'Is the Mithril seam reachable inside?',
+          playerLine: "Can miners safely reach the Mithril vein once I clear the broodlings?",
+          npcReaction: "Right along the northeastern drift wall—rich ore waiting for steady picks."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ironfang_mine_lair:report_halen_mine': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Collapsed Ironfang Drift is cleared, Halen—the Deep-Drift Broodlings and Siegebreakers are gone."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Now Frontier Bastion's miners can haul Mithril straight out of the Timberlands, {playerName}! Take this Timberland Stalker Quiver and gold bounty.",
+      replies: [
+        {
+          id: 'e2_mine_fin_1',
+          label: 'Glad to open up another Mithril line!',
+          playerLine: "Forgemaster Kora will be thrilled to see more Mithril coming through the gate.",
+          npcReaction: "You've done the whole Bastion proud, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_quartermaster_feast': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "My garrison pantry is down to dry hardtack, {playerName}! Catch 6 river fish, cook 6 hearty meals over our Mess Kitchen oven, and drop off 6 Willow Logs to keep the hearth blazing!",
+      replies: [
+        {
+          id: 'e2_feast_acc_1',
+          label: "I'll restock the Iron Mug Mess Hall, Bren.",
+          playerLine: "Fresh fish, hot meals, and dry Willow Logs—consider the pantry stocked.",
+          npcReaction: "You keep every dish you cook too—just bring me 6 Willow Logs for the stove!"
+        },
+        {
+          id: 'e2_feast_acc_2',
+          label: 'Where can I catch fish fastest around here?',
+          playerLine: "Which waters near Frontier Bastion bite fastest?",
+          npcReaction: "Head straight south into Ironfang Timberlands—the east river has both Fly Rod trout and Spear Rapid shoals!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_quartermaster_feast:deliver_bren_willow': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six fresh Willow Logs for the oven, Bren—and the Mess Kitchen is stocked with hot rations."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Nothing lifts morale like hot fish stew after a patrol, {playerName}! Take this Frontier Timberland Coat—two pieces closer to full Frontier Artisan mastery!",
+      replies: [
+        {
+          id: 'e2_feast_fin_1',
+          label: 'Happy to keep the Bastion well-fed!',
+          playerLine: "I'll drop by the Iron Mug anytime I need potions or hearth-fire.",
+          npcReaction: "Table's always warm for you, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_siegebreaker_wall': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ironfang Siegebreakers are rolling battering rams out of Ironfang Fortress west of the Timberlands, {playerName}. Scout the Fortress, shatter 8 Siegebreakers, and report back to my Command Hall!",
+      replies: [
+        {
+          id: 'e2_siege_acc_1',
+          label: "I'm marching on Ironfang Fortress now.",
+          playerLine: "Their battering rams won't make it past the courtyard—I'll break those Siegebreakers.",
+          npcReaction: "Look for Siege-Breaker Garrik at the north Fortress gate—he'll watch your back while you thin their ranks!"
+        },
+        {
+          id: 'e2_siege_acc_2',
+          label: 'What tactic works best on Siegebreakers?',
+          playerLine: "How should I handle an Ironfang Siegebreaker's charge?",
+          npcReaction: "Sidestep the Siege Ram telegraph lane—frost and arcane damage cut right through their thick iron plates."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_siegebreaker_wall:report_vance_siege': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Vance—Ironfang Fortress is scouted and eight of Warlord Krag's Siegebreakers are down."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Splendid work, {playerName}! Without their Siegebreakers, Krag can't march on Frontier Bastion. Wear this Ironfang Vanguard Cuirass!",
+      replies: [
+        {
+          id: 'e2_siege_fin_1',
+          label: "Next stop is Warlord Krag's inner yard.",
+          playerLine: "We've got the momentum now—I'm ready to push deeper into Ironfang Fortress.",
+          npcReaction: "Keep sharpening your steel; once you reach Lv.36, come back to me for the Warlord's final warrant!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_barrow_vigil': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "The mist over Bonechill Barrows grows thicker by the hour, {playerName}. Barrow Ghouls and Bonechill Wraiths are ambushing travelers along the cairn road—help me put them back to rest!",
+      replies: [
+        {
+          id: 'e2_barrow_acc_1',
+          label: "I'll quiet the Bonechill cairns, Orla.",
+          playerLine: "I'll clear 8 Barrow Ghouls and 6 Bonechill Wraiths from the barrows.",
+          npcReaction: "Carry Radiant or Fire spells if you have them—and keep moving when Wraith frost bolts fly!"
+        },
+        {
+          id: 'e2_barrow_acc_2',
+          label: 'What caused the Barrows to awaken?',
+          playerLine: "Why are these ancient cairns stirring all at once?",
+          npcReaction: "Necromancers from Sunken Catacombs shattered our ward-stones—quiet the patrols first, and Archivist Mira will need you next."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_barrow_vigil:report_orla_vigil': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Barrow Ghouls and Bonechill Wraiths are driven back beneath the cairns, Gravewarden Orla."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Even the wind feels warmer along the north stones now, {playerName}. Take this Epic Barrowbound Deathmask and Purity Cleanse Draughts!",
+      replies: [
+        {
+          id: 'e2_barrow_fin_1',
+          label: 'Keep the vigil lanterns lit, Orla.',
+          playerLine: "I'll keep patrolling the barrows and catacombs until every seal holds.",
+          npcReaction: "The Frontier owes you a quiet night's watch, {classTitle}."
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_necromancer_grimoire': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "The Pale Choir's Crypt Necromancers are channeling dark rituals across Bonechill Barrows and Sunken Catacombs, {playerName}! Defeat 8 Crypt Necromancers and bring me 8 Rune Essence so I can lock their wards shut.",
+      replies: [
+        {
+          id: 'e2_necro_acc_1',
+          label: "I'll silence the Necromancers and gather Rune Essence.",
+          playerLine: "I'll break the Pale Choir's coven and chip fresh Rune Essence from the monoliths.",
+          npcReaction: "Close past their 3-orb volleys swiftly—and harvest the Barrow or Catacomb Rune Monoliths on your way back!"
+        },
+        {
+          id: 'e2_necro_acc_2',
+          label: 'Where are the Rune Monoliths located?',
+          playerLine: "Where can I mine Rune Essence fastest in Era 2?",
+          npcReaction: "East rim of Bonechill Barrows, southern Sunken Catacombs, or inside the Sealed Bone Reliquary!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_necromancer_grimoire:deliver_mira_essence': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Eight Crypt Necromancers silenced, Archivist Mira—and here are 8 shards of pure Rune Essence for your counter-wards."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Brilliant clarity in every crystal, {playerName}! That seals the Pale Choir's ritual circles for good. Take this Epic Barrowbound Soulband!",
+      replies: [
+        {
+          id: 'e2_necro_fin_1',
+          label: 'Glad to shut down the Pale Choir.',
+          playerLine: "Now Sunken Catacombs and Bonechill Barrows can breathe easier.",
+          npcReaction: "Whenever you're ready to strike their master, ask me about the Sunken Sanctum trial!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_sunken_sanctum_trial': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "At the bottom of Sunken Catacombs rests the Abyssal Archlich inside the Sunken Sanctum PQ, {playerName}. Align the Astral Rune Plates, vanquish the Archlich, and report your triumph back to me!",
+      replies: [
+        {
+          id: 'e2_sanctum_acc_1',
+          label: "I'll conquer the Sunken Sanctum PQ!",
+          playerLine: "I'll rally into Sunken Sanctum PQ and put the Abyssal Archlich to rest.",
+          npcReaction: "Watch for its Archlich Phylactery Core drop too—Forgemaster Kora can forge Lv.36 Phylactery Masterworks from it!"
+        },
+        {
+          id: 'e2_sanctum_acc_2',
+          label: 'How does the Astral Rune puzzle work?',
+          playerLine: "Any hint for solving the 3-Plate Astral Rune Combination inside?",
+          npcReaction: "Tap the 3 plates and watch the X/3 feedback toast—lock each matching rune and you'll crack the seal in seconds!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_sunken_sanctum_trial:report_mira_sanctum': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archivist Mira—we solved the Astral Rune seals and vanquished the Abyssal Archlich inside Sunken Sanctum!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "A victory worthy of Valenhold's finest chronicles, {playerName}! Accept this Epic Barrowbound Revenant Shroud and Starlight Stones.",
+      replies: [
+        {
+          id: 'e2_sanctum_fin_1',
+          label: 'That Archlich fight was a true 2nd Job test!',
+          playerLine: "Nothing beats cracking a boss dungeon and walking out with Era 2 loot.",
+          npcReaction: "Your name will stand tall in the Grand Library archives, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_bone_reliquary_lair': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "A sealed ossuary chamber—the Sealed Bone Reliquary—cracked open along Sunken Catacombs' northern wall, {playerName}. Ossuary Reavers are massing inside; descend and purge 10 undead foes!",
+      replies: [
+        {
+          id: 'e2_reliq_acc_1',
+          label: "I'll infiltrate the Sealed Bone Reliquary.",
+          playerLine: "I'll head north inside Sunken Catacombs and clear that ossuary vault.",
+          npcReaction: "Ossuary Reavers hit hard and dash fast—keep Radiant steel ready and don't let them surround you!"
+        },
+        {
+          id: 'e2_reliq_acc_2',
+          label: 'Do Ossuary Reavers drop rare loot?',
+          playerLine: "What treasure are those Ossuary Reavers guarding down there?",
+          npcReaction: "Mithril Bars, Warlord Ironfang pieces, and even rare Archlich Phylactery Cores!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_bone_reliquary_lair:report_orla_reliquary': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Gravewarden Orla—the Sealed Bone Reliquary beneath Sunken Catacombs has been purged of its Reavers and Wraiths."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Few heroes walk back out of that vault unscathed, {playerName}! Take these Epic Barrowbound Greaves—your 4-piece Revenant set is within reach.",
+      replies: [
+        {
+          id: 'e2_reliq_fin_1',
+          label: 'The Catacombs vaults are quiet again.',
+          playerLine: "Now we can turn full focus onto Warlord Krag in Ironfang Fortress!",
+          npcReaction: "Go break his siege yard, {classTitle}—the Barrows stand behind you!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_fortress_assault': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Time to crack Ironfang Fortress wide open, {playerName}! Clear 8 Ironfang Warhounds and 8 Crypt Legionnaires right here in the courtyard so our vanguard can claim the center arena!",
+      replies: [
+        {
+          id: 'e2_gates_acc_1',
+          label: "Let's breach the courtyard, Garrik!",
+          playerLine: "Watch the north gate—I'm cutting straight through the Warhounds and Legionnaires.",
+          npcReaction: "Watch for Warhound pounces and Legion Halberd Sweeps—use my campfire if you need to cook fresh food!"
+        },
+        {
+          id: 'e2_gates_acc_2',
+          label: 'Any tips for Crypt Legionnaires?',
+          playerLine: "What breaks through Crypt Legionnaire halberd walls fastest?",
+          npcReaction: "Bait their circular halberd sweep, step back in, and punish with Arcane or Radiant bursts!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_fortress_assault:report_garrik_gates': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Siege-Breaker Garrik—the Ironfang Warhounds and Crypt Legionnaires are broken, and the central Siege Yard is open!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "HAH! Look at that clear arena—now we can meet Warlord Krag head-on, {playerName}! Strap on this Epic Warfront Siegebreaker Helm!",
+      replies: [
+        {
+          id: 'e2_gates_fin_1',
+          label: 'Sound the horn whenever Krag shows his face!',
+          playerLine: "I'll be right in this courtyard when the Era 2 World Boss spawns.",
+          npcReaction: "Stand tall beside the Bastion banner, {classTitle}—glory awaits!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_warlord_crown': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "This is the decisive battle of Era 2, {playerName}! Cut down 6 Ossuary Reavers guarding Ironfang Fortress, then present a Warlord Ironfang Core—dropped by World Boss Warlord Krag or Overlord Vragh—right here in my Command Hall!",
+      replies: [
+        {
+          id: 'e2_warlord_acc_1',
+          label: "I'll shatter the Ironfang Sovereign and bring proof!",
+          playerLine: "Consider Warlord Krag's reign over, Marshal Vance—I'm marching on the Fortress.",
+          npcReaction: "Remember—you KEEP your Warlord Ironfang Core after showing it to me so Forgemaster Kora can forge your Lv.36–38 Masterwork!"
+        },
+        {
+          id: 'e2_warlord_acc_2',
+          label: 'Can I earn the Core from either World Boss or Warfront PQ?',
+          playerLine: "Where can I claim a Warlord Ironfang Core?",
+          npcReaction: "Warlord Krag drops one guaranteed in Ironfang Fortress—and Overlord Vragh at the end of Ironfang Warfront PQ can drop one too!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_warlord_crown:show_warlord_core': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Vance—the Ossuary Reaver guard is broken, and here is the Warlord Ironfang Core as proof of the Ironfang Sovereign's defeat!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "BY VALENHOLD'S CROWN—YOU DID IT, {playerName}! Keep that blazing Core for Forgemaster Kora's Tier 3 Foundry, and accept this Epic Warlord's Ironfang Mantle and Warding Charm!",
+      replies: [
+        {
+          id: 'e2_warlord_fin_1',
+          label: 'Frontier & Crypts stands free!',
+          playerLine: "Era 2 belongs to Frontier Bastion now—Ashen Borderlands is next.",
+          npcReaction: "Every soldier in this garrison salutes you, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_e2_frontier_masterwork': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Before you march west into Era 3's Ashen Borderlands, {playerName}, let's prove your mastery of Second-Era Mithril! Mine 6 ore veins, temper 1 piece of equipment, and bring me 5 Mithril Bars.",
+      replies: [
+        {
+          id: 'e2_mw_acc_1',
+          label: "I'll mine Mithril and temper my steel, Kora!",
+          playerLine: "Let's forge Era 2's finest steel—I'll bring those 5 Mithril Bars right back.",
+          npcReaction: "Mithril seams gleam across Ironfang Timberlands, Bonechill Barrows, Ironfang Fortress, and the Collapsed Drift!"
+        },
+        {
+          id: 'e2_mw_acc_2',
+          label: 'What completes my Frontier Artisan skilling set?',
+          playerLine: "Will this quest finish my Frontier Artisan skilling gear?",
+          npcReaction: "Aye—you'll earn the Frontier Prospector's Ring plus Starlight Stones to carry straight into Ashen Ruins!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_frontier_masterwork:deliver_kora_mithril': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Five shimmering Mithril Bars and freshly tempered battle gear—just as ordered, Forgemaster Kora!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Finest Mithril metallurgy this side of Ironpeak, {playerName}! Take this Frontier Prospector's Ring and 4 Starlight Stones—go show Ashen Ruins what Frontier Bastion steel can do!",
+      replies: [
+        {
+          id: 'e2_mw_fin_1',
+          label: "Onward to Era 3's Ashen Borderlands!",
+          playerLine: "Thank you for everything, Kora—this Field Foundry made Era 2 unforgettable.",
+          npcReaction: "My anvil is always yours whenever you return from the front, {classTitle}!"
+        }
+      ]
+    }
+  ],
+
+  // === Era 1 Starloom Main Storyline (Ch. 1, 2, 4, 5, 7) ===
+  'accept:quest_e1_ch1_landfall_bell': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Easy footing on the planks, {playerName}! Strange week on Mirrorlake—the same night a violet squall shook Starfall Reef, our old Fog-Bell snapped clean off its iron mount with purple scorch rings left behind. Step inside my Boathouse to check it with Dockhand Finn, then warn Lyra the Gatekeeper in Valenhold!",
+      replies: [
+        {
+          id: 'e1_ch1_acc_1',
+          label: "A violet squall wrecked my ship too—I'll inspect the bell!",
+          playerLine: "That exact violet squall shattered the Dawnrunner off Starfall Isle. I'll see Finn right away!",
+          npcReaction: "Well I'll be salted—that's no coincidence! Duck inside Barnaby's Boathouse on the north shore."
+        },
+        {
+          id: 'e1_ch1_acc_2',
+          label: 'Why would a harbor bell matter to Valenhold?',
+          playerLine: "Is Mirrorlake's Fog-Bell more than just a harbor safety bell?",
+          npcReaction: "Old sailors swear the First Guilds cast it from Starlight bronze to keep lake-mist calm. Lyra in Valenhold will know!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch1_landfall_bell:speak_finn_bell': [
+    {
+      speaker: 'player',
+      mood: 'curious',
+      text: "Dockhand Finn, Barnaby mentioned purple scorch marks on the snapped Fog-Bell mount—may I take a look?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "See those lilac rings in the bronze, {playerName}? Cold as winter frost! Stranger still, a polite traveler in a pale starlight cloak was sketching the bell right before the squall hit. Take this charcoal rubbing east to Lyra the Gatekeeper in Valenhold Haven!",
+      replies: [
+        {
+          id: 'e1_ch1_finn_1',
+          label: "I'll carry this rubbing straight to Valenhold Haven.",
+          playerLine: "A pale-cloaked stranger right before the storm… I'll bring this rubbing to Lyra at once.",
+          npcReaction: "Follow the stone road east out of Mirrorlake straight into Valenhold's central plaza!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch1_landfall_bell:report_lyra_scorch': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Lyra the Gatekeeper! Dockhand Finn took this rubbing of violet scorch marks on Mirrorlake's snapped Fog-Bell—just like the violet squall off Starfall Isle."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Aunt Lyra's reef on Starfall, and now Mirrorlake's Fog-Bell? That violet energy is no ordinary storm, {playerName}. Take these potions and visit Archivist Aldous inside our Grand Library—he's restoring Valenhold's First Charter right now!",
+      replies: [
+        {
+          id: 'e1_ch1_lyra_1',
+          label: "I'll head to Valenhold Grand Library next.",
+          playerLine: "Elder Lyra on Starfall is your aunt? Good to be in safe hands—I'll go speak with Archivist Aldous!",
+          npcReaction: "Small world, big mystery! Aldous's Grand Library stands on the southeast side of Valenhold."
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch2_first_charter': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Fascinating timing, {playerName}! Lyra sent word of your violet scorch rubbing—and just this morning a charming visiting cartographer named Vesper asked to inspect Valenhold's First Charter! Chat with Vesper by our western tables, then clear storm-fallen trees off the First Guild cairn in Whisperwood Grove.",
+      replies: [
+        {
+          id: 'e1_ch2_acc_1',
+          label: "I'll introduce myself to Vesper and inspect Whisperwood.",
+          playerLine: "A traveling cartographer studying the First Charter? Let me talk to Vesper and check that cairn!",
+          npcReaction: "Splendid! Vesper is right over by the western globe, and Whisperwood Grove lies just north of town."
+        },
+        {
+          id: 'e1_ch2_acc_2',
+          label: 'What does the First Charter say about the Heartland?',
+          playerLine: "Why do the First Guilds matter to what happened at Mirrorlake?",
+          npcReaction: "The Charter mentions seven ancient Anchor-Pins holding Lutik's ley-lines steady—let's see if Whisperwood's boundary stone still holds!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch2_first_charter:meet_vesper_stacks': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Archivist Aldous mentioned you're studying First Guild maps—I'm tracing strange violet scorch marks from Starfall and Mirrorlake."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "How wonderful to meet a sharp-eyed {classTitle}, {playerName}! Those First Guild builders were clever—stitching the whole realm together with seven tuning-pins called the Starloom. Go clear that cairn in Whisperwood, and if you ever pass Briarwood's old chapel, do note if its stones hum at dusk.",
+      replies: [
+        {
+          id: 'e1_ch2_vesp_1',
+          label: "Thanks, Vesper—I'll head north to Whisperwood Grove.",
+          playerLine: "Seven tuning-pins… I'll remember that, Vesper. Off to Whisperwood!",
+          npcReaction: "Safe trails, friend. Do give old Aldous my warmest regards."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch2_first_charter:report_aldous_charter': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archivist Aldous! Beneath the fallen Whisperwood timber, the First Guild cairn really does show seven linked Anchor-Pins—the Starloom!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By the founders' ink—so the Starloom is real, {playerName}! If someone is tampering with Anchor #1 here in the Heartland, we'll need sharp blades and ward-oils. Temper steel with Orin and check in with Herbalist Maren whenever Briarwood grows restless!",
+      replies: [
+        {
+          id: 'e1_ch2_fin_1',
+          label: "I'll gear up and keep watching the valley.",
+          playerLine: "Count on me, Aldous—I'll keep my eyes open east of Valenhold.",
+          npcReaction: "Take these Starlight Stones and scholarly stipends—history is waking up around us!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch4_briar_reckoning': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Thank goodness you're here, {playerName}! A chill violet mist is curling out of Briarwood's old Ruined Chapel and driving the thicket wild. Forage 3 fresh herbs for my ward lantern, carry it to Ranger Kaelen in Briarwood Thicket, and help him trace who woke that mist!",
+      replies: [
+        {
+          id: 'e1_ch4_acc_1',
+          label: "Violet mist again? I'll forage herbs and carry your lantern!",
+          playerLine: "First Starfall, then Mirrorlake, now Briarwood Chapel—I'll get those 3 herbs right away, Maren!",
+          npcReaction: "Bless you! Any wild herb patch in the Heartland will charge the lantern—then run it straight east to Ranger Kaelen."
+        },
+        {
+          id: 'e1_ch4_acc_2',
+          label: 'Should I brew any extra potions before Briarwood?',
+          playerLine: "Anything else from the apothecary helpful against Briarwood Spiders?",
+          npcReaction: "An Elixir of Might or Anointed Briar Ward-Oil works wonders in the brambles!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch4_briar_reckoning:brief_kaelen_briar': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Ranger Kaelen! I brought Herbalist Maren's consecrated ward lantern to push back this violet mist."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Just in time, {playerName}! Before the fog rolled in, a polite traveler in a pale cloak stepped out of the Ruined Chapel carrying scroll tubes. Help me clear 6 Briar Spiders crowding the chapel trail so we can search the grounds!",
+      replies: [
+        {
+          id: 'e1_ch4_kael_1',
+          label: "A pale-cloaked scholar?! Let's clear those spiders!",
+          playerLine: "Pale cloak and scroll tubes—that sounds way too familiar. I'll clear 6 Briar Spiders now!",
+          npcReaction: "Stay sharp out there—watch their venom spits and bring back anything that stranger dropped!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch4_briar_reckoning:report_kaelen_seal': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Ranger Kaelen, the chapel trail is clear—and look what was pressed into the mud: a violet-wax survey seal stamped with a fractured bell!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "A fractured bell crest in violet wax… whoever visited Valenhold's Library wasn't just admiring old parchment, {playerName}! Earn your 1st Job promotion and warn Warden Sylvi in Blightwood Glade—the ground's been humming north toward Ironpeak all day!",
+      replies: [
+        {
+          id: 'e1_ch4_fin_1',
+          label: "I'll warn Warden Sylvi in Blightwood Glade!",
+          playerLine: "We're getting close to the truth, Kaelen—stay safe on the Briarwood line.",
+          npcReaction: "You too, {classTitle}! One day I'll trade this thicket camp for the southern vanguard myself—take these elixirs!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch5_blighted_root': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Feel that low hum beneath your boots, {playerName}? The violet pulse from Briarwood is shaking the elderwood roots all the way into Ironpeak Deep Shafts! Scout the Deep Shafts, mine 4 resonance-charged ore veins, and calm 6 frenzied Moss Trolls here in Blightwood Glade.",
+      replies: [
+        {
+          id: 'e1_ch5_acc_1',
+          label: "I'll trace the tremor through Ironpeak and Blightwood!",
+          playerLine: "We need to find Anchor #1 before it cracks—I'll scout Ironpeak Deep Shafts and gather those ore readings.",
+          npcReaction: "Bring back the samples and watch out for Moss Troll slams in the glade!"
+        },
+        {
+          id: 'e1_ch5_acc_2',
+          label: 'Is Elder Blightwood stirred by the same tremor?',
+          playerLine: "Are the elderwoods themselves reacting to the violet pulse?",
+          npcReaction: "Aye—even ancient Elder Blightwood grows restless whenever the Heartland's Anchor-Chime falls out of tune."
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch5_blighted_root:report_sylvi_belfry_key': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Warden Sylvi! The ore seams in Ironpeak Deep Shafts are humming in perfect rhythm with Blightwood's roots—everything points straight to the Fractured Belfry!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Then Anchor #1 really is the Fractured Belfry clocktower, {playerName}! Hurry back to Lyra the Gatekeeper in Valenhold for Echoes of the Belfry—climb those 9 chambers and calm Horologium before the valley's first seal snaps!",
+      replies: [
+        {
+          id: 'e1_ch5_fin_1',
+          label: "To Valenhold and the Fractured Belfry!",
+          playerLine: "Thank you, Sylvi—I'll bring these Starlight Stones and climb the Belfry!",
+          npcReaction: "May the elderwoods guard your stride, {classTitle}!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e1_ch7_road_south': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The Heartland's tremor has quieted at last, {playerName}—yet Kaelen's violet-wax seal still leads straight back to Vesper in our Grand Library! Go check on Archivist Aldous right away and confront our mysterious cartographer.",
+      replies: [
+        {
+          id: 'e1_ch7_acc_1',
+          label: "Time to get answers from Vesper in the Grand Library.",
+          playerLine: "No more riddles—I'm heading straight to Valenhold Grand Library to see Aldous and Vesper!",
+          npcReaction: "Be cautious, {classTitle}—someone who can rattle an Anchor-Pin won't be caught off guard easily."
+        },
+        {
+          id: 'e1_ch7_acc_2',
+          label: 'Are the Heartland’s seals safe for now?',
+          playerLine: "Will Valenhold hold steady if Vesper moved on to another region?",
+          npcReaction: "Anchor #1 is singing cleanly again—now we need to learn where Vesper is striking next!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch7_road_south:confront_aldous_vesper': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Archivist Aldous! We traced the Briarwood violet-wax seal straight to Vesper—is he still in the stacks?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Gone before sunrise, {playerName}! Vesper left only a polite thank-you note—'A marvelous bell, though six pins remain'—and dropped this cracked Crypt Seal from the southern frontier! Hurry outside and warn Vex the Slayer Master!",
+      replies: [
+        {
+          id: 'e1_ch7_aldous_1',
+          label: "Six pins remain… I'll warn Vex immediately!",
+          playerLine: "So Vesper is hunting all seven Anchor-Pins of the Starloom! I'll show Vex this Crypt Seal now!",
+          npcReaction: "May the First Charter guide you—Vex is right outside by the Slayer Camp!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch7_road_south:warn_vex_south': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Vex! Vesper fled Valenhold's Library with copies of the First Charter and dropped this cracked southern Crypt Seal!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Ha! That explains why Warlord Krag's Ironfang clans suddenly flooded Goblin Outpost and why bone-wraiths are pouring out of Sunken Catacombs! Marshal Vance just fortified Frontier Bastion east of the Outpost. Report back to Lyra—the Era 2 campaign starts now!",
+      replies: [
+        {
+          id: 'e1_ch7_vex_1',
+          label: "I'll report to Lyra and march south to Frontier Bastion!",
+          playerLine: "Vesper won't break Anchor #2 on my watch—reporting back to Lyra now!",
+          npcReaction: "That's the fire I like to hear, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e1_ch7_road_south:finish_lyra_era1': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Lyra—Vesper fled south toward the Frontier crypts, leaving word that six Anchor-Pins of the Starloom remain. Vex and Marshal Vance are rallying at Frontier Bastion."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "From a shipwrecked castaway on Aunt Lyra's reef to Steward of the Heartland, {playerName}! Take these Starlight Stones and Warding Charm—march south past Briarwood into Goblin Outpost and Frontier Bastion, and protect Anchor #2 before Vesper unravels the frontier!",
+      replies: [
+        {
+          id: 'e1_ch7_fin_1',
+          label: "Heartland stands safe—onward to Frontier & Crypts!",
+          playerLine: "Thank you, Lyra. I'll track Vesper across every Era until the Starloom is whole!",
+          npcReaction: "Valenhold's hearth and lantern will always burn bright for you, {classTitle}!"
         }
       ]
     }

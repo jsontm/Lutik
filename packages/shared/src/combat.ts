@@ -89,9 +89,15 @@ export function xpForNextLevel(level: number): number {
   if (level <= 10) {
     return Math.round(220 * Math.pow(level, 1.62) + 80 * level);
   }
-  const lv10Base = Math.round(220 * Math.pow(10, 1.62) + 80 * 10); // 9,975
-  const over = level - 10;
-  return Math.round(lv10Base + over * 1050 + Math.pow(over, 1.38) * 140);
+  const lv10Base = Math.round(220 * Math.pow(10, 1.62) + 80 * 10); // 9,971
+  if (level < 20) {
+    const over = level - 10;
+    return Math.round(lv10Base + over * 1050 + Math.pow(over, 1.38) * 140);
+  }
+  // Era 2+ (Lv.20–200): smoothly stretched (~2.33x across Lv.20→40) for ~30–50h Era 2 runway while preserving Lv.1→20 (193,563 XP)
+  const lv19Base = Math.round(lv10Base + 9 * 1050 + Math.pow(9, 1.38) * 140); // 22,325
+  const over20 = level - 19;
+  return Math.round(lv19Base + over20 * 4400 + Math.pow(over20, 1.48) * 620);
 }
 
 export function skillXpForNext(skillLevel: number): number {
@@ -496,7 +502,6 @@ export function rollMonsterDamage(
 
 export function grantSkillXp(skill: SkillProgress, amount: number): boolean {
   if (skill.level >= MAX_SKILL_LEVEL) {
-    skill.level = MAX_SKILL_LEVEL;
     skill.xp = 0;
     skill.xpToNext = 0;
     return false;
@@ -510,19 +515,20 @@ export function grantSkillXp(skill: SkillProgress, amount: number): boolean {
     leveledUp = true;
   }
   if (skill.level >= MAX_SKILL_LEVEL) {
-    skill.level = MAX_SKILL_LEVEL;
     skill.xp = 0;
     skill.xpToNext = 0;
   }
   return leveledUp;
 }
 
-export function grantCharacterXp(player: PlayerState, amount: number): { leveledUp: boolean; levelsGained: number } {
+export function grantCharacterXp(
+  player: PlayerState,
+  amount: number
+): { leveledUp: boolean; levelsGained: number; hitCap: boolean } {
   if (player.level >= MAX_CHARACTER_LEVEL) {
-    player.level = MAX_CHARACTER_LEVEL;
     player.xp = 0;
     player.xpToNext = 0;
-    return { leveledUp: false, levelsGained: 0 };
+    return { leveledUp: false, levelsGained: 0, hitCap: false };
   }
   let levelsGained = 0;
   player.xp += amount;
@@ -534,8 +540,8 @@ export function grantCharacterXp(player: PlayerState, amount: number): { leveled
     player.unspentSp = (player.unspentSp ?? 0) + SP_PER_LEVEL;
     levelsGained += 1;
   }
+  const hitCap = levelsGained > 0 && player.level >= MAX_CHARACTER_LEVEL;
   if (player.level >= MAX_CHARACTER_LEVEL) {
-    player.level = MAX_CHARACTER_LEVEL;
     player.xp = 0;
     player.xpToNext = 0;
   }
@@ -546,7 +552,7 @@ export function grantCharacterXp(player: PlayerState, amount: number): { leveled
     player.hp = player.maxHp;
     player.mp = player.maxMp;
   }
-  return { leveledUp: levelsGained > 0, levelsGained };
+  return { leveledUp: levelsGained > 0, levelsGained, hitCap };
 }
 
 export function chebyshevDistance(ax: number, ay: number, bx: number, by: number): number {

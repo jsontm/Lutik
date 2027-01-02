@@ -129,6 +129,15 @@ export function getSharedAudioContext(): AudioContext | null {
         notifyState(sharedCtx);
       }
     });
+    if (sharedCtx.state === 'running') {
+      silentUnlockPlayed = true;
+      const created = sharedCtx;
+      queueMicrotask(() => {
+        if (sharedCtx === created && created.state === 'running') {
+          notifyState(created);
+        }
+      });
+    }
   }
   return sharedCtx;
 }
@@ -208,3 +217,64 @@ export function onSharedAudioStateChange(cb: StateListener): () => void {
     stateListeners.delete(cb);
   };
 }
+
+export interface MusicDuckOptions {
+  /** Target BGM multiplier while fanfare plays (default 0.28). */
+  depth?: number;
+  /** Hold duration in milliseconds before smoothly swelling BGM back (default 1200). */
+  holdMs?: number;
+  /** Smooth ramp-down duration in milliseconds (default 350). */
+  attackMs?: number;
+  /** Smooth ramp-up recovery duration in milliseconds (default 350). */
+  releaseMs?: number;
+}
+
+type MusicDuckHandler = (opts: MusicDuckOptions) => void;
+type MusicQualityProvider = () => 'studio' | 'synth';
+
+let musicDuckHandler: MusicDuckHandler | null = null;
+let musicQualityProvider: MusicQualityProvider | null = null;
+
+/**
+ * Registers the ZoneMusicEngine's smooth BGM ducking handler without creating a circular
+ * import between SFX (`audio.ts`) and the OST coordinator (`music.ts`).
+ */
+export function registerMusicDuckHandler(handler: MusicDuckHandler | null): void {
+  musicDuckHandler = handler;
+}
+
+/**
+ * Smoothly ducks live BGM during major orchestral SFX fanfares (350ms attack/release).
+ */
+export function requestMusicDuck(opts: MusicDuckOptions = {}): void {
+  if (!musicDuckHandler) return;
+  try {
+    musicDuckHandler(opts);
+  } catch {
+    // Ducking failures must never interrupt SFX playback
+  }
+}
+
+export function registerMusicQualityProvider(provider: MusicQualityProvider | null): void {
+  musicQualityProvider = provider;
+}
+
+export function getMusicQualityPreference(): 'studio' | 'synth' {
+  if (musicQualityProvider) {
+    try {
+      return musicQualityProvider();
+    } catch {
+      return 'studio';
+    }
+  }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const saved = window.localStorage.getItem('lutik_music_quality');
+      if (saved === 'synth') return 'synth';
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'studio';
+}
+

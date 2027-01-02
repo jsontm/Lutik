@@ -762,6 +762,234 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         damageReductionPct: 0.1
       }
     ]
+  },
+  frontier_artisan: {
+    id: 'frontier_artisan',
+    name: 'Frontier Artisan',
+    color: '#4ade80',
+    reqLevel: 24,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Era 2 Gathering, Timber, Mining & Field Speed',
+    howToObtain: 'Forged at Ironfang Field Foundry or Orin’s Smithy (Iron Bars & Willow Logs)',
+    pieceIds: ['frontier_artisan_hood', 'frontier_artisan_coat', 'frontier_prospector_ring'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24% Skilling XP, +22% Double Gather, +8% Move Speed',
+        stats: { defense: 18, maxHp: 90 },
+        gatherXpBonus: 0.24,
+        doubleGatherChance: 0.22,
+        moveSpeedBonus: 0.08
+      },
+      {
+        pieces: 3,
+        label: '+18% Extra Skilling XP, +15% Gather Speed & +6 HP Regen/tick',
+        stats: { speed: 8 },
+        gatherXpBonus: 0.18,
+        passiveHpRegen: 6
+      }
+    ]
+  },
+  ironfang_vanguard: {
+    id: 'ironfang_vanguard',
+    name: 'Ironfang Vanguard',
+    color: '#f97316',
+    reqLevel: 25,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Era 2 Frontline Knight Tank & Bastion Mitigation',
+    howToObtain: 'Drops from Ironfang Bruisers, Sappers & Siegebreakers across Goblin Outpost & Timberlands',
+    pieceIds: [
+      'ironfang_vanguard_helm',
+      'ironfang_vanguard_plate',
+      'ironfang_vanguard_greaves',
+      'ironfang_vanguard_bulwark'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24 DEF, +145 Max HP, +7% Dmg Reduction',
+        stats: { defense: 24, maxHp: 145 },
+        damageReductionPct: 0.07
+      },
+      {
+        pieces: 3,
+        label: '+18 ATK, +26% Shield Power, +8 HP Regen/tick',
+        stats: { attack: 18 },
+        shieldPowerPct: 0.26,
+        passiveHpRegen: 8
+      },
+      {
+        pieces: 4,
+        label: '+20 DEF, +110 Max HP & +5% Extra Dmg Reduction',
+        stats: { defense: 20, maxHp: 110 },
+        damageReductionPct: 0.05
+      }
+    ]
+  },
+  shamanic_hexweave: {
+    id: 'shamanic_hexweave',
+    name: 'Shamanic Hexweave',
+    color: '#a3e635',
+    reqLevel: 26,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Era 2 Wizard Arcane Crit, MP Regen & AoE Reach',
+    howToObtain: 'Drops from Ironfang Hex-Shamans & Deep-Drift Broodlings in Timberlands & Lairs',
+    pieceIds: ['hexweave_hood', 'hexweave_mantle', 'hexweave_grasp'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24 MAG, +110 Max MP, +8% Crit',
+        stats: { magic: 24, maxMp: 110, critChance: 8 }
+      },
+      {
+        pieces: 3,
+        label: '+18 MAG, -10% Cooldowns, +0.35t AoE Radius',
+        stats: { magic: 18 },
+        cooldownReduction: 0.1,
+        aoeRadiusBonus: 0.35
+      }
+    ]
+  },
+  timberland_stalker: {
+    id: 'timberland_stalker',
+    name: 'Timberland Stalker',
+    color: '#34d399',
+    reqLevel: 27,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Era 2 Bowman Rapid Crit, Haste & Kiting Velocity',
+    howToObtain: 'Drops from Timberland Direwolves, Frontier Grizzlies & Collapsed Drift Lair',
+    pieceIds: [
+      'timberland_stalker_cap',
+      'timberland_stalker_jerkin',
+      'timberland_stalker_treads',
+      'timberland_stalker_quiver'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20 ATK, +10% Crit, +9% Move Speed',
+        stats: { attack: 20, critChance: 10 },
+        moveSpeedBonus: 0.09
+      },
+      {
+        pieces: 3,
+        label: '+10 Speed, +20% Crit Dmg, +16 ATK',
+        stats: { attack: 16, speed: 10 },
+        critDamageBonus: 0.2
+      },
+      {
+        pieces: 4,
+        label: '+8% Crit, +8% Life Leech on Crit',
+        stats: { critChance: 8 },
+        lifeLeechOnCrit: 0.08
+      }
+    ]
+  },
+  warfront_siegebreaker: {
+    id: 'warfront_siegebreaker',
+    name: 'Warfront Siegebreaker',
+    color: '#f59e0b',
+    reqLevel: 30,
+    category: 'combat',
+    sourcePillar: 'pq_dungeon',
+    difficulty: 'challenge',
+    roleTag: 'Era 2 Ironfang Warfront PQ Hybrid Power & AoE Cleave',
+    howToObtain: 'Ironfang Warfront 6-Zone PQ Bosses (Siege-Captain Grak & Overlord Vragh) & Fortress Elites',
+    pieceIds: ['siegebreaker_helm', 'siegebreaker_cuirass', 'siegebreaker_gauntlets'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+22 ATK/MAG, +160 Max HP, +0.40t AoE Radius',
+        stats: { attack: 22, magic: 22, maxHp: 160 },
+        aoeRadiusBonus: 0.4
+      },
+      {
+        pieces: 3,
+        label: '+12% Crit, +18% Crit Dmg & -10% Cooldowns',
+        stats: { critChance: 12 },
+        critDamageBonus: 0.18,
+        cooldownReduction: 0.1
+      }
+    ]
+  },
+  barrowbound_revenant: {
+    id: 'barrowbound_revenant',
+    name: 'Barrowbound Revenant',
+    color: '#94a3b8',
+    reqLevel: 34,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'challenge',
+    roleTag: 'Era 2 Crypt/Barrow Leech, Frost-Crit & Sustain',
+    howToObtain: 'Drops from Barrow Ghouls, Bonechill Wraiths, Crypt Necromancers & Gargoyles',
+    pieceIds: ['barrowbound_mask', 'barrowbound_shroud', 'barrowbound_greaves', 'barrowbound_band'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24 ATK/MAG, +9% Crit, +8% Crit Life Leech',
+        stats: { attack: 24, magic: 24, critChance: 9 },
+        lifeLeechOnCrit: 0.08
+      },
+      {
+        pieces: 3,
+        label: '+20 DEF, +160 Max HP, +8% Dmg Reduction',
+        stats: { defense: 20, maxHp: 160 },
+        damageReductionPct: 0.08
+      },
+      {
+        pieces: 4,
+        label: '+22% Crit Dmg & +10 HP Regen/tick',
+        stats: { attack: 14, magic: 14 },
+        critDamageBonus: 0.22,
+        passiveHpRegen: 10
+      }
+    ]
+  },
+  warlord_ironfang: {
+    id: 'warlord_ironfang',
+    name: "Warlord's Ironfang",
+    color: '#fb7185',
+    reqLevel: 38,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'masterwork',
+    roleTag: 'Era 2 Apex World Boss & Field Foundry Masterwork',
+    howToObtain: 'Warlord Krag World Boss (Ironfang Fortress), Ossuary Reavers & Tier 3 Field Foundry',
+    pieceIds: [
+      'warlord_ironfang_crown',
+      'warlord_ironfang_warplate',
+      'warlord_ironfang_mantle',
+      'warlord_ironfang_signet'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+28 ATK/MAG, +26 DEF, +220 Max HP',
+        stats: { attack: 28, magic: 28, defense: 26, maxHp: 220 }
+      },
+      {
+        pieces: 3,
+        label: '+12% Crit, +20% Crit Dmg & +9% Dmg Reduction',
+        stats: { critChance: 12 },
+        critDamageBonus: 0.2,
+        damageReductionPct: 0.09
+      },
+      {
+        pieces: 4,
+        label: '+18 ATK/MAG, +10% Crit Life Leech & -10% Cooldowns',
+        stats: { attack: 18, magic: 18 },
+        lifeLeechOnCrit: 0.1,
+        cooldownReduction: 0.1
+      }
+    ]
   }
 };
 
@@ -5881,6 +6109,834 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     stackable: false,
     defaultRarity: 'epic'
   },
+  frontier_bastion_diary_cape: {
+    id: 'frontier_bastion_diary_cape',
+    name: 'Frontier Bastion Standard Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 20,
+    baseStats: { defense: 18, maxHp: 120, attack: 16, magic: 16, critChance: 5, speed: 5 },
+    icon: 'cape',
+    description: 'Heraldic garrison mantle awarded for completing the Frontier Bastion & Timberlands Achievement Diary.',
+    sellValue: 380,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 2 Warfront PQ Exclusive Milestone Eyewear ===
+  ironfang_scout_goggles: {
+    id: 'ironfang_scout_goggles',
+    name: 'Ironfang Scout Goggles',
+    kind: 'equipment',
+    slot: 'eyewear',
+    minLevel: 26,
+    scrollSlots: 5,
+    baseStats: { attack: 12, magic: 12, defense: 10, maxHp: 95, critChance: 5, speed: 5 },
+    icon: 'belfry_apprentice_monocle',
+    description: 'Smoked-glass frontier goggles awarded exclusively for clearing the Ironfang Warfront PQ 3 times.',
+    sellValue: 480,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  warfront_tactician_visor: {
+    id: 'warfront_tactician_visor',
+    name: 'Warfront Tactician Visor',
+    kind: 'equipment',
+    slot: 'eyewear',
+    minLevel: 30,
+    scrollSlots: 7,
+    baseStats: { attack: 20, magic: 20, defense: 15, maxHp: 155, maxMp: 65, critChance: 8, speed: 8 },
+    icon: 'cracked_astrolabe_spectacles',
+    description:
+      'Mithril-rimmed siege visor awarded exclusively for 10 Ironfang Warfront PQ clears (repeatable every 10 clears).',
+    sellValue: 960,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sovereign_ironfang_visor: {
+    id: 'sovereign_ironfang_visor',
+    name: 'Sovereign Ironfang Visor',
+    kind: 'equipment',
+    slot: 'eyewear',
+    minLevel: 36,
+    scrollSlots: 7,
+    baseStats: { attack: 28, magic: 28, defense: 22, maxHp: 225, maxMp: 95, critChance: 11, speed: 11 },
+    icon: 'gilded_astrolabe_spectacles',
+    description:
+      'Mythic Warfront veteran visor forged for commanders who complete 25 Ironfang Warfront PQ expeditions.',
+    sellValue: 2100,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // === Era 2 Warlord Boss Core & Masterwork Weapons ===
+  warlord_ironfang_core: {
+    id: 'warlord_ironfang_core',
+    name: 'Warlord Ironfang Core',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'orb',
+    description:
+      'Era 2 World Boss Core seized from Warlord Krag in Ironfang Fortress or Overlord Vragh. Forges Lv.36–38 Warlord Masterworks at a Tier 3 Master Foundry.',
+    sellValue: 440,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  ironfang_warcleaver: {
+    id: 'ironfang_warcleaver',
+    name: 'Ironfang Sovereign Cleaver',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 36,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    baseStats: { attack: 92, defense: 22, maxHp: 210, critChance: 10 },
+    icon: 'sword',
+    description: 'Era 2 Warlord Boss-Core greatsword quenched at Kora’s Field Foundry with Mithril and Warlord Krag’s Core.',
+    sellValue: 680,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  ironfang_siegebow: {
+    id: 'ironfang_siegebow',
+    name: 'Ironfang Siege Longbow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 36,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    baseStats: { attack: 90, critChance: 15, speed: 12, maxHp: 150 },
+    icon: 'bow',
+    description: 'Era 2 Warlord Boss-Core warbow laminated with Elderwood staves and reinforced Mithril limbs.',
+    sellValue: 680,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  ironfang_hexstaff: {
+    id: 'ironfang_hexstaff',
+    name: 'Ironfang Sovereign Rod',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 36,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    baseStats: { magic: 96, maxMp: 160, critChance: 13, maxHp: 145 },
+    icon: 'staff',
+    description: 'Era 2 Warlord Boss-Core runestaff channeling Ironfang siege fire through Mithril rings.',
+    sellValue: 680,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 2 Set #3: Frontier Artisan (Lv.24 · 3pc Skilling/Crafting) ===
+  frontier_artisan_hood: {
+    id: 'frontier_artisan_hood',
+    name: 'Frontier Artisan Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 24,
+    setId: 'frontier_artisan',
+    baseStats: { defense: 18, maxHp: 110, speed: 6 },
+    icon: 'helm',
+    description: 'Waxed canvas hood worn by Frontier Bastion timber-wrights and mine prospectors.',
+    sellValue: 210,
+    defaultRarity: 'rare'
+  },
+  frontier_artisan_coat: {
+    id: 'frontier_artisan_coat',
+    name: 'Frontier Timberland Coat',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 24,
+    setId: 'frontier_artisan',
+    baseStats: { defense: 28, maxHp: 165, maxMp: 60 },
+    icon: 'armor',
+    description: 'Sturdy pocketed greatcoat stitched for long gathering circuits in Ironfang Timberlands.',
+    sellValue: 240,
+    defaultRarity: 'rare'
+  },
+  frontier_prospector_ring: {
+    id: 'frontier_prospector_ring',
+    name: "Frontier Prospector's Ring",
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 24,
+    setId: 'frontier_artisan',
+    baseStats: { defense: 12, maxHp: 75, speed: 6, critChance: 4 },
+    icon: 'ring',
+    description: 'Iron-and-silver band etched with quarry compass marks for steady hands.',
+    sellValue: 205,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 2 Set #4: Ironfang Vanguard (Lv.25 · 4pc Knight/Tank) ===
+  ironfang_vanguard_helm: {
+    id: 'ironfang_vanguard_helm',
+    name: 'Ironfang Vanguard Greathelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 25,
+    setId: 'ironfang_vanguard',
+    baseStats: { defense: 30, maxHp: 165, attack: 18 },
+    icon: 'helm',
+    description: 'Riveted iron vanguard helm salvaged from Ironfang shock-bruisers.',
+    sellValue: 225,
+    defaultRarity: 'rare'
+  },
+  ironfang_vanguard_plate: {
+    id: 'ironfang_vanguard_plate',
+    name: 'Ironfang Vanguard Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 25,
+    setId: 'ironfang_vanguard',
+    baseStats: { defense: 46, maxHp: 245, attack: 20 },
+    icon: 'armor',
+    description: 'Layered steel breastplate engineered to hold the breach against goblin rams.',
+    sellValue: 265,
+    defaultRarity: 'rare'
+  },
+  ironfang_vanguard_greaves: {
+    id: 'ironfang_vanguard_greaves',
+    name: 'Ironfang Vanguard Sabatons',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 25,
+    setId: 'ironfang_vanguard',
+    baseStats: { defense: 26, maxHp: 145, attack: 14, speed: 4 },
+    icon: 'boots',
+    description: 'Cleated garrison boots built to keep footing on rocky frontier passes.',
+    sellValue: 215,
+    defaultRarity: 'rare'
+  },
+  ironfang_vanguard_bulwark: {
+    id: 'ironfang_vanguard_bulwark',
+    name: 'Ironfang Vanguard Bulwark',
+    kind: 'equipment',
+    slot: 'offhand',
+    minLevel: 25,
+    setId: 'ironfang_vanguard',
+    baseStats: { defense: 42, maxHp: 190, attack: 16 },
+    icon: 'shield',
+    description: 'Spiked iron tower shield hammered for Frontier Bastion shieldwalls.',
+    sellValue: 255,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 2 Set #5: Shamanic Hexweave (Lv.26 · 3pc Wizard) ===
+  hexweave_hood: {
+    id: 'hexweave_hood',
+    name: 'Hexweave Cowl',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 26,
+    setId: 'shamanic_hexweave',
+    baseStats: { magic: 30, maxMp: 95, critChance: 7, defense: 14 },
+    icon: 'helm',
+    description: 'Rune-threaded hood woven with glowing Timberland herbs and shamanic beads.',
+    sellValue: 235,
+    defaultRarity: 'rare'
+  },
+  hexweave_mantle: {
+    id: 'hexweave_mantle',
+    name: 'Hexweave Ritual Mantle',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 26,
+    setId: 'shamanic_hexweave',
+    baseStats: { magic: 38, maxMp: 135, maxHp: 145, defense: 22 },
+    icon: 'armor',
+    description: 'Layered hex-cloth robes that amplify elemental surges across wide battlefields.',
+    sellValue: 270,
+    defaultRarity: 'rare'
+  },
+  hexweave_grasp: {
+    id: 'hexweave_grasp',
+    name: 'Hexweave Runic Wraps',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 26,
+    setId: 'shamanic_hexweave',
+    baseStats: { magic: 28, critChance: 8, speed: 6, maxMp: 75 },
+    icon: 'gloves',
+    description: 'Emberroot-dyed casting wraps prized by Era 2 battle mages.',
+    sellValue: 225,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 2 Set #6: Timberland Stalker (Lv.27 · 4pc Ranger) ===
+  timberland_stalker_cap: {
+    id: 'timberland_stalker_cap',
+    name: 'Timberland Stalker Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 27,
+    setId: 'timberland_stalker',
+    baseStats: { attack: 28, critChance: 8, speed: 6, defense: 18 },
+    icon: 'helm',
+    description: 'Direwolf-trimmed scout hood sewn for silent tracking through deep timber.',
+    sellValue: 240,
+    defaultRarity: 'rare'
+  },
+  timberland_stalker_jerkin: {
+    id: 'timberland_stalker_jerkin',
+    name: 'Timberland Stalker Jerkin',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 27,
+    setId: 'timberland_stalker',
+    baseStats: { attack: 34, defense: 30, maxHp: 180, critChance: 7 },
+    icon: 'armor',
+    description: 'Supple grizzly-leather jerkin tailored for swift Frontier bowmen.',
+    sellValue: 278,
+    defaultRarity: 'rare'
+  },
+  timberland_stalker_treads: {
+    id: 'timberland_stalker_treads',
+    name: 'Timberland Stalker Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 27,
+    setId: 'timberland_stalker',
+    baseStats: { attack: 24, speed: 8, critChance: 6, defense: 18 },
+    icon: 'boots',
+    description: 'Soft-soled frontier ranger boots allowing effortless kiting across forest mud.',
+    sellValue: 235,
+    defaultRarity: 'rare'
+  },
+  timberland_stalker_quiver: {
+    id: 'timberland_stalker_quiver',
+    name: 'Timberland Stalker Quiver',
+    kind: 'equipment',
+    slot: 'offhand',
+    minLevel: 27,
+    setId: 'timberland_stalker',
+    baseStats: { attack: 32, critChance: 9, speed: 8 },
+    icon: 'quiver',
+    description: 'Willow-ribbed hunter quiver holding fletched shafts at rapid-draw angle.',
+    sellValue: 255,
+    defaultRarity: 'rare'
+  },
+
+  // === Era 2 Set #7: Warfront Siegebreaker (Lv.30 · 3pc PQ/Dungeon) ===
+  siegebreaker_helm: {
+    id: 'siegebreaker_helm',
+    name: 'Warfront Siegebreaker Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 30,
+    setId: 'warfront_siegebreaker',
+    baseStats: { attack: 34, magic: 34, defense: 34, maxHp: 195, critChance: 7 },
+    icon: 'helm',
+    description: 'Reinforced Ironfang PQ trophy helm built to withstand mortar blasts.',
+    sellValue: 320,
+    defaultRarity: 'epic'
+  },
+  siegebreaker_cuirass: {
+    id: 'siegebreaker_cuirass',
+    name: 'Warfront Siegebreaker Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 30,
+    setId: 'warfront_siegebreaker',
+    baseStats: { attack: 38, magic: 38, defense: 54, maxHp: 285 },
+    icon: 'armor',
+    description: 'Mithril-studded siege armor earned by conquering the 6-chamber Ironfang Warfront PQ.',
+    sellValue: 380,
+    defaultRarity: 'epic'
+  },
+  siegebreaker_gauntlets: {
+    id: 'siegebreaker_gauntlets',
+    name: 'Warfront Siegebreaker Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 30,
+    setId: 'warfront_siegebreaker',
+    baseStats: { attack: 32, magic: 32, defense: 26, critChance: 8, speed: 7 },
+    icon: 'gloves',
+    description: 'Heavy articulated gauntlets taken from Siege-Captain Grak’s foundry.',
+    sellValue: 310,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 2 Set #8: Barrowbound Revenant (Lv.34 · 4pc Barrows & Catacombs) ===
+  barrowbound_mask: {
+    id: 'barrowbound_mask',
+    name: 'Barrowbound Deathmask',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 34,
+    setId: 'barrowbound_revenant',
+    baseStats: { attack: 38, magic: 38, defense: 36, maxHp: 215, critChance: 8 },
+    icon: 'helm',
+    description: 'Silver-inlaid cairn mask chilled by Bonechill Barrows mist.',
+    sellValue: 350,
+    defaultRarity: 'epic'
+  },
+  barrowbound_shroud: {
+    id: 'barrowbound_shroud',
+    name: 'Barrowbound Revenant Shroud',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 34,
+    setId: 'barrowbound_revenant',
+    baseStats: { attack: 42, magic: 42, defense: 56, maxHp: 310, maxMp: 120 },
+    icon: 'armor',
+    description: 'Woven crypt-mail shroud that drinks life force from critical blows.',
+    sellValue: 410,
+    defaultRarity: 'epic'
+  },
+  barrowbound_greaves: {
+    id: 'barrowbound_greaves',
+    name: 'Barrowbound Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 34,
+    setId: 'barrowbound_revenant',
+    baseStats: { attack: 34, magic: 34, defense: 34, maxHp: 190, speed: 7 },
+    icon: 'boots',
+    description: 'Frost-hardened crypt greaves looted from Bonechill Barrows wights.',
+    sellValue: 340,
+    defaultRarity: 'epic'
+  },
+  barrowbound_band: {
+    id: 'barrowbound_band',
+    name: 'Barrowbound Soulband',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 34,
+    setId: 'barrowbound_revenant',
+    baseStats: { attack: 32, magic: 32, critChance: 9, speed: 7, maxHp: 120 },
+    icon: 'ring',
+    description: 'Ancient barrow signet resonating with restless necromantic embers.',
+    sellValue: 345,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 2 Set #9: Warlord's Ironfang (Lv.38 · 4pc World Boss & Masterwork) ===
+  warlord_ironfang_crown: {
+    id: 'warlord_ironfang_crown',
+    name: "Warlord's Ironfang Crown",
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 38,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'warlord_ironfang',
+    baseStats: { attack: 46, magic: 46, defense: 46, maxHp: 265, critChance: 9 },
+    icon: 'helm',
+    description: 'Spiked Mithril war-crown torn from Warlord Krag in Ironfang Fortress.',
+    sellValue: 520,
+    defaultRarity: 'epic'
+  },
+  warlord_ironfang_warplate: {
+    id: 'warlord_ironfang_warplate',
+    name: "Warlord's Ironfang Warplate",
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 38,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'warlord_ironfang',
+    baseStats: { attack: 50, magic: 50, defense: 72, maxHp: 390 },
+    icon: 'armor',
+    description: 'Apex Era 2 Mithril siege warplate tempered over a Warlord Ironfang Core.',
+    sellValue: 610,
+    defaultRarity: 'epic'
+  },
+  warlord_ironfang_mantle: {
+    id: 'warlord_ironfang_mantle',
+    name: "Warlord's Ironfang Mantle",
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 38,
+    requiredJobTier: 2,
+    scrollSlots: 6,
+    setId: 'warlord_ironfang',
+    baseStats: { attack: 38, magic: 38, defense: 38, maxHp: 215, speed: 9, critChance: 8 },
+    icon: 'cape',
+    description: 'Crimson-trimmed fortress standard cloak worn by Era 2 champions.',
+    sellValue: 495,
+    defaultRarity: 'epic'
+  },
+  warlord_ironfang_signet: {
+    id: 'warlord_ironfang_signet',
+    name: "Warlord's Ironfang Signet",
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 38,
+    requiredJobTier: 2,
+    scrollSlots: 5,
+    setId: 'warlord_ironfang',
+    baseStats: { attack: 40, magic: 40, critChance: 10, speed: 8, maxHp: 155 },
+    icon: 'ring',
+    description: 'Heavy iron-and-ruby warlord seal pulsing with Ironfang battle fury.',
+    sellValue: 510,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 1 Skilling Overhaul — Mid-Era 1 Raw Materials, Crafts, Homestead Meals, Brews & Starloom Imbues ===
+  pine_log: {
+    id: 'pine_log',
+    name: 'Heartland Pine Log',
+    kind: 'material',
+    minLevel: 6,
+    baseStats: {},
+    icon: 'log',
+    description: 'Fragrant evergreen timber felled across Whispering Meadows, Sunbrook, and Whisperwood (Woodcutting Lv.6).',
+    sellValue: 14,
+    stackable: false,
+    defaultRarity: 'common'
+  },
+  quarry_tin_ore: {
+    id: 'quarry_tin_ore',
+    name: 'Quarry Tin-Silver Ore',
+    kind: 'material',
+    minLevel: 6,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Silvery tin-flecked ore mined from Ironpeak & Sunbrook ledges (Mining Lv.6). Alloys with Copper or forges Tin-Riveted gear.',
+    sellValue: 18,
+    stackable: false,
+    defaultRarity: 'common'
+  },
+  pine_longbow: {
+    id: 'pine_longbow',
+    name: 'Heartland Pine Longbow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 6,
+    scrollSlots: 5,
+    baseStats: { attack: 16, critChance: 7, speed: 6 },
+    icon: 'bow',
+    description: 'Springy Heartland Pine warbow strung with Silverflax twine (Fletching Lv.6).',
+    sellValue: 138,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  tin_riveted_buckler: {
+    id: 'tin_riveted_buckler',
+    name: 'Tin-Riveted Bronze Buckler',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    minLevel: 6,
+    scrollSlots: 4,
+    baseStats: { defense: 11, maxHp: 38, attack: 3 },
+    icon: 'shield',
+    description: 'Bronze shield reinforced with silvery Ironpeak tin-silver rivets (Smithing Lv.6).',
+    sellValue: 125,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  // 8 New Era 1 Homestead Buff Meals (Cooking Lv.2–18)
+  golden_wheat_flatbread: {
+    id: 'golden_wheat_flatbread',
+    name: 'Golden Wheat Flatbread',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Warm hearth-baked wheat flatbread. Heals 85 HP and grants +8% Gather Speed for 8 min.',
+    sellValue: 18,
+    stackable: true,
+    healHp: 85,
+    foodBuff: {
+      id: 'wheat_flatbread_buff',
+      name: 'Homestead Harvest',
+      durationMs: 8 * 60 * 1000,
+      gatherSpeedBonus: 0.08
+    },
+    defaultRarity: 'common'
+  },
+  pine_smoked_perch: {
+    id: 'pine_smoked_perch',
+    name: 'Pine-Smoked Perch',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Aromatic pine-smoked Silver Perch. Restores 110 HP and grants +6 ATK/MAG & +4% Crit for 8 min.',
+    sellValue: 26,
+    stackable: true,
+    healHp: 110,
+    foodBuff: {
+      id: 'pine_perch_buff',
+      name: 'Pine-Smoke Vigor',
+      durationMs: 8 * 60 * 1000,
+      attackBonus: 6,
+      magicBonus: 6,
+      critBonus: 4
+    },
+    defaultRarity: 'uncommon'
+  },
+  sunberry_hearth_galette: {
+    id: 'sunberry_hearth_galette',
+    name: 'Sunberry Hearth Galette',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Crisp Golden Wheat & Sunberry orchard pastry. Heals 115 HP and grants +12% Move Speed & +10% XP for 8 min.',
+    sellValue: 34,
+    stackable: true,
+    healHp: 115,
+    foodBuff: {
+      id: 'sunberry_galette_buff',
+      name: 'Orchard Stride',
+      durationMs: 8 * 60 * 1000,
+      moveSpeedBonus: 0.12,
+      xpBonusPct: 0.1
+    },
+    defaultRarity: 'uncommon'
+  },
+  sweet_milk_berry_custard: {
+    id: 'sweet_milk_berry_custard',
+    name: 'Sweet Milk Berry Custard',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Velvety Ranch milk & egg custard glazed with Sunberries. Restores 120 HP & 75 MP + 12 MP/2s Regen & +10 MAG for 10 min.',
+    sellValue: 44,
+    stackable: true,
+    healHp: 120,
+    healMp: 75,
+    foodBuff: {
+      id: 'milk_custard_buff',
+      name: 'Creamery Focus',
+      durationMs: 10 * 60 * 1000,
+      magicBonus: 10,
+      mpRegenPerTick: 12
+    },
+    defaultRarity: 'uncommon'
+  },
+  hunters_boar_egg_skillet: {
+    id: 'hunters_boar_egg_skillet',
+    name: "Hunter's Boar & Egg Skillet",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Sizzling wild boar & ranch egg iron skillet seasoned with Sunleaf. Restores 165 HP +12 ATK, +10 DEF & +10 HP/2s Regen for 10 min.',
+    sellValue: 52,
+    stackable: true,
+    healHp: 165,
+    foodBuff: {
+      id: 'boar_egg_skillet_buff',
+      name: 'Iron Skillet Grit',
+      durationMs: 10 * 60 * 1000,
+      attackBonus: 12,
+      defenseBonus: 10,
+      hpRegenPerTick: 10
+    },
+    defaultRarity: 'rare'
+  },
+  mirrorlake_trout_pie: {
+    id: 'mirrorlake_trout_pie',
+    name: 'Mirrorlake Trout Pie',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Flaky creamy Brook Trout pot-pie baked with Golden Wheat. Heals 155 HP & grants +14% Gather Speed & +14% Double Harvest for 10 min.',
+    sellValue: 58,
+    stackable: true,
+    healHp: 155,
+    foodBuff: {
+      id: 'trout_pie_buff',
+      name: "Barnaby's Catch",
+      durationMs: 10 * 60 * 1000,
+      gatherSpeedBonus: 0.14,
+      doubleHarvestChance: 0.14
+    },
+    defaultRarity: 'rare'
+  },
+  shepherds_moonpetal_stew: {
+    id: 'shepherds_moonpetal_stew',
+    name: "Shepherd's Moonpetal Stew",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Slow-simmered Tavern Kitchen stew infused with Moonpetal Leaf. Restores 185 HP & grants +12% XP & +10 DEF for 12 min.',
+    sellValue: 68,
+    stackable: true,
+    healHp: 185,
+    foodBuff: {
+      id: 'moonpetal_stew_buff',
+      name: 'Tavern Resolve',
+      durationMs: 12 * 60 * 1000,
+      xpBonusPct: 0.12,
+      defenseBonus: 10
+    },
+    defaultRarity: 'rare'
+  },
+  valenhold_anchor_loaf: {
+    id: 'valenhold_anchor_loaf',
+    name: 'Valenhold Anchor Banquet Loaf',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Celebratory Era 1 Tavern Kitchen feast loaf honoring the First Guilds. Heals 225 HP & grants +14 ATK/MAG, +12 DEF, +6% Crit & +10 HP/2s Regen for 15 min.',
+    sellValue: 92,
+    stackable: true,
+    healHp: 225,
+    healMp: 70,
+    foodBuff: {
+      id: 'anchor_loaf_buff',
+      name: 'First Guild Feast',
+      durationMs: 15 * 60 * 1000,
+      attackBonus: 14,
+      magicBonus: 14,
+      defenseBonus: 12,
+      critBonus: 6,
+      hpRegenPerTick: 10
+    },
+    defaultRarity: 'epic'
+  },
+  // 5 New Era 1 Herblore Utility Brews (Herblore Lv.3–14)
+  swiftfoot_trail_brew: {
+    id: 'swiftfoot_trail_brew',
+    name: 'Swiftfoot Trail Brew',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Brisk Sunleaf & Sunberry infusion brewed for road runners. Grants +16% Move Speed for 8 min.',
+    sellValue: 28,
+    stackable: true,
+    foodBuff: {
+      id: 'swiftfoot_brew_buff',
+      name: 'Swiftfoot Stride',
+      durationMs: 8 * 60 * 1000,
+      moveSpeedBonus: 0.16
+    },
+    defaultRarity: 'uncommon'
+  },
+  stonehide_draught: {
+    id: 'stonehide_draught',
+    name: 'Stonehide Draught',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Mineral-rich Tin-Silver & Sunleaf tonic that hardens armor. Grants +12 DEF & a 100 HP Ward Shield for 6 min.',
+    sellValue: 38,
+    stackable: true,
+    foodBuff: {
+      id: 'stonehide_draught_buff',
+      name: 'Stonehide Ward',
+      durationMs: 6 * 60 * 1000,
+      defenseBonus: 12,
+      shieldHp: 100
+    },
+    defaultRarity: 'uncommon'
+  },
+  aldous_scholar_tea: {
+    id: 'aldous_scholar_tea',
+    name: "Aldous's Scholar Tea",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Fragrant Library tea steeped with Golden Wheat & Sunleaf. Grants +15% Combat & Skill XP for 10 min.',
+    sellValue: 46,
+    stackable: true,
+    foodBuff: {
+      id: 'scholar_tea_buff',
+      name: 'Archivist Focus',
+      durationMs: 10 * 60 * 1000,
+      xpBonusPct: 0.15
+    },
+    defaultRarity: 'rare'
+  },
+  anointed_briar_ward_oil: {
+    id: 'anointed_briar_ward_oil',
+    name: 'Anointed Briar Ward-Oil',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Consecrated Sunleaf & Moonpetal oil forged to pierce Briarwood’s violet mist. Grants +14 ATK/MAG, +8% Crit & 120 HP Shield for 8 min.',
+    sellValue: 62,
+    stackable: true,
+    foodBuff: {
+      id: 'briar_ward_oil_buff',
+      name: 'Anointed Briar Ward',
+      durationMs: 8 * 60 * 1000,
+      attackBonus: 14,
+      magicBonus: 14,
+      critBonus: 8,
+      shieldHp: 120
+    },
+    defaultRarity: 'rare'
+  },
+  heartland_gather_draught: {
+    id: 'heartland_gather_draught',
+    name: "Heartland Gatherer's Draught",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Clarified Moonpetal & Silverflax elixir prized by master woodcutters and miners. Grants +18% Gather Speed & +20% Double Harvest for 12 min.',
+    sellValue: 74,
+    stackable: true,
+    foodBuff: {
+      id: 'heartland_gather_buff',
+      name: 'Heartland Harvest',
+      durationMs: 12 * 60 * 1000,
+      gatherSpeedBonus: 0.18,
+      doubleHarvestChance: 0.2
+    },
+    defaultRarity: 'rare'
+  },
+  // 3 New Era 1 Enchanting Gear-Imbue Runes (Runecrafting Lv.4, 10, 16)
+  hearth_spark_imbue_rune: {
+    id: 'hearth_spark_imbue_rune',
+    name: 'Hearthfire Imbue Rune',
+    kind: 'material',
+    minLevel: 4,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.4) for +4 ATK, +4 MAG & +25 Max HP.',
+    sellValue: 42,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  wayfarer_gale_imbue_rune: {
+    id: 'wayfarer_gale_imbue_rune',
+    name: 'Gale Stride Imbue Rune',
+    kind: 'material',
+    minLevel: 10,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.10) for +6% Speed, +4% Crit & +30 Max HP.',
+    sellValue: 78,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starloom_ward_imbue_rune: {
+    id: 'starloom_ward_imbue_rune',
+    name: 'Starloom Anchor Imbue Rune',
+    kind: 'material',
+    minLevel: 16,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Socket into any equipment piece at Orin’s Forge (Enchanting Lv.16) for +8 ATK, +8 MAG, +8 DEF & +55 Max HP.',
+    sellValue: 135,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
   // === Era 6 Starlight Shoals Weapons & Starlight Sovereign Set (Lv.104–114) ===
   astral_tideblade: {
     id: 'astral_tideblade',
@@ -7757,6 +8813,30 @@ export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
     color: '#f97316',
     stats: { attack: 14, magic: 14, critChance: 7, maxHp: 60 },
     summary: '+14 ATK, +14 MAG, +7% Crit, +60 HP'
+  },
+  hearth_spark_imbue_rune: {
+    templateId: 'hearth_spark_imbue_rune',
+    name: 'Hearthfire Imbue',
+    reqRunecraftingLevel: 4,
+    color: '#f59e0b',
+    stats: { attack: 4, magic: 4, maxHp: 25 },
+    summary: '+4 ATK, +4 MAG, +25 HP'
+  },
+  wayfarer_gale_imbue_rune: {
+    templateId: 'wayfarer_gale_imbue_rune',
+    name: 'Gale Stride Imbue',
+    reqRunecraftingLevel: 10,
+    color: '#34d399',
+    stats: { speed: 6, critChance: 4, maxHp: 30 },
+    summary: '+6% Speed, +4% Crit, +30 HP'
+  },
+  starloom_ward_imbue_rune: {
+    templateId: 'starloom_ward_imbue_rune',
+    name: 'Starloom Anchor Imbue',
+    reqRunecraftingLevel: 16,
+    color: '#a855f7',
+    stats: { attack: 8, magic: 8, defense: 8, maxHp: 55 },
+    summary: '+8 ATK, +8 MAG, +8 DEF, +55 HP'
   }
 };
 

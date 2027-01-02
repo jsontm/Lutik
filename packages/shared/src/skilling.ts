@@ -373,6 +373,18 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     respawnMs: 16_000,
     baseChopMs: 920
   },
+  pine_tree: {
+    tierId: 'pine_tree',
+    name: 'Heartland Pine',
+    logTemplateId: 'pine_log',
+    reqLevel: 6,
+    xp: 38,
+    maxHp: 2,
+    minLogs: 1,
+    maxLogs: 2,
+    respawnMs: 18_000,
+    baseChopMs: 935
+  },
   birch_tree: {
     tierId: 'birch_tree',
     name: 'Silver Birch',
@@ -438,6 +450,19 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Heals 95 HP (stronger than Crimson Potion).'
   },
   {
+    id: 'cook_golden_flatbread',
+    outputTemplateId: 'golden_wheat_flatbread',
+    reqLevel: 2,
+    reqStationTier: 1,
+    cookDurationMs: 6200,
+    xp: 34,
+    ingredients: [
+      { templateId: 'golden_wheat', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Heals 85 HP + Homestead Harvest (+8% Gather Speed for 8 min).'
+  },
+  {
     id: 'cook_angler_herb_skewer',
     outputTemplateId: 'angler_herb_skewer',
     reqLevel: 5,
@@ -450,6 +475,33 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'oak_log', quantity: 1 }
     ],
     summary: "Restores 115 HP + Gatherer's Focus (+12% Gather Speed, +12% Double Harvest, +10% XP for 10 min)."
+  },
+  {
+    id: 'cook_pine_smoked_perch',
+    outputTemplateId: 'pine_smoked_perch',
+    reqLevel: 6,
+    reqStationTier: 1,
+    cookDurationMs: 6800,
+    xp: 58,
+    ingredients: [
+      { templateId: 'raw_perch', quantity: 1 },
+      { templateId: 'pine_log', quantity: 1 }
+    ],
+    summary: 'Restores 110 HP + Pine-Smoke Vigor (+6 ATK/MAG & +4% Crit for 8 min).'
+  },
+  {
+    id: 'cook_sunberry_galette',
+    outputTemplateId: 'sunberry_hearth_galette',
+    reqLevel: 7,
+    reqStationTier: 2,
+    cookDurationMs: 7000,
+    xp: 66,
+    ingredients: [
+      { templateId: 'golden_wheat', quantity: 1 },
+      { templateId: 'sunberry_cluster', quantity: 1 },
+      { templateId: 'pine_log', quantity: 1 }
+    ],
+    summary: 'Heals 115 HP + Orchard Stride (+12% Move Speed & +10% XP for 8 min).'
   },
   {
     id: 'cook_seared_trout',
@@ -479,6 +531,65 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
     summary: "Restores 155 HP + Boar's Might (+10 ATK/MAG, +8 DEF, +8 HP/2s Regen for 10 min)."
   },
   {
+    id: 'cook_honey_milk_custard',
+    outputTemplateId: 'sweet_milk_berry_custard',
+    reqLevel: 10,
+    reqStationTier: 2,
+    cookDurationMs: 7400,
+    xp: 82,
+    ingredients: [
+      { templateId: 'fresh_milk', quantity: 1 },
+      { templateId: 'ranch_egg', quantity: 1 },
+      { templateId: 'sunberry_cluster', quantity: 1 },
+      { templateId: 'pine_log', quantity: 1 }
+    ],
+    summary: 'Restores 120 HP & 75 MP + Creamery Focus (+10 MAG & +12 MP/2s Regen for 10 min).'
+  },
+  {
+    id: 'cook_heartland_egg_skillet',
+    outputTemplateId: 'hunters_boar_egg_skillet',
+    reqLevel: 11,
+    reqStationTier: 2,
+    cookDurationMs: 7600,
+    xp: 88,
+    ingredients: [
+      { templateId: 'wild_boar_haunch', quantity: 1 },
+      { templateId: 'ranch_egg', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'pine_log', quantity: 1 }
+    ],
+    summary: 'Restores 165 HP + Iron Skillet Grit (+12 ATK, +10 DEF & +10 HP/2s Regen for 10 min).'
+  },
+  {
+    id: 'cook_trout_pie',
+    outputTemplateId: 'mirrorlake_trout_pie',
+    reqLevel: 13,
+    reqStationTier: 2,
+    cookDurationMs: 7800,
+    xp: 98,
+    ingredients: [
+      { templateId: 'raw_trout', quantity: 1 },
+      { templateId: 'golden_wheat', quantity: 1 },
+      { templateId: 'fresh_milk', quantity: 1 },
+      { templateId: 'pine_log', quantity: 1 }
+    ],
+    summary: "Heals 155 HP + Barnaby's Catch (+14% Gather Speed & +14% Double Harvest for 10 min)."
+  },
+  {
+    id: 'cook_briar_spiced_stew',
+    outputTemplateId: 'shepherds_moonpetal_stew',
+    reqLevel: 15,
+    reqStationTier: 3,
+    cookDurationMs: 9200,
+    xp: 114,
+    ingredients: [
+      { templateId: 'savory_ranch_provisions', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'birch_log', quantity: 1 }
+    ],
+    summary: 'Restores 185 HP + Tavern Resolve (+12% XP & +10 DEF for 12 min).'
+  },
+  {
     id: 'cook_smoked_bass',
     outputTemplateId: 'smoked_bass',
     reqLevel: 16,
@@ -490,6 +601,22 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'birch_log', quantity: 1 }
     ],
     summary: 'Heals 145 HP + Ironbark (+14 DEF for 60s).'
+  },
+  {
+    id: 'cook_valenhold_banquet_loaf',
+    outputTemplateId: 'valenhold_anchor_loaf',
+    reqLevel: 18,
+    reqStationTier: 3,
+    cookDurationMs: 9600,
+    xp: 145,
+    ingredients: [
+      { templateId: 'golden_wheat', quantity: 2 },
+      { templateId: 'fresh_milk', quantity: 1 },
+      { templateId: 'wild_boar_haunch', quantity: 1 },
+      { templateId: 'sunberry_cluster', quantity: 1 },
+      { templateId: 'birch_log', quantity: 1 }
+    ],
+    summary: 'Heals 225 HP & 70 MP + First Guild Feast (+14 ATK/MAG, +12 DEF, +6% Crit & +10 HP/2s Regen for 15 min).'
   },
   {
     id: 'cook_golden_carp_feast',
@@ -835,6 +962,7 @@ export function computeStationCraftDurationMs(
 
 export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'blightwood_heartcore',
+  'warlord_ironfang_core',
   'archlich_phylactery_core',
   'ashen_titan_core'
 ]);
@@ -919,6 +1047,17 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     baseMineMs: 920,
     veinColor: '#e08245'
   },
+  silver_vein: {
+    tierId: 'silver_vein',
+    name: 'Quarry Tin-Silver Seam',
+    oreTemplateId: 'quarry_tin_ore',
+    reqLevel: 6,
+    xp: 42,
+    maxHp: 3,
+    respawnMs: 18_000,
+    baseMineMs: 935,
+    veinColor: '#cbd5e1'
+  },
   iron_vein: {
     tierId: 'iron_vein',
     name: 'Iron Vein',
@@ -987,6 +1126,19 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     summary: 'Smelt 2 Copper Ore into a solid Bronze Bar.'
   },
   {
+    id: 'smelt_tin_bronze_bar',
+    category: 'smelt',
+    outputTemplateId: 'bronze_bar',
+    outputQuantity: 2,
+    reqLevel: 6,
+    xp: 48,
+    ingredients: [
+      { templateId: 'quarry_tin_ore', quantity: 1 },
+      { templateId: 'copper_ore', quantity: 1 }
+    ],
+    summary: 'Alloy 1 Quarry Tin-Silver Ore + 1 Copper Ore into 2 high-yield Bronze Bars.'
+  },
+  {
     id: 'smelt_iron_bar',
     category: 'smelt',
     outputTemplateId: 'iron_bar',
@@ -1039,6 +1191,18 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 36,
     ingredients: [{ templateId: 'bronze_bar', quantity: 1 }],
     summary: 'Forge a Runed Whetstone (+14 ATK/MAG, +10% Crit for 90s).'
+  },
+  {
+    id: 'forge_tin_riveted_buckler',
+    category: 'forge',
+    outputTemplateId: 'tin_riveted_buckler',
+    reqLevel: 6,
+    xp: 78,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'quarry_tin_ore', quantity: 2 }
+    ],
+    summary: 'Forge a Lv.6 Knight Tin-Riveted Bronze Buckler (+11 DEF, +38 Max HP, +3 ATK).'
   },
   {
     id: 'smith_starlight_stone',
@@ -1970,6 +2134,114 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     summary: 'Era 2 Masterwork Lv.36 Wizard Phylactery Spirestaff (Requires Tier 3 Master Foundry!).'
   },
   {
+    id: 'smith_frontier_artisan_hood',
+    category: 'forge',
+    outputTemplateId: 'frontier_artisan_hood',
+    reqLevel: 22,
+    xp: 310,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'willow_log', quantity: 3 },
+      { templateId: 'timberwolf_pelt', quantity: 2 }
+    ],
+    summary: 'Era 2 Lv.24 Frontier Artisan Hood (Skilling Set 1/3).'
+  },
+  {
+    id: 'smith_frontier_artisan_coat',
+    category: 'forge',
+    outputTemplateId: 'frontier_artisan_coat',
+    reqLevel: 23,
+    xp: 340,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'spider_silk_spool', quantity: 3 }
+    ],
+    summary: 'Era 2 Lv.24 Frontier Timberland Coat (Skilling Set 2/3).'
+  },
+  {
+    id: 'smith_frontier_prospector_ring',
+    category: 'forge',
+    outputTemplateId: 'frontier_prospector_ring',
+    reqLevel: 24,
+    xp: 360,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'mithril_ore', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: "Era 2 Lv.24 Frontier Prospector's Ring (Completes 3pc Frontier Artisan Set!)."
+  },
+  {
+    id: 'smith_ironfang_warcleaver',
+    category: 'forge',
+    outputTemplateId: 'ironfang_warcleaver',
+    reqLevel: 35,
+    xp: 610,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'elderwood_log', quantity: 3 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Warlord Masterwork Lv.36 Knight Ironfang Sovereign Cleaver (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ironfang_siegebow',
+    category: 'forge',
+    outputTemplateId: 'ironfang_siegebow',
+    reqLevel: 35,
+    xp: 610,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Warlord Masterwork Lv.36 Bowman Ironfang Siege Longbow (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ironfang_hexstaff',
+    category: 'forge',
+    outputTemplateId: 'ironfang_hexstaff',
+    reqLevel: 35,
+    xp: 610,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'emberroot', quantity: 5 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Warlord Masterwork Lv.36 Wizard Ironfang Sovereign Rod (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_warlord_ironfang_crown',
+    category: 'forge',
+    outputTemplateId: 'warlord_ironfang_crown',
+    reqLevel: 37,
+    xp: 680,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: "Era 2 Masterwork Lv.38 Warlord's Ironfang Crown (Warlord Set — Tier 3 Foundry!)."
+  },
+  {
+    id: 'smith_warlord_ironfang_warplate',
+    category: 'forge',
+    outputTemplateId: 'warlord_ironfang_warplate',
+    reqLevel: 38,
+    xp: 740,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 6 },
+      { templateId: 'iron_bar', quantity: 5 },
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'warlord_ironfang_core', quantity: 1 }
+    ],
+    summary: "Era 2 Masterwork Lv.38 Warlord's Ironfang Warplate (Warlord Set — Tier 3 Foundry!)."
+  },
+  {
     id: 'smith_ashen_sovereign_blade',
     category: 'forge',
     outputTemplateId: 'ashen_sovereign_blade',
@@ -2438,6 +2710,31 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
       { templateId: 'bronze_arrowhead', quantity: 15 }
     ],
     summary: 'Fletch 15 Bronze Arrows (+3 ATK in Ammo slot).'
+  },
+  {
+    id: 'fletch_pine_arrows',
+    category: 'arrows',
+    outputTemplateId: 'bronze_arrow',
+    outputQuantity: 24,
+    reqLevel: 6,
+    xp: 46,
+    ingredients: [
+      { templateId: 'pine_log', quantity: 1 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Fletch 24 straight-grained Heartland Pine Bronze Arrows in one bulk batch.'
+  },
+  {
+    id: 'fletch_pine_longbow',
+    category: 'bows',
+    outputTemplateId: 'pine_longbow',
+    reqLevel: 6,
+    xp: 76,
+    ingredients: [
+      { templateId: 'pine_log', quantity: 2 },
+      { templateId: 'spun_flax', quantity: 1 }
+    ],
+    summary: 'Carve a springy Lv.6 Heartland Pine Longbow (+16 ATK, +7% Crit, +6 Speed).'
   },
   {
     id: 'fletch_iron_arrows',
@@ -3109,6 +3406,17 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: 'Stat-buff Elixir (+12 ATK & +6% Crit Chance for 90s). Drink straight from your Bag!'
   },
   {
+    id: 'brew_swiftfoot_tonic',
+    outputTemplateId: 'swiftfoot_trail_brew',
+    reqLevel: 3,
+    xp: 42,
+    ingredients: [
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'sunberry_cluster', quantity: 1 }
+    ],
+    summary: 'Brisk road-runner brew granting +16% Move Speed for 8 min.'
+  },
+  {
     id: 'brew_tonic_prospector',
     outputTemplateId: 'tonic_prospector',
     reqLevel: 5,
@@ -3120,6 +3428,40 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: '+15% Gather Speed & +18% Double Harvest across all gathering skills for 10 min! Stacks with Food.'
   },
   {
+    id: 'brew_stonehide_brew',
+    outputTemplateId: 'stonehide_draught',
+    reqLevel: 7,
+    xp: 64,
+    ingredients: [
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'quarry_tin_ore', quantity: 1 }
+    ],
+    summary: 'Mineral-infused ward draught granting +12 DEF & a 100 HP Protective Shield for 6 min.'
+  },
+  {
+    id: 'brew_scholars_tea',
+    outputTemplateId: 'aldous_scholar_tea',
+    reqLevel: 9,
+    xp: 74,
+    ingredients: [
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'golden_wheat', quantity: 1 }
+    ],
+    summary: 'Valenhold Library study tea granting +15% Combat & Skill XP for 10 min.'
+  },
+  {
+    id: 'brew_anointed_briar_oil',
+    outputTemplateId: 'anointed_briar_ward_oil',
+    reqLevel: 11,
+    xp: 88,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Consecrated Briarwood oil granting +14 ATK/MAG, +8% Crit & 120 HP Shield for 8 min.'
+  },
+  {
     id: 'brew_elixir_arcana',
     outputTemplateId: 'elixir_arcana',
     reqLevel: 12,
@@ -3129,6 +3471,17 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'sunleaf_herb', quantity: 1 }
     ],
     summary: '+14 MAG & +12 MP/2s Regen for 90s.'
+  },
+  {
+    id: 'brew_heartland_gather_draught',
+    outputTemplateId: 'heartland_gather_draught',
+    reqLevel: 14,
+    xp: 108,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'spun_flax', quantity: 1 }
+    ],
+    summary: 'Master gatherer brew granting +18% Gather Speed & +20% Double Harvest for 12 min.'
   },
   {
     id: 'brew_cleanse_draught',
@@ -3527,6 +3880,41 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'rune_essence', quantity: 4 }
     ],
     summary: 'Lv.24 Bowman wind-imbued signet ring (+20 ATK, +6% Crit, +6 Speed).'
+  },
+  // Era 1 Starloom Gear-Imbue Runes (Lv.4, Lv.10, Lv.16)
+  {
+    id: 'craft_hearth_spark_imbue',
+    outputTemplateId: 'hearth_spark_imbue_rune',
+    reqLevel: 4,
+    xp: 52,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 2 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: 'Attune a Hearthfire Imbue Rune (socket into gear at Lv.4 for +4 ATK, +4 MAG & +25 HP).'
+  },
+  {
+    id: 'craft_wayfarer_gale_imbue',
+    outputTemplateId: 'wayfarer_gale_imbue_rune',
+    reqLevel: 10,
+    xp: 96,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 1 }
+    ],
+    summary: 'Attune a Gale Stride Imbue Rune (socket into gear at Lv.10 for +6% Speed, +4% Crit & +30 HP).'
+  },
+  {
+    id: 'craft_starloom_ward_imbue',
+    outputTemplateId: 'starloom_ward_imbue_rune',
+    reqLevel: 16,
+    xp: 158,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'cut_sapphire', quantity: 1 }
+    ],
+    summary: 'Attune a Starloom Anchor Imbue Rune (socket into gear at Lv.16 for +8 ATK, +8 MAG, +8 DEF & +55 HP).'
   }
 ];
 
@@ -4665,6 +5053,13 @@ const MINING_GEM_TABLE_BY_ORE: Record<
       { templateId: 'uncut_emerald', weight: 24 }
     ]
   },
+  silver_vein: {
+    baseChance: 0.16,
+    gems: [
+      { templateId: 'uncut_sapphire', weight: 55 },
+      { templateId: 'uncut_emerald', weight: 45 }
+    ]
+  },
   iron_vein: {
     baseChance: 0.17,
     gems: [
@@ -5063,6 +5458,19 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     location: 'West Meadows • Heartland Agility Park (Circuit 3/3)',
     summary: 'Finish the 3-post Heartland Runner’s Trail in order for +95 Lap Bonus XP & guaranteed Wayfarer Mark!'
   },
+  wayfare_mirrorlake_pier: {
+    nodeId: 'wayfare_mirrorlake_pier',
+    zoneId: 'mirrorlake',
+    name: 'Mirrorlake Shore Pier Vault',
+    actionVerb: 'vaulted down the Mirrorlake Shore Pier',
+    reqLevel: 5,
+    xp: 64,
+    markChance: 0.35,
+    destX: 4,
+    destY: 17,
+    location: 'Mirrorlake Shore',
+    summary: 'Weathered timber pier run speeding anglers swiftly along Mirrorlake’s western shoreline.'
+  },
   wayfare_meadows_brook: {
     nodeId: 'wayfare_meadows_brook',
     zoneId: 'meadows',
@@ -5076,6 +5484,75 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     location: 'West Meadows & Old Mill',
     summary: 'Agile stepping-stone crossing speeding travel east across Sunlit Brook toward Sunbrook Crossing.'
   },
+  wayfare_ironpeak_handhold: {
+    nodeId: 'wayfare_ironpeak_handhold',
+    zoneId: 'ironpeak',
+    name: 'Ironpeak Switchback Handhold',
+    actionVerb: 'scaled the Ironpeak Switchback Handholds',
+    reqLevel: 10,
+    xp: 102,
+    markChance: 0.42,
+    destX: 11,
+    destY: 6,
+    location: 'Ironpeak Mines',
+    summary: 'Pitoned quarry handholds scaling directly up the cliff face to upper Copper & Tin-Silver ledges.'
+  },
+  wayfare_whisper_1: {
+    nodeId: 'wayfare_whisper_1',
+    zoneId: 'whisperwood',
+    name: 'Whisperwood Canopy Post I',
+    actionVerb: 'vaulted the Whisperwood Canopy Beam',
+    reqLevel: 12,
+    xp: 108,
+    markChance: 0.42,
+    destX: 38,
+    destY: 2,
+    circuitIndex: 1,
+    location: 'Whisperwood Glade • Canopy Circuit (Circuit 1/3)',
+    summary: 'Start of the Lv.12 Whisperwood Canopy Circuit — spring east along the pine bough walkway.'
+  },
+  wayfare_whisper_2: {
+    nodeId: 'wayfare_whisper_2',
+    zoneId: 'whisperwood',
+    name: 'Whisperwood Canopy Post II',
+    actionVerb: 'leapt across the Silver Birch Strut',
+    reqLevel: 12,
+    xp: 118,
+    markChance: 0.46,
+    destX: 46,
+    destY: 2,
+    circuitIndex: 2,
+    location: 'Whisperwood Glade • Canopy Circuit (Circuit 2/3)',
+    summary: 'Second post of the Whisperwood Canopy Circuit — vault across the high birch timber beam.'
+  },
+  wayfare_whisper_3: {
+    nodeId: 'wayfare_whisper_3',
+    zoneId: 'whisperwood',
+    name: 'Whisperwood Canopy Post III',
+    actionVerb: 'glided down the Canopy Rope-Drop',
+    reqLevel: 12,
+    xp: 128,
+    lapBonusXp: 150,
+    markChance: 0.58,
+    destX: 32,
+    destY: 2,
+    circuitIndex: 3,
+    location: 'Whisperwood Glade • Canopy Circuit (Circuit 3/3)',
+    summary: 'Finish the 3-post Whisperwood Canopy Circuit in order for +150 Lap Bonus XP & guaranteed Wayfarer Mark!'
+  },
+  wayfare_briarwood_vine: {
+    nodeId: 'wayfare_briarwood_vine',
+    zoneId: 'briarwood_thicket',
+    name: 'Briarwood Ridge Vine-Swing',
+    actionVerb: 'swung across the Briarwood Ridge Vine',
+    reqLevel: 15,
+    xp: 132,
+    markChance: 0.48,
+    destX: 38,
+    destY: 2,
+    location: 'Briarwood Thicket',
+    summary: 'Stout ranger vine-line arcing east over the thorn-choked Briarwood ridge.'
+  },
   wayfare_whisperwood_canopy: {
     nodeId: 'wayfare_whisperwood_canopy',
     zoneId: 'whisperwood',
@@ -5088,6 +5565,19 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     destY: 17,
     location: 'Whisperwood Edge',
     summary: 'Forest canopy rope-line launching scouts north into the Birch & Elderwood groves.'
+  },
+  wayfare_timberlands_river: {
+    nodeId: 'wayfare_timberlands_river',
+    zoneId: 'ironfang_timberlands',
+    name: 'Ironfang Timber-Log Leap',
+    actionVerb: 'leapt across the Ironfang Timber-Log Bridge',
+    reqLevel: 24,
+    xp: 185,
+    markChance: 0.54,
+    destX: 26,
+    destY: 6,
+    location: 'Ironfang Timberlands',
+    summary: 'Felled frontier pine log shortcut vaulting scouts straight across the Ironfang warpath.'
   },
   wayfare_ironpeak_ridge: {
     nodeId: 'wayfare_ironpeak_ridge',
@@ -5274,6 +5764,13 @@ export const FARM_PLOT_CATALOG: Record<string, FarmPlotDef> = {
     reqLevel: 1,
     location: 'Valenhold Haven (SW Homestead Quarter)'
   },
+  farm_sunbrook_terrace: {
+    plotId: 'farm_sunbrook_terrace',
+    zoneId: 'sunbrook_crossing',
+    name: 'Sunbrook Crossing Terrace',
+    reqLevel: 6,
+    location: 'Sunbrook Crossing'
+  },
   farm_meadows_allotment: {
     plotId: 'farm_meadows_allotment',
     zoneId: 'meadows',
@@ -5281,12 +5778,26 @@ export const FARM_PLOT_CATALOG: Record<string, FarmPlotDef> = {
     reqLevel: 8,
     location: 'Whispering Meadows'
   },
+  farm_mirrorlake_garden: {
+    plotId: 'farm_mirrorlake_garden',
+    zoneId: 'mirrorlake',
+    name: 'Mirrorlake Shore Garden',
+    reqLevel: 12,
+    location: 'Mirrorlake Shore'
+  },
   farm_whisperwood_glade: {
     plotId: 'farm_whisperwood_glade',
     zoneId: 'whisperwood',
     name: 'Whisperwood Forest Loam Plot',
     reqLevel: 18,
     location: 'Whisperwood Glade'
+  },
+  farm_frontier_allotment: {
+    plotId: 'farm_frontier_allotment',
+    zoneId: 'frontier_outpost',
+    name: 'Frontier Outpost Allotment',
+    reqLevel: 24,
+    location: 'Frontier Outpost'
   },
   farm_dunes_oasis: {
     plotId: 'farm_dunes_oasis',
@@ -5474,6 +5985,13 @@ export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
     reqLevel: 1,
     location: 'Valenhold Haven (SW Homestead Quarter)'
   },
+  ranch_sunbrook_coop: {
+    penId: 'ranch_sunbrook_coop',
+    zoneId: 'sunbrook_crossing',
+    name: 'Sunbrook Crossing Coop',
+    reqLevel: 6,
+    location: 'Sunbrook Crossing'
+  },
   ranch_meadows_pasture: {
     penId: 'ranch_meadows_pasture',
     zoneId: 'meadows',
@@ -5481,12 +5999,26 @@ export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
     reqLevel: 10,
     location: 'Whispering Meadows'
   },
+  ranch_briarwood_glade: {
+    penId: 'ranch_briarwood_glade',
+    zoneId: 'briarwood_thicket',
+    name: 'Briarwood Glade Enclosure',
+    reqLevel: 16,
+    location: 'Briarwood Thicket'
+  },
   ranch_whisperwood_paddock: {
     penId: 'ranch_whisperwood_paddock',
     zoneId: 'whisperwood',
     name: 'Whisperwood Orchard Pasture',
     reqLevel: 24,
     location: 'Whisperwood Glade'
+  },
+  ranch_frontier_corral: {
+    penId: 'ranch_frontier_corral',
+    zoneId: 'frontier_outpost',
+    name: 'Frontier Outpost Corral',
+    reqLevel: 26,
+    location: 'Frontier Outpost'
   },
   ranch_frostpeak_alpaca: {
     penId: 'ranch_frostpeak_alpaca',

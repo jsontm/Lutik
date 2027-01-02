@@ -89,19 +89,23 @@ describe('Living World Client — Hero-Centered Camera Overscroll, Proximity Res
     ).toBe(0);
   });
 
-  it('routes navigation compass, World Map region lookup, and ambient soundtracks seamlessly for all 7 micro-lairs', () => {
-    expect(Object.keys(LAIR_BLUEPRINTS).length).toBe(7);
+  it('routes navigation compass, World Map region lookup, and ambient soundtracks seamlessly for all 10 micro-lairs', () => {
+    expect(Object.keys(LAIR_BLUEPRINTS).length).toBe(10);
 
     // Routing into a lair from Valenhold steps through parent zone first, then straight into the lair
     expect(findNextZoneHop('valenhold', 'lair_mill_cellar')).toBe('meadows');
     expect(findNextZoneHop('meadows', 'lair_mill_cellar')).toBe('lair_mill_cellar');
     expect(findNextZoneHop('lair_mill_cellar', 'valenhold')).toBe('meadows');
     expect(findNextZoneHop('lair_prospector_shaft', 'ironpeak')).toBe('ironpeak');
+    // Era 2 lair routing
+    expect(findNextZoneHop('goblin_outpost', 'lair_goblin_war_tunnel')).toBe('lair_goblin_war_tunnel');
+    expect(findNextZoneHop('ironfang_timberlands', 'lair_ironfang_mine')).toBe('lair_ironfang_mine');
+    expect(findNextZoneHop('sunken_catacombs', 'lair_bone_reliquary')).toBe('lair_bone_reliquary');
 
     for (const lairId of Object.keys(LAIR_BLUEPRINTS)) {
       const parentId = LAIR_PARENT_ZONE[lairId];
       expect(parentId, `${lairId} has parent overworld zone`).toBeTruthy();
-      expect(getRegionForZoneId(lairId).id).toBe('heartland_valleys');
+      expect(getRegionForZoneId(lairId).id).toBe(getRegionForZoneId(parentId).id);
       expect(resolveZoneTrackId(lairId)).toBeTruthy();
     }
   });

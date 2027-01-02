@@ -4659,7 +4659,7 @@ export class WorldRenderer {
       }
     }
 
-    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse, Meadows Old Mill, Quarry Shack, Sunbrook Hamlet, Highland Watchpost, Briarwood Chapel & Starfall Outposts
+    // Medieval Valenhold Village Cottages, Frontier Bastion Garrison, Mirrorlake Boathouse, Meadows Old Mill, Quarry Shack, Sunbrook Hamlet, Highland Watchpost, Briarwood Chapel & Starfall Outposts
     const zoneBuildings = getZoneBuildings(this.map.id);
     if (zoneBuildings.length > 0) {
       const eavePadTiles = BUILDING_EAVE_PAD_TILES;
@@ -6959,7 +6959,9 @@ export class WorldRenderer {
                 ? '#78e3ad'
                 : node.tierId === 'birch_tree'
                   ? '#e8f582'
-                  : '#a6e68a';
+                  : node.tierId === 'pine_tree'
+                    ? '#34d399'
+                    : '#a6e68a';
         const leafBurstCol =
           node.tierId === 'ashen_tree'
             ? '#fb923c'
@@ -6967,7 +6969,9 @@ export class WorldRenderer {
               ? '#c084fc'
               : node.tierId === 'birch_tree'
                 ? '#bef264'
-                : '#4ade80';
+                : node.tierId === 'pine_tree'
+                  ? '#10b981'
+                  : '#4ade80';
 
         const groundY = Math.round((node.y + 0.96) * ts);
         const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32) * treeScale) : ts;
@@ -7150,7 +7154,7 @@ export class WorldRenderer {
               ? 'ore_starlight'
               : node.tierId === 'mithril_vein'
                 ? 'ore_mithril'
-                : node.tierId === 'iron_vein'
+                : node.tierId === 'iron_vein' || node.tierId === 'silver_vein'
                   ? 'ore_iron'
                   : 'ore_copper';
         const oreVariantIdx = (hash2d(resourceMapSeed, oreBaseKey.length * 13, 307) + resourceTierIdx) % 3;
@@ -13196,7 +13200,7 @@ export class WorldRenderer {
           `${p.name} [${p.level}]${upgradeSuffix}`,
           heroBaseX + ts / 2,
           nameLabelY,
-          isDuelOpp ? '#fb923c' : p.isModerator && !isSelf ? '#93c5fd' : nameColor,
+          isDuelOpp ? '#fb923c' : p.isModerator && !isSelf ? '#fde047' : nameColor,
           isDuelOpp ? getPixelIconCanvas('sword_cross') : p.isModerator ? getPixelIconCanvas('mod_badge') : null
         );
         let topLabelY = nameLabelY - 14;
@@ -18475,7 +18479,7 @@ export class WorldRenderer {
       if (isTutorialZoneId(id)) {
         return { colors: ['#fef08a', '#e0f2fe', '#fbcfe8'], vx: 15, vy: 10, count: 22, glow: true, shape: 'petal' };
       }
-      if (id === 'meadows' || id === 'meadows_quarry' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
+      if (id === 'meadows' || id === 'meadows_quarry' || id === 'sunbrook_crossing' || id === 'goblin_outpost' || id === 'frontier_outpost') {
         return { colors: ['#fef08a', '#fffbeb', '#bbf7d0'], vx: 16, vy: 8, count: 24, glow: true, shape: 'pollen' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals') {
@@ -18487,7 +18491,8 @@ export class WorldRenderer {
         id === 'briarwood_thicket' ||
         id === 'briarwood_chapel_grounds' ||
         id === 'blightwood_outskirts' ||
-        id === 'blightwood_glade'
+        id === 'blightwood_glade' ||
+        id === 'ironfang_timberlands'
       ) {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'mote' };
       }
@@ -19623,6 +19628,8 @@ export class WorldRenderer {
     if (
       id === 'ruins' ||
       id === 'sunken_catacombs' ||
+      id === 'bonechill_barrows' ||
+      id === 'ironfang_fortress' ||
       id === 'ashen_citadel' ||
       id.startsWith('pq_') ||
       id.startsWith('rift_') ||
@@ -19949,7 +19956,9 @@ export class WorldRenderer {
       this.map.id === 'briarwood_chapel_grounds' ||
       this.map.id === 'blightwood_outskirts' ||
       this.map.id === 'blightwood_glade' ||
-      this.map.id === 'goblin_outpost';
+      this.map.id === 'goblin_outpost' ||
+      this.map.id === 'frontier_outpost' ||
+      this.map.id === 'ironfang_timberlands';
 
     const zoneBuildings = getZoneBuildings(this.map.id);
     const buildingBaseSet = new Set<string>();

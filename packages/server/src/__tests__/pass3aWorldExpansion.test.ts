@@ -23,7 +23,7 @@ describe('Pass 3A — Era 1 World Expansion, Cluster Roads, Travel Hubs, Halden 
   it('expands Era 1 to 13 Heartland Valleys maps, clears doorstep Valenhold trees, and seals Valenhold backdoors to Ironpeak & Ruins', () => {
     const heartlandIds = WORLD_MAP_REGION_MAP.heartland_valleys.zoneIds;
     expect(heartlandIds).toHaveLength(13);
-    expect(WORLD_MAP_ZONES).toHaveLength(25);
+    expect(WORLD_MAP_ZONES).toHaveLength(29);
 
     // 4 brand-new Era 1 cluster maps exist with exploration-scale footprints
     for (const newId of ['meadows_quarry', 'highland_watch', 'briarwood_chapel_grounds', 'blightwood_outskirts'] as const) {

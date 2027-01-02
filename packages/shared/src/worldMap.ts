@@ -134,13 +134,20 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
     id: 'frontier_crypts',
     name: 'Frontier & Crypts',
     shortName: 'Frontier',
-    subtitle: 'Goblin Raider Stockade & Sunken Undead Catacombs',
-    levelLabel: 'Lv.21–40',
+    subtitle: '6 Interconnected Era 2 Zones — Frontier Bastion Hub, Timberlands, Goblin Outpost, Bonechill Barrows, Sunken Catacombs & Ironfang Fortress',
+    levelLabel: 'Safe • Lv.21–40',
     eraLabel: 'Era 2',
     accentColor: '#a3e635',
     continentX: 66,
     continentY: 67,
-    zoneIds: ['goblin_outpost', 'sunken_catacombs'],
+    zoneIds: [
+      'goblin_outpost',
+      'frontier_outpost',
+      'ironfang_timberlands',
+      'bonechill_barrows',
+      'ironfang_fortress',
+      'sunken_catacombs'
+    ],
     cropBox: { x0: 45, y0: 48, span: 42 },
     borderExits: [
       {
@@ -149,7 +156,7 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'goblin_outpost',
         label: 'Frontier Gate → Heartland',
         arrow: '↑',
-        x: 74,
+        x: 54,
         y: 12
       },
       {
@@ -159,7 +166,7 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         label: 'Ashen Borderlands',
         arrow: '←',
         x: 11,
-        y: 62
+        y: 52
       }
     ]
   },
@@ -694,8 +701,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#a78bfa',
     regionId: 'heartland_valleys',
-    mapX: 85,
-    mapY: 56,
+    mapX: 91,
+    mapY: 51,
     regionX: 91,
     regionY: 83,
     activities: ['Grand Fen Moat, 3 Bridges & Ancient Sanctum Island', 'Elderwood, Rare Ashen Timber & 2 Rune Monoliths', 'Blighted Root Cavern & Elderwood Sentinels (Lv.15–20)']
@@ -756,7 +763,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'sunken_catacombs',
     name: 'Sunken Catacombs',
     shortName: 'Catacombs',
-    subtitle: 'Era 2 Undead Crypts — Skeleton Swordsmen, Crypt Guards & Bone Archers',
+    subtitle: 'Era 2 Undead Crypts — Skeletons, Wraiths, Necromancers & Bone Archers',
     levelLabel: 'Lv.31–40',
     era: 2,
     kind: 'combat',
@@ -764,25 +771,89 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'frontier_crypts',
     mapX: 56,
     mapY: 70,
-    regionX: 26.2,
-    regionY: 52.4,
-    activities: ['Era 2 • 2nd Job (Lv.30+) Undead Crypts', 'Skeletons (Lv.32–35) & Bone Archers (Lv.38)', 'West Passage to Ashen Ruins (Lv.41–50)']
+    regionX: 25.0,
+    regionY: 42.0,
+    activities: ['Era 2 • 2nd Job (Lv.30+) Undead Crypts', 'Sealed Bone Reliquary Lair (Lv.35–40)', 'West Passage to Ashen Ruins (Lv.41–50)']
   },
   {
     id: 'goblin_outpost',
     name: 'Goblin Outpost',
     shortName: 'Goblin Camp',
-    subtitle: 'Era 2 Raider Stockade — Goblin Footmen, Scouts & Era 2 Slayer Initiation',
+    subtitle: 'Era 2 Raider Stockade — Goblin Footmen, Bruisers, Shamans, War-Tunnel Lair & Era 2 Slayer Initiation',
     levelLabel: 'Lv.21–30',
     era: 2,
     kind: 'combat',
     accentColor: '#a3e635',
     regionId: 'frontier_crypts',
-    mapX: 72,
-    mapY: 65,
-    regionX: 64.3,
-    regionY: 40.5,
-    activities: ['Era 2 • Goblin Cutthroats (Lv.22) & Slayer Guild Writ (Lv.20+)', 'Raider Campfire Hearth & Outpost Bounty Board', 'West Descent to Sunken Catacombs (Lv.31–40)']
+    mapX: 74,
+    mapY: 63,
+    regionX: 50.0,
+    regionY: 32.0,
+    activities: ['Era 2 • Hub Bounty Board, Captain Dren & Slayer Initiation (Lv.20+)', 'Goblin War-Tunnel Lair (Lv.24–28)', 'East Gate to Frontier Bastion (Safe Hub)']
+  },
+  {
+    id: 'frontier_outpost',
+    name: 'Frontier Bastion',
+    shortName: 'Bastion',
+    subtitle: 'Era 2 Safe Garrison Hub — Royal Vault, Field Foundry, Iron Mug Tavern & PQ Command',
+    levelLabel: 'Safe • Era 2',
+    era: 2,
+    kind: 'town',
+    accentColor: '#facc15',
+    regionId: 'frontier_crypts',
+    mapX: 84,
+    mapY: 60,
+    regionX: 76.0,
+    regionY: 32.0,
+    activities: ['Safe Hub • Vaultkeeper Holt & Tier 3 Field Foundry', 'The Iron Mug Mess Hall (Shop + Tier 2 Kitchen)', 'Ironfang Warfront 6-Zone PQ (Lv.26–36)']
+  },
+  {
+    id: 'ironfang_timberlands',
+    name: 'Ironfang Timberlands',
+    shortName: 'Timberlands',
+    subtitle: 'Era 2 Frontier Wilds — Direwolves, Grizzlies, Sappers, Mithril Bluffs & Trout River',
+    levelLabel: 'Lv.22–30',
+    era: 2,
+    kind: 'combat',
+    accentColor: '#4ade80',
+    regionId: 'frontier_crypts',
+    mapX: 91,
+    mapY: 69,
+    regionX: 78.0,
+    regionY: 62.0,
+    activities: ['Era 2 • Willow/Elderwood, Mithril & Spear Fishing', 'Collapsed Ironfang Drift Lair (Lv.27–32)', 'West Road to Ironfang Fortress (Lv.33–40)']
+  },
+  {
+    id: 'bonechill_barrows',
+    name: 'Bonechill Barrows',
+    shortName: 'Barrows',
+    subtitle: 'Era 2 Misty Tombs — Barrow Ghouls, Crypt Wraiths, Necromancers & Gargoyles',
+    levelLabel: 'Lv.31–38',
+    era: 2,
+    kind: 'combat',
+    accentColor: '#94a3b8',
+    regionId: 'frontier_crypts',
+    mapX: 62,
+    mapY: 79,
+    regionX: 46.0,
+    regionY: 58.0,
+    activities: ['Era 2 • Gravewarden Orla & Barrow Rune Monolith', 'Mithril Cairns & Emberroot Patches', 'South Gate to Ironfang Fortress (Lv.33–40)']
+  },
+  {
+    id: 'ironfang_fortress',
+    name: 'Ironfang Fortress',
+    shortName: 'Fortress',
+    subtitle: 'Era 2 Apex Siege Keep — Siegebreakers, Warhounds, Legionnaires & Warlord Krag World Boss',
+    levelLabel: 'Lv.33–40',
+    era: 2,
+    kind: 'combat',
+    accentColor: '#fb7185',
+    regionId: 'frontier_crypts',
+    mapX: 82,
+    mapY: 71,
+    regionX: 54.0,
+    regionY: 82.0,
+    activities: ['Era 2 World Boss • Warlord Krag (Lv.36)', 'Warlord Ironfang Core & Apex Mithril Veins', 'Elites: Warhounds, Legionnaires & Reavers (Lv.35–39)']
   },
 
   // Far South Citadel (Era 3) & Sunscorched Desert Cape (Era 4, Lv.61–80)
@@ -862,9 +933,15 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   // Western Starlight Charter Boat Spur (Era 6)
   ['mirrorlake', 'starlight_cove'],
   ['starlight_cove', 'starlight_shoals'],
-  // Guarded Frontier Gate -> Era 2 Frontier & Crypts -> Era 3 Ashen -> Era 4 Desert
+  // Guarded Frontier Gate -> Era 2 Frontier & Crypts Multi-Map Network (Lv.21–40) -> Era 3 Ashen -> Era 4 Desert
   ['briarwood_chapel_grounds', 'goblin_outpost'],
+  ['goblin_outpost', 'frontier_outpost'],
+  ['goblin_outpost', 'bonechill_barrows'],
   ['goblin_outpost', 'sunken_catacombs'],
+  ['frontier_outpost', 'ironfang_timberlands'],
+  ['ironfang_timberlands', 'ironfang_fortress'],
+  ['bonechill_barrows', 'sunken_catacombs'],
+  ['bonechill_barrows', 'ironfang_fortress'],
   ['sunken_catacombs', 'ruins'],
   ['ruins', 'ashen_citadel'],
   ['ashen_citadel', 'sunscorched_dunes'],
@@ -965,9 +1042,20 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'bli_burrow', zoneId: 'blightwood_glade', name: 'Blighted Root Cavern', x: 60, y: 14, radius: 9, tag: 'Lv.15–18 Lair' },
   { id: 'bli_moat', zoneId: 'blightwood_glade', name: 'Grand Fen Moat', x: 38, y: 39, radius: 10, tag: 'Harpoon Fishing & Herbs' },
 
-  // Frontier & Crypts
+  // Frontier & Crypts (Era 2, 6 Overworld Zones)
   { id: 'gob_camp', zoneId: 'goblin_outpost', name: 'Raider Campfire', x: 14, y: 9, radius: 6, tag: 'Stockade Center' },
   { id: 'gob_palisade', zoneId: 'goblin_outpost', name: 'East Watchpost', x: 22, y: 12, radius: 6, tag: 'Lv.21–30 Goblins' },
+  { id: 'fro_bastion_plaza', zoneId: 'frontier_outpost', name: 'Bastion Plaza', x: 17, y: 13, radius: 7, tag: 'Safe Hub & Fountain' },
+  { id: 'fro_bastion_hall', zoneId: 'frontier_outpost', name: 'Command Hall & Vault', x: 8, y: 7, radius: 5, tag: 'Bank & Command' },
+  { id: 'fro_bastion_foundry', zoneId: 'frontier_outpost', name: 'Field Foundry', x: 17, y: 7, radius: 5, tag: 'Tier 3 Smithing' },
+  { id: 'fro_bastion_tavern', zoneId: 'frontier_outpost', name: 'The Iron Mug', x: 26, y: 7, radius: 5, tag: 'Shop & Kitchen' },
+  { id: 'tim_camp', zoneId: 'ironfang_timberlands', name: "Halen's Logging Watch", x: 17, y: 5, radius: 7, tag: 'Tracker Halen' },
+  { id: 'tim_river', zoneId: 'ironfang_timberlands', name: 'Ironfang Rapid River', x: 29, y: 13, radius: 7, tag: 'Fishing & Mithril Bluff' },
+  { id: 'tim_clearing', zoneId: 'ironfang_timberlands', name: 'Direwolf Clearing', x: 12, y: 18, radius: 8, tag: 'Lv.24–27 Beasts' },
+  { id: 'bar_cairns', zoneId: 'bonechill_barrows', name: 'Bonechill Cairns', x: 17, y: 11, radius: 8, tag: 'Lv.31–38 Undead' },
+  { id: 'bar_monolith', zoneId: 'bonechill_barrows', name: 'Barrow Monolith', x: 30, y: 12, radius: 6, tag: 'Rune Essence & Mithril' },
+  { id: 'for_ramparts', zoneId: 'ironfang_fortress', name: 'North Siege Gate', x: 18, y: 4, radius: 6, tag: 'Siege-Breaker Garrik' },
+  { id: 'for_arena', zoneId: 'ironfang_fortress', name: "Warlord's Siege Yard", x: 19, y: 13, radius: 8, tag: 'Lv.36 World Boss Arena' },
   { id: 'cat_crypt', zoneId: 'sunken_catacombs', name: 'Hall of Bones', x: 14, y: 9, radius: 7, tag: 'Lv.31–40 Undead' },
   { id: 'cat_monolith', zoneId: 'sunken_catacombs', name: 'Crypt Monolith', x: 13, y: 16, radius: 5, tag: 'Rune Essence' },
 

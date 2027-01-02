@@ -1106,6 +1106,78 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawEyewear24('cracked');
     case 'gilded_astrolabe_spectacles':
       return drawEyewear24('gilded');
+    // Era 2 Flagship Ironfang Warfront PQ Multi-Clear Exclusive Eyewear
+    case 'ironfang_scout_goggles':
+      return drawEyewear24('monocle');
+    case 'warfront_tactician_visor':
+      return drawEyewear24('cracked');
+    case 'sovereign_ironfang_visor':
+      return drawEyewear24('gilded');
+    // Era 2 Frontier Bastion Diary Cape, Warlord Krag Boss Core, Crafted Gear & Set Pieces
+    case 'frontier_bastion_diary_cape':
+      return drawCape24('gatherer');
+    case 'warlord_ironfang_core':
+      return drawOre24('magma');
+    case 'frontier_artisan_hood':
+      return drawHelm24('coif');
+    case 'frontier_artisan_coat':
+      return drawArmor24('jerkin');
+    case 'frontier_prospector_ring':
+      return drawRing24();
+    case 'ironfang_vanguard_helm':
+      return drawHelm24('coif');
+    case 'ironfang_vanguard_plate':
+      return drawArmor24('warden');
+    case 'ironfang_vanguard_greaves':
+      return drawBoots24();
+    case 'ironfang_vanguard_bulwark':
+      return drawShield24('aegis');
+    case 'hexweave_hood':
+      return drawHelm24('coif');
+    case 'hexweave_mantle':
+      return drawArmor24('robe');
+    case 'hexweave_grasp':
+      return drawGloves24('astral');
+    case 'hexweave_focus':
+      return drawGrimoire24();
+    case 'timberland_stalker_cap':
+      return drawHelm24('coif');
+    case 'timberland_stalker_jerkin':
+      return drawArmor24('jerkin');
+    case 'timberland_stalker_treads':
+      return drawBoots24();
+    case 'timberland_stalker_quiver':
+      return drawQuiver24();
+    case 'siegebreaker_helm':
+      return drawHelm24('coif');
+    case 'siegebreaker_cuirass':
+      return drawArmor24('warden');
+    case 'siegebreaker_gauntlets':
+      return drawGloves24('crypt');
+    case 'siegebreaker_signet':
+      return drawRing24();
+    case 'barrowbound_mask':
+      return drawHelm24('ember_crown');
+    case 'barrowbound_shroud':
+      return drawArmor24('robe');
+    case 'barrowbound_greaves':
+      return drawBoots24();
+    case 'barrowbound_band':
+      return drawRing24();
+    case 'warlord_ironfang_crown':
+      return drawHelm24('ember_crown');
+    case 'warlord_ironfang_warplate':
+      return drawArmor24('warden');
+    case 'warlord_ironfang_mantle':
+      return drawCape24('crimson');
+    case 'warlord_ironfang_signet':
+      return drawRing24();
+    case 'ironfang_warcleaver':
+      return drawSword24('valen');
+    case 'ironfang_siegebow':
+      return drawBow24('eclipse');
+    case 'ironfang_hexstaff':
+      return drawStaff24('archlich');
     // Era 2 & Era 3 Regional Diary Capes, Boss Cores & Masterworks
     case 'catacombs_diary_cape':
       return drawCape24('crypt');
@@ -1441,6 +1513,47 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawWave2Meal24('roast', '#92400e', '#f59e0b', '#fef08a');
     case 'starlight_feast_platter':
       return drawWave2Meal24('platter', '#581c87', '#fbbf24', '#67e8f9');
+    // === Era 1 Skilling Overhaul Items ===
+    case 'pine_log':
+      return drawLog24('willow');
+    case 'quarry_tin_ore':
+      return drawOre24('iron');
+    case 'pine_longbow':
+      return drawBow24('silkstrung');
+    case 'tin_riveted_buckler':
+      return drawShield24('bronze_buckler');
+    case 'golden_wheat_flatbread':
+      return drawWave2Meal24('tart', '#b45309', '#facc15', '#fef9c3');
+    case 'pine_smoked_perch':
+      return drawCookedFood24('perch');
+    case 'sunberry_hearth_galette':
+      return drawWave2Meal24('tart', '#9f1239', '#fb7185', '#fef08a');
+    case 'sweet_milk_berry_custard':
+      return drawWave2Meal24('tart', '#d97706', '#fffbeb', '#fb7185');
+    case 'hunters_boar_egg_skillet':
+      return drawWave2Meal24('omelette', '#991b1b', '#facc15', '#4ade80');
+    case 'mirrorlake_trout_pie':
+      return drawWave2Meal24('tart', '#0369a1', '#f59e0b', '#e0f2fe');
+    case 'shepherds_moonpetal_stew':
+      return drawWave2Meal24('stew', '#4c1d95', '#7dd3fc', '#fef08a');
+    case 'valenhold_anchor_loaf':
+      return drawWave2Meal24('platter', '#92400e', '#f59e0b', '#fef9c3');
+    case 'swiftfoot_trail_brew':
+      return drawElixir24('#059669', '#6ee7b7', '#fde047');
+    case 'stonehide_draught':
+      return drawElixir24('#475569', '#cbd5e1', '#fbbf24');
+    case 'aldous_scholar_tea':
+      return drawElixir24('#b45309', '#fde68a', '#38bdf8');
+    case 'anointed_briar_ward_oil':
+      return drawElixir24('#7e22ce', '#d8b4fe', '#4ade80');
+    case 'heartland_gather_draught':
+      return drawElixir24('#15803d', '#86efac', '#7dd3fc');
+    case 'hearth_spark_imbue_rune':
+      return drawRuneStone24('#b45309', '#f59e0b', '#fef9c3');
+    case 'wayfarer_gale_imbue_rune':
+      return drawRuneStone24('#047857', '#34d399', '#ecfdf5');
+    case 'starloom_ward_imbue_rune':
+      return drawRuneStone24('#581c87', '#a855f7', '#e0f2fe');
     default:
       return drawStarlightStone24();
   }

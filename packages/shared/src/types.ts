@@ -53,7 +53,14 @@ export type SetBonusId =
   | 'heartland_champion'
   | 'bronze_pioneer'
   | 'heartland_forged'
-  | 'starlight_sovereign';
+  | 'starlight_sovereign'
+  | 'frontier_artisan'
+  | 'ironfang_vanguard'
+  | 'shamanic_hexweave'
+  | 'timberland_stalker'
+  | 'warfront_siegebreaker'
+  | 'barrowbound_revenant'
+  | 'warlord_ironfang';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -269,6 +276,8 @@ export type MiniWorldEventId =
   | 'obsidian_vein_eruption'
   | 'frontier_bounty_surge'
   | 'catacomb_eclipse'
+  | 'ironfang_warfront_surge'
+  | 'timberland_iron_boom'
   | 'ashen_warfront_surge'
   | 'starlight_tide_surge';
 
@@ -2004,6 +2013,8 @@ export interface ServerPublicConfig {
   storageBackend: 'postgres' | 'file' | 'memory';
   xpMultiplier?: number;
   skillXpMultiplier?: number;
+  maxLiveEra?: number;
+  maxLiveLevel?: number;
 }
 
 export interface DialogueReplyOption {
@@ -2322,6 +2333,8 @@ export type ServerMessage =
       friends?: FriendStatusEntry[];
       pendingTradeInvites?: PendingTradeInvite[];
       activeTrade?: TradeSessionState | null;
+      maxLiveEra?: number;
+      maxLiveLevel?: number;
     }
   | {
       type: 'zone_change';
