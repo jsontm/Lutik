@@ -819,26 +819,23 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         break;
       }
       case 'mod_badge': {
-        // Gleaming Royal Silver & Sapphire Moderator Crown-Shield Badge
-        // Golden 3-prong crown crest on top
-        px(ctx, 4, 2, '#facc15', 1, 2);
-        px(ctx, 7, 1, '#fef08a', 2, 3);
-        px(ctx, 11, 2, '#facc15', 1, 2);
-        px(ctx, 4, 3, '#eab308', 8, 2);
-        // Silver-rimmed heater shield body
-        px(ctx, 3, 5, '#e2e8f0', 10, 5);
-        px(ctx, 4, 10, '#cbd5e1', 8, 2);
-        px(ctx, 5, 12, '#94a3b8', 6, 2);
-        px(ctx, 7, 14, '#64748b', 2, 1);
-        // Radiant royal-sapphire interior fill
-        px(ctx, 4, 6, '#0284c7', 8, 4);
-        px(ctx, 5, 10, '#0369a1', 6, 2);
-        px(ctx, 6, 12, '#075985', 4, 1);
-        // Bright sky-blue specular bevel + crisp white star-sparkle center
-        px(ctx, 4, 6, '#38bdf8', 4, 3);
-        px(ctx, 5, 6, '#7dd3fc', 2, 2);
-        px(ctx, 7, 7, '#ffffff', 2, 2);
-        px(ctx, 8, 9, '#bae6fd', 1, 2);
+        // Iconic 24k Royal Gold 3-Point Moderator Crown with glowing crimson ruby centerpiece
+        px(ctx, 2, 4, '#fef08a', 2, 6);
+        px(ctx, 7, 3, '#fef9c3', 2, 7);
+        px(ctx, 12, 4, '#facc15', 2, 6);
+        px(ctx, 4, 6, '#eab308', 3, 4);
+        px(ctx, 9, 6, '#ca8a04', 3, 4);
+        px(ctx, 5, 7, '#facc15', 2, 3);
+        px(ctx, 9, 7, '#eab308', 2, 3);
+        px(ctx, 2, 10, '#fef08a', 12, 1);
+        px(ctx, 2, 11, '#eab308', 12, 1);
+        px(ctx, 3, 12, '#a16207', 10, 1);
+        px(ctx, 13, 5, '#b45309', 1, 6);
+        // Crimson ruby centerpiece & royal side gems
+        px(ctx, 7, 8, '#dc2626', 2, 2);
+        px(ctx, 7, 8, '#fca5a5', 1, 1);
+        px(ctx, 4, 10, '#ef4444', 1, 1);
+        px(ctx, 11, 10, '#ef4444', 1, 1);
         break;
       }
     }
