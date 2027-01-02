@@ -157,30 +157,10 @@
             <p id="auth-notice" class="auth-notice" hidden></p>
           </section>
 
-          <!-- VIEW 2: Interactive MapleStory-Style Character Select Stage -->
+          <!-- VIEW 2: Interactive MapleStory-Style Stage-First Character Select -->
           <section id="view-characters" class="lobby-view" hidden>
-            <div class="account-bar">
-              <div class="account-bar-info">
-                <strong id="lobby-account-email">hero@example.com</strong>
-                <div class="account-bar-badges">
-                  <span id="lobby-mod-badge" class="mod-pill" hidden title="Lutik Moderator">
-                    <img class="px-icon px-icon-xs" data-px-icon="mod_badge" alt="" draggable="false" /> MOD
-                  </span>
-                  <span id="lobby-realm-badge" class="stat-tag">Online MMO</span>
-                  <span id="lobby-provider-badge" class="stat-tag">Email</span>
-                  <span id="lobby-slot-count" class="stat-tag">0 / 5 Slots</span>
-                </div>
-              </div>
-              <div class="account-bar-actions">
-                <button type="button" id="btn-account-settings" class="btn-secondary" title="Account Settings">
-                  <img class="px-icon px-icon-sm" data-px-icon="gear" alt="" draggable="false" /> Settings
-                </button>
-                <button type="button" id="btn-sign-out" class="btn-secondary">Sign Out</button>
-              </div>
-            </div>
-
-            <div class="char-stage-layout">
-              <div class="char-stage-column">
+            <div class="char-stage-shell">
+              <div class="char-stage-main">
                 <div class="char-stage-viewport">
                   <canvas
                     id="character-stage-canvas"
@@ -189,6 +169,24 @@
                     height="336"
                     aria-label="Interactive Character Roster Stage"
                   ></canvas>
+                  <div class="char-stage-hud-top">
+                    <div class="char-sky-brand">
+                      <img src="./icon-192.png?v=3" alt="Lutik Crest" class="char-sky-crest" />
+                      <span class="char-sky-title">LUTIK</span>
+                      <span id="lobby-mod-badge" class="mod-pill" hidden title="Lutik Moderator">
+                        <img class="px-icon px-icon-xs" data-px-icon="mod_badge" alt="" draggable="false" /> MOD
+                      </span>
+                      <span id="lobby-realm-badge" class="stat-tag">Online MMO</span>
+                      <span id="lobby-slot-count" class="stat-tag">0 / 5 Slots</span>
+                      <span id="lobby-account-email" class="char-sky-email">hero@example.com</span>
+                      <span id="lobby-provider-badge" class="stat-tag char-sky-provider">Email</span>
+                    </div>
+                    <div id="char-stage-pager" class="char-stage-pager" hidden>
+                      <button type="button" id="btn-stage-page-prev" class="char-stage-page-btn" aria-label="Previous Page">‹</button>
+                      <span id="char-stage-page-label" class="char-stage-page-label">Page 1 / 1</span>
+                      <button type="button" id="btn-stage-page-next" class="char-stage-page-btn" aria-label="Next Page">›</button>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     id="btn-stage-prev"
@@ -207,34 +205,43 @@
                   >
                     ▶
                   </button>
-                  <div class="char-stage-hud-top">
-                    <span class="char-stage-tip">Click a hero • Double-click or Enter to play</span>
-                    <div id="char-stage-pager" class="char-stage-pager" hidden>
-                      <button type="button" id="btn-stage-page-prev" class="char-stage-page-btn" aria-label="Previous Page">‹</button>
-                      <span id="char-stage-page-label" class="char-stage-page-label">Page 1 / 1</span>
-                      <button type="button" id="btn-stage-page-next" class="char-stage-page-btn" aria-label="Next Page">›</button>
-                    </div>
-                  </div>
+                  <p id="roster-error" class="auth-error" hidden></p>
+                  <p id="roster-notice" class="auth-notice" hidden></p>
                 </div>
 
+                <aside class="char-inspector-panel" aria-live="polite" aria-label="Selected Character Details">
+                  <div class="char-inspector-toolbar">
+                    <button
+                      type="button"
+                      id="btn-char-music-toggle"
+                      class="char-util-btn char-util-music active"
+                      title="Toggle Title &amp; Character Select Music"
+                    >
+                      <span class="lobby-music-note" aria-hidden="true">♪</span>
+                      <span id="char-music-label">Dawn Over Valenhold</span>
+                    </button>
+                    <div class="char-inspector-toolbar-right">
+                      <button type="button" id="btn-account-settings" class="char-util-btn" title="Account Settings">
+                        <img class="px-icon px-icon-xs" data-px-icon="gear" alt="" draggable="false" />
+                        <span class="char-util-settings-label">Settings</span>
+                      </button>
+                      <button type="button" id="btn-sign-out" class="char-util-btn">Sign Out</button>
+                    </div>
+                  </div>
+                  <div id="char-inspector-card" class="char-inspector-card"></div>
+                </aside>
+              </div>
+
+              <div class="char-dock-bar">
                 <div
                   id="character-slots-grid"
                   class="character-slots-strip"
                   role="listbox"
                   aria-label="Character Slots"
                 ></div>
+                <div id="char-dock-actions" class="char-dock-actions"></div>
               </div>
-
-              <aside
-                id="char-inspector-card"
-                class="char-inspector-card"
-                aria-live="polite"
-                aria-label="Selected Character Details"
-              ></aside>
             </div>
-
-            <p id="roster-error" class="auth-error" hidden></p>
-            <p id="roster-notice" class="auth-notice" hidden></p>
           </section>
 
           <!-- VIEW 3: Create New Hero in Selected Slot -->

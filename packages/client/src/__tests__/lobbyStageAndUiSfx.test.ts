@@ -6,11 +6,15 @@ import {
   type CharacterSlotSummary
 } from '@lutik/shared';
 import {
+  computeAdaptiveStageHeight,
   computeFallbackSlotStats,
   getHeroFlourishPose,
   getHeroIdlePose,
   getStageBiomeMood,
   resolveStageSelectionAfterRosterChange,
+  STAGE_LOGICAL_HEIGHT,
+  STAGE_MAX_LOGICAL_HEIGHT,
+  STAGE_MIN_LOGICAL_HEIGHT,
   stepSlotSelection
 } from '../ui/lobbyCharacterStage';
 
@@ -229,5 +233,12 @@ describe('OSMS UI & Menu SFX Suite + MapleStory-Style Character Select Stage', (
     expect(getHeroFlourishPose({ classId: 'ranger', jobTier: 1, subClass: null }, 0.3)).toBe('bow_draw');
     expect(getHeroFlourishPose({ classId: 'knight', jobTier: 2, subClass: 'paladin' }, 0.6)).toBe('sanctuary_wings');
     expect(getHeroIdlePose({ classId: 'wizard' }, 0, 0)).toBe('float0');
+
+    // Adaptive stage height keeps all 5 pedestals unclipped horizontally while expanding sky on taller viewports
+    expect(computeAdaptiveStageHeight(0, 300)).toBe(STAGE_LOGICAL_HEIGHT);
+    expect(computeAdaptiveStageHeight(620, 336)).toBe(336);
+    expect(computeAdaptiveStageHeight(492, 312)).toBe(393); // iPhone 15/16 Pro landscape stage box
+    expect(computeAdaptiveStageHeight(360, 300)).toBe(STAGE_MAX_LOGICAL_HEIGHT); // Clamped on narrow/tall box
+    expect(computeAdaptiveStageHeight(800, 300)).toBe(STAGE_MIN_LOGICAL_HEIGHT); // Clamped on ultrawide box
   });
 });
