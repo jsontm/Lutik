@@ -563,6 +563,9 @@ export interface ModalContext {
   onChangeMusicQuality?: (mode: 'studio' | 'synth') => void;
   onToggleDynamicCombatMusic?: (enabled: boolean) => void;
   onToggleCombatPreview?: (active: boolean) => void;
+  onPreviewSfxFanfare?: (
+    stingId: 'level_up' | 'skill_level_up' | 'job_advance' | 'quest_complete' | 'mythic_drop' | 'pq_clear' | 'boss_horn'
+  ) => void;
   onCycleZoom: () => void;
   onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;

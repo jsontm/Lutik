@@ -1,0 +1,6 @@
+Lutik Studio Orchestral SFX Fanfares & Boss Cues
+All 7 orchestral fanfare & boss sting compositions are original works created for Lutik.
+
+Orchestral instrument samples rendered via FluidSynth using the FluidR3_GM SoundFont:
+  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen
+  Released under the MIT License.

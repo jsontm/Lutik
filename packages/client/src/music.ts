@@ -17,7 +17,10 @@ import {
   getSharedAudioContext,
   onSharedAudioRunning,
   onSharedAudioStateChange,
-  unlockSharedAudioContext
+  registerMusicDuckHandler,
+  registerMusicQualityProvider,
+  unlockSharedAudioContext,
+  type MusicDuckOptions
 } from './audioContext.js';
 import { scheduleCombatIntensityWindow } from './musicCombatLayer.js';
 import { MUSIC_STEM_MANIFEST, type MusicStemEntry } from './musicStemManifest.js';
@@ -221,6 +224,8 @@ class ZoneMusicEngine {
   private activeCombatIntensity = 0;
   private combatHoldUntilMs = 0;
   private combatPreviewActive = false;
+  private activeDuckUntilSec = 0;
+  private activeDuckDepth = 1;
 
   public enabled = true;
   public volume = 0.58;
@@ -228,6 +233,9 @@ class ZoneMusicEngine {
   public dynamicCombatEnabled = true;
 
   constructor() {
+    registerMusicDuckHandler((opts) => this.duckForFanfare(opts));
+    registerMusicQualityProvider(() => this.qualityMode);
+
     if (typeof window !== 'undefined') {
       try {
         const savedEnabled = window.localStorage.getItem(MUSIC_ENABLED_KEY);
@@ -440,7 +448,11 @@ class ZoneMusicEngine {
     dynamicCombatEnabled: boolean;
     combatIntensity: number;
     cachedStems: number;
+    isDucked: boolean;
+    duckGain: number;
   } {
+    const now = this.ctx?.currentTime ?? 0;
+    const isDucked = Boolean(this.ctx && this.master && now < this.activeDuckUntilSec);
     return {
       enabled: this.enabled,
       volume: this.volume,
@@ -457,8 +469,41 @@ class ZoneMusicEngine {
       activeSource: this.activeSource,
       dynamicCombatEnabled: this.dynamicCombatEnabled,
       combatIntensity: Number(this.getEffectiveCombatIntensity().toFixed(2)),
-      cachedStems: this.stemCache.size
+      cachedStems: this.stemCache.size,
+      isDucked,
+      duckGain: Number((this.master?.duckGain.gain.value ?? 1).toFixed(3))
     };
+  }
+
+  /**
+   * Smoothly ducks live BGM over 350ms while a major studio orchestral fanfare sounds,
+   * holds cleanly underneath the sting, and swells back smoothly over 350ms.
+   * Overlapping fanfares extend the hold and preserve the deeper duck without stuttering.
+   */
+  public duckForFanfare(opts: MusicDuckOptions = {}): void {
+    if (!this.enabled || this.pageHidden || !this.ctx || !this.master || !this.isPlaying) {
+      return;
+    }
+    const now = this.ctx.currentTime;
+    const attackSec = Math.max(0.04, Math.min(1.0, (opts.attackMs ?? 350) / 1000));
+    const holdSec = Math.max(0.1, Math.min(4.0, (opts.holdMs ?? 1200) / 1000));
+    const releaseSec = Math.max(0.08, Math.min(1.5, (opts.releaseMs ?? 350) / 1000));
+    const requestedDepth = Math.max(0.12, Math.min(0.95, opts.depth ?? 0.28));
+
+    const alreadyDucked = now < this.activeDuckUntilSec;
+    const targetDepth = alreadyDucked ? Math.min(this.activeDuckDepth, requestedDepth) : requestedDepth;
+    const holdEnd = Math.max(this.activeDuckUntilSec, now + attackSec + holdSec);
+
+    this.activeDuckDepth = targetDepth;
+    this.activeDuckUntilSec = holdEnd + releaseSec;
+
+    const param = this.master.duckGain.gain;
+    const currentVal = Math.max(0.05, Math.min(1.0, Number.isFinite(param.value) ? param.value : 1.0));
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(currentVal, now);
+    param.linearRampToValueAtTime(targetDepth, now + attackSec);
+    param.setValueAtTime(targetDepth, holdEnd);
+    param.linearRampToValueAtTime(1.0, holdEnd + releaseSec);
   }
 
   public setEnabled(next: boolean): void {
@@ -626,6 +671,8 @@ class ZoneMusicEngine {
       this.stemCache.clear();
       this.stemFetches.clear();
       this.failedStems.clear();
+      this.activeDuckUntilSec = 0;
+      this.activeDuckDepth = 1;
       this.synth = new OrchestralSynth(ctx);
       this.master = this.synth.createMasterGraph(this.effectiveGain(), this.interiorAcoustics);
     }

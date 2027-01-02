@@ -1,6 +1,13 @@
 import type { CombatEffectEvent } from '@lutik/shared';
 
 export type LevelUpCelebrationTier = 'grand' | 'skill';
+export type LevelUpSfxKind =
+  | 'level_up'
+  | 'skill_level_up'
+  | 'job_advance'
+  | 'quest_complete'
+  | 'mythic_drop'
+  | 'pq_clear';
 
 export interface FireworkRocketSpec {
   /** Normalized celebration progress (0..1) when rocket lifts off. */
@@ -33,6 +40,7 @@ export interface FireworkRocketSpec {
 
 export interface LevelUpCelebrationSpec {
   tier: LevelUpCelebrationTier;
+  sfxKind: LevelUpSfxKind;
   label: string;
   primaryColor: string;
   secondaryColor: string;
@@ -54,6 +62,10 @@ export interface ActiveLevelUpCelebration extends LevelUpCelebrationSpec {
 }
 
 const COMBAT_LEVEL_UP_RE = /^LEVEL\s+\d+!?$/i;
+const JOB_ADVANCE_RE = /^(1ST JOB:|2ND JOB:|STARFALL GRADUATE!)/i;
+const PQ_CLEAR_RE = /^(PQ CLEAR!|RIFT TIER \d+ CLEAR!|DIARY COMPLETE!|TOWN TOUR COMPLETE!)/i;
+const QUEST_COMPLETE_RE = /^QUEST COMPLETE!/i;
+const RARE_MILESTONE_DROP_RE = /^(★\s*PET DROP:|★\s*MOUNT:)/i;
 const MAJOR_MILESTONE_RE =
   /^(1ST JOB:|2ND JOB:|QUEST COMPLETE!|DIARY COMPLETE!|★\s*PET DROP:|★\s*MOUNT:|PQ CLEAR!|RIFT TIER \d+ CLEAR!|STARFALL GRADUATE!|TOWN TOUR COMPLETE!)/i;
 const SKILL_LEVEL_UP_RE = /^[A-Z][A-Z\s]*\s+Lv\.?\s*\d+!?$/i;
@@ -89,6 +101,16 @@ export function classifyLevelUpCelebration(
     const isMilestone = !isCombatLevel && MAJOR_MILESTONE_RE.test(rawText);
     if (!isCombatLevel && !isMilestone) return null;
 
+    const sfxKind: LevelUpSfxKind = JOB_ADVANCE_RE.test(rawText)
+      ? 'job_advance'
+      : PQ_CLEAR_RE.test(rawText)
+        ? 'pq_clear'
+        : QUEST_COMPLETE_RE.test(rawText)
+          ? 'quest_complete'
+          : RARE_MILESTONE_DROP_RE.test(rawText)
+            ? 'mythic_drop'
+            : 'level_up';
+
     const eventCol = isHexColor(ev.color) ? ev.color.trim() : '#facc15';
     const beamPrimary = isCombatLevel ? '#facc15' : eventCol;
     const beamSecondary = '#f59e0b';
@@ -97,6 +119,7 @@ export function classifyLevelUpCelebration(
 
     return {
       tier: 'grand',
+      sfxKind,
       label: rawText,
       primaryColor: beamPrimary,
       secondaryColor: beamSecondary,
@@ -157,6 +180,7 @@ export function classifyLevelUpCelebration(
 
     return {
       tier: 'skill',
+      sfxKind: 'skill_level_up',
       label: rawText,
       primaryColor: skillColor,
       secondaryColor: '#facc15',

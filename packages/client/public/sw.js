@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lutik-shell-v4';
+const CACHE_NAME = 'lutik-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -37,10 +37,11 @@ self.addEventListener('fetch', (event) => {
   // Never cache live API, auth, health, or websocket endpoints
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws') || url.pathname === '/health') return;
 
-  // Streamed studio orchestral OST stems (/music/*.mp3): cache on-demand after first visit,
-  // and never return index.html on failure so the client falls back cleanly to live synthesis.
-  const isMusicStem = /\/music\/[a-z0-9_-]+\.(mp3|ogg|m4a)$/i.test(url.pathname);
-  if (isMusicStem) {
+  // Streamed studio orchestral OST stems (/music/*.mp3) & SFX fanfares (/sfx/*.mp3):
+  // cache on-demand after first fetch, and never return index.html on failure so
+  // the client falls back cleanly to live Web Audio synthesis.
+  const isStudioAudioAsset = /\/(music|sfx)\/[a-z0-9_-]+\.(mp3|ogg|m4a)$/i.test(url.pathname);
+  if (isStudioAudioAsset) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
