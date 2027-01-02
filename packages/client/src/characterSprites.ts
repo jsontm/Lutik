@@ -9386,6 +9386,10 @@ const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
   emberfleece_mantle: { dark: '#7c2d12', mid: '#ea580c', hi: '#fdba74', trim: '#fef08a', accent: 'embers' },
   starlight_alpaca_cloak: { dark: '#3b0764', mid: '#7e22ce', hi: '#e9d5ff', trim: '#67e8f9', accent: 'stars' },
   frontier_bastion_diary_cape: { dark: '#274018', mid: '#4d7c0f', hi: '#a3e635', trim: '#f59e0b', accent: 'herald' },
+  goblin_outpost_diary_cape: { dark: '#3a2b14', mid: '#6b4c1e', hi: '#a3e635', trim: '#eab308', accent: 'herald' },
+  timberlands_diary_cape: { dark: '#143b24', mid: '#1f663c', hi: '#4ade80', trim: '#94a3b8', accent: 'fur' },
+  bonechill_barrows_diary_cape: { dark: '#1f1b38', mid: '#433878', hi: '#a78bfa', trim: '#e2e8f0', accent: 'stars' },
+  ironfang_fortress_diary_cape: { dark: '#291217', mid: '#7f1d1d', hi: '#f43f5e', trim: '#fbbf24', accent: 'embers' },
   warlord_ironfang_mantle: { dark: '#450a0a', mid: '#991b1b', hi: '#ef4444', trim: '#fbbf24', accent: 'embers' }
 };
 

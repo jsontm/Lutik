@@ -6661,8 +6661,21 @@ export class GameWorld {
     const catacombsGoldMult = hasDiaryPerk(killer.state, 'catacombs_undead_ward') ? 1.1 : 1;
     const frontierBastionGoldMult =
       (mon.isBoss || Boolean(zone.pq)) && hasDiaryPerk(killer.state, 'frontier_bastion_valor') ? 1.08 : 1;
+    const isFrontierEra2Zone =
+      zone.id === 'goblin_outpost' ||
+      zone.id === 'frontier_outpost' ||
+      zone.id === 'ironfang_timberlands' ||
+      zone.id === 'bonechill_barrows' ||
+      zone.id === 'ironfang_fortress' ||
+      zone.id === 'sunken_catacombs' ||
+      zone.id.startsWith('lair_goblin_') ||
+      zone.id.startsWith('lair_ironfang_') ||
+      zone.id.startsWith('lair_bone_');
+    const goblinOutpostGoldMult =
+      isFrontierEra2Zone && hasDiaryPerk(killer.state, 'goblin_outpost_plunder') ? 1.1 : 1;
     const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
     const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
+    const fortressBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'ironfang_fortress_conqueror') ? 1.1 : 1;
     const citadelBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'citadel_siege_prowess') ? 1.1 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
@@ -6677,6 +6690,7 @@ export class GameWorld {
         heartlandGoldMult *
         catacombsGoldMult *
         frontierBastionGoldMult *
+        goblinOutpostGoldMult *
         combatEventLootMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
@@ -6693,6 +6707,7 @@ export class GameWorld {
       (1 + killerGuildBonuses.dropLuckBonus + (killerPetPerk?.dropLuckBonus ?? 0) + collectionBonus.dropLuckBonus) *
       calderaDropLuckMult *
       blightwoodBossLuckMult *
+      fortressBossLuckMult *
       citadelBossLuckMult *
       combatEventLootMult;
     for (const entry of tpl.drops) {
@@ -6921,8 +6936,9 @@ export class GameWorld {
 
     const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
     const frostSlayerMult = hasDiaryPerk(killer.state, 'frostpeak_crit_mastery') ? 1.15 : 1;
+    const timberlandsSlayerMult = hasDiaryPerk(killer.state, 'timberlands_wild_harvest') ? 1.1 : 1;
     const slayerXp = this.scaleSkillXp(
-      Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult)),
+      Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult * timberlandsSlayerMult)),
       killer.state
     );
     const slayerLeveled = this.awardSkillXp(killer.state.skills.slayer, slayerXp);
@@ -13119,6 +13135,16 @@ export class GameWorld {
     const eventMult = activeEvent ? 1 + activeEvent.bonusXpPct / 100 : 1;
     const depthsSkillMult = hasDiaryPerk(sp.state, 'ironpeak_depths_mastery') ? 1.1 : 1;
     const bastionSkillMult = hasDiaryPerk(sp.state, 'frontier_bastion_valor') ? 1.1 : 1;
+    const goblinCraftFletchMult =
+      (skillKey === 'crafting' || skillKey === 'fletching') && hasDiaryPerk(sp.state, 'goblin_outpost_plunder')
+        ? 1.1
+        : 1;
+    const timberlandsWayfareMult =
+      skillKey === 'wayfaring' && hasDiaryPerk(sp.state, 'timberlands_wild_harvest') ? 1.1 : 1;
+    const barrowsArcaneMult =
+      (skillKey === 'herblore' || skillKey === 'runecrafting') && hasDiaryPerk(sp.state, 'barrows_ward_resonance')
+        ? 1.12
+        : 1;
     const citadelSmithMineMult =
       (skillKey === 'mining' || skillKey === 'smithing') && hasDiaryPerk(sp.state, 'citadel_siege_prowess')
         ? 1.1
@@ -13133,6 +13159,9 @@ export class GameWorld {
           eventMult *
           depthsSkillMult *
           bastionSkillMult *
+          goblinCraftFletchMult *
+          timberlandsWayfareMult *
+          barrowsArcaneMult *
           citadelSmithMineMult *
           this.getEffectiveSkillXpMult(sp.state)
       )
@@ -14281,7 +14310,9 @@ export class GameWorld {
       ): { overflowQty: number; qty: number; logName: string; xpGain: number } => {
         const gStats = computePlayerStats(gSp.state, nowMs);
         const wcLvl = gSp.state.skills.woodcutting.level;
-        const diaryDoubleLogs = hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0;
+        const diaryDoubleLogs =
+          (hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0) +
+          (hasDiaryPerk(gSp.state, 'timberlands_wild_harvest') ? 0.15 : 0);
         const masteryDoubleChance =
           treeDef.maxLogs <= 1
             ? 0

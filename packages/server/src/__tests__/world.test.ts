@@ -2705,7 +2705,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
     expect(COLLECTION_LOG_CATEGORIES.length).toBe(7);
-    expect(ZONE_DIARIES.length).toBe(15);
+    expect(ZONE_DIARIES.length).toBe(19);
 
     const store = new MemoryCharacterStore();
     // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!

@@ -7226,6 +7226,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'intermediate',
     length: 'short',
     regionLabel: 'Heartland Valleys • Era 1 Finale',
+    nextQuestId: 'quest_e2_ch1_broken_seal',
     questPoints: 3,
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
@@ -7287,6 +7288,339 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['3 Quest Points & 2,650 Hero XP', '4× Starlight Stone & 1× Warding Charm', '900 Gold & Era 2 Frontier Handoff']
     },
     completionSummary: 'You unmasked Vesper’s trail south to Anchor #2 and completed the Era 1 Heartland Saga—onward to Frontier & Crypts!'
+  },
+
+  // === Era 2 Starloom Main Storyline — Act 2: The Broken Crypt Seal (Ch. 1–5, Lv.20–38) ===
+  quest_e2_ch1_broken_seal: {
+    id: 'quest_e2_ch1_broken_seal',
+    order: 3.44,
+    name: 'Frontier Ch. 1: The Broken Crypt Seal',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch2_vespers_whisper',
+    questPoints: 2,
+    startNpcId: 'npc_dren',
+    startNpcName: 'Scout Captain Dren',
+    startZoneId: 'goblin_outpost',
+    startLocationHint: 'Goblin Outpost — North Palisade Watch',
+    startHint: 'Speak with Scout Captain Dren in Goblin Outpost (Lv. 20+) to pick up Vesper’s southern trail.',
+    shortSummary:
+      'Follow Vesper’s cracked Crypt Seal south into Goblin Outpost, break the Ironfang vanguard blocking the road, and report to Marshal Vance inside Frontier Bastion.',
+    requirements: { minLevel: 20 },
+    acceptDialogue: {
+      greeting:
+        'You came straight down from Valenhold, eh? A soft-spoken scholar in a pale starlight cloak rode right past our palisade two nights back—and hours later Warlord Krag’s Ironfang clans surged out of the timberlands! Help me punch through 6 Goblin Footmen choking the east road, then get inside Frontier Bastion and warn Marshal Vance!',
+      acceptLabel: 'Accept: Frontier Ch. 1 — The Broken Crypt Seal',
+      acceptedReply: 'Clear 6 Goblin Footmen here at the Outpost, then take the east road into Frontier Bastion Command Hall to brief Marshal Vance!'
+    },
+    stages: [
+      {
+        id: 'clear_outpost_footmen',
+        journalEntry: 'Scout Captain Dren confirmed Vesper passed through Goblin Outpost two nights ago. I need to defeat 6 Goblin Footmen blocking the eastern garrison road.',
+        objectiveLabel: 'Defeat 6 Goblin Footmen in Goblin Outpost',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'goblin_cutthroat', count: 6, targetName: 'Goblin Footmen' }
+      },
+      {
+        id: 'enter_frontier_bastion',
+        journalEntry: 'The eastern road is clear! I should march east into Frontier Bastion to rally with the southern garrison.',
+        objectiveLabel: 'Travel east to Frontier Bastion',
+        objective: { kind: 'visit_zone', zoneId: 'frontier_outpost', zoneName: 'Frontier Bastion' }
+      },
+      {
+        id: 'brief_vance_vesper',
+        journalEntry: 'I reached Frontier Bastion! I should enter the Bastion Command Hall & Vault and brief Marshal Vance on Vesper and Anchor #2.',
+        objectiveLabel: 'Report to Marshal Vance inside Bastion Command Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: '[Story] Warn Marshal Vance about Vesper & the Starloom Anchor',
+          npcReply: 'So the Pale Cartographer who rattled Valenhold’s Belfry is the very envoy who handed Warlord Krag our patrol charts! Archivist Mira outside just pulled a violet-wax dispatch off a captured Ironfang courier—go speak with her at once!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 950,
+      xp: 8500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'health_potion', quantity: 5 }
+      ],
+      summaryLines: ['2 Quest Points & 8,500 Hero XP', '3× Starlight Stone, 5× Crimson Potion & 950 Gold']
+    },
+    completionSummary: 'You tracked Vesper’s passage past Goblin Outpost and alerted Marshal Vance inside Frontier Bastion!'
+  },
+
+  quest_e2_ch2_vespers_whisper: {
+    id: 'quest_e2_ch2_vespers_whisper',
+    order: 3.48,
+    name: 'Frontier Ch. 2: Vesper’s Whisper',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch3_warfront_breach',
+    questPoints: 2,
+    startNpcId: 'npc_frontier_archivist',
+    startNpcName: 'Archivist Mira',
+    startZoneId: 'frontier_outpost',
+    startLocationHint: 'Frontier Bastion — Central Square',
+    startHint: 'Speak with Archivist Mira in Frontier Bastion (Lv. 24+) after Frontier Ch. 1.',
+    shortSummary:
+      'Trace Vesper’s violet-wax dispatch into Ironfang Timberlands with Tracker Halen, inspect mithril veins drained by Ironfang Sappers, and uncover the breach of Anchor #2.',
+    requirements: { minLevel: 24, completedQuests: ['quest_e2_ch1_broken_seal'] },
+    acceptDialogue: {
+      greeting:
+        'Aldous taught me to recognize First Guild ink anywhere—and this captured dispatch carries Vesper’s exact violet seal! He promised Warlord Krag the mithril bluffs of Ironfang Timberlands in exchange for blasting the ancient foundation pillars beneath our valley. Meet Tracker Halen south in the Timberlands, inspect the ore veins, and stop the Sappers!',
+      acceptLabel: 'Accept: Frontier Ch. 2 — Vesper’s Whisper',
+      acceptedReply: 'Head south into Ironfang Timberlands and meet Tracker Halen along the river trail!'
+    },
+    stages: [
+      {
+        id: 'meet_halen_timberlands',
+        journalEntry: 'Archivist Mira decoded Vesper’s Ironfang dispatch. I should meet Tracker Halen south in Ironfang Timberlands.',
+        objectiveLabel: 'Speak with Tracker Halen in Ironfang Timberlands',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tracker_halen',
+          buttonLabel: '[Story] Show Halen Mira’s decoded violet-wax dispatch',
+          npcReply: 'I knew those sapper blasts weren’t ordinary mining! Every bluff in these woods has been humming with purple static since midnight. Sample 4 ore veins and knock out 6 Ironfang Sappers before they collapse the whole ridge!'
+        }
+      },
+      {
+        id: 'sample_timberland_veins',
+        journalEntry: 'Tracker Halen noticed violet static humming through the rocks. I should mine 4 ore veins to gather ley-resonance samples.',
+        objectiveLabel: 'Mine 4 Ore Veins in the Frontier',
+        objective: { kind: 'mine_ore', count: 4, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'stop_ironfang_sappers',
+        journalEntry: 'The ore samples carry the same cold violet pulse as the Fractured Belfry! Next, I must defeat 6 Ironfang Sappers in Ironfang Timberlands.',
+        objectiveLabel: 'Defeat 6 Ironfang Sappers in Ironfang Timberlands',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'ironfang_sapper', count: 6, targetName: 'Ironfang Sappers' }
+      },
+      {
+        id: 'report_mira_anchor2',
+        journalEntry: 'I halted the Ironfang Sappers and recovered scorched ley-ore samples. I should return to Archivist Mira in Frontier Bastion.',
+        objectiveLabel: 'Return to Archivist Mira in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_archivist',
+          buttonLabel: '[Story] Deliver the violet-charged ore samples to Mira',
+          npcReply: 'Just as I feared—Vesper used Krag’s sappers to crack Anchor #2: the Crypt Seals! Worse, Overlord Vragh is marching siege engines right down the Ironfang Warfront to pin Marshal Vance down while Vesper slips into the crypts. Report to Vance right away!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1150,
+      xp: 10500,
+      skillXp: { mining: 450 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 10,500 Hero XP', '+450 Mining XP', '3× Starlight Stone, 1× Warding Charm & 1,150 Gold']
+    },
+    completionSummary: 'You exposed Vesper’s pact with the Ironfang Sappers and confirmed the fracture of Anchor #2!'
+  },
+
+  quest_e2_ch3_warfront_breach: {
+    id: 'quest_e2_ch3_warfront_breach',
+    order: 3.52,
+    name: 'Frontier Ch. 3: The Ironfang Gambit',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch4_anchor_of_bones',
+    questPoints: 3,
+    startNpcId: 'npc_marshal_vance',
+    startNpcName: 'Marshal Vance',
+    startZoneId: 'frontier_outpost_barracks',
+    startLocationHint: 'Frontier Bastion — Command Hall & Vault',
+    startHint: 'Speak with Marshal Vance inside Bastion Command Hall (Lv. 27+) after Frontier Ch. 2.',
+    shortSummary:
+      'Break Vesper’s diversionary siege by rallying with Sergeant Torv, storming the 6-zone Ironfang Warfront Party Quest to topple Overlord Vragh, and opening the road to Bonechill Barrows.',
+    requirements: { minLevel: 27, completedQuests: ['quest_e2_ch2_vespers_whisper'] },
+    acceptDialogue: {
+      greeting:
+        'Vesper played us cleanly—while he slips toward the ancient tombs, Overlord Vragh’s siege columns are hammering our western line! We break the distraction right here. Coordinate with Sergeant Torv on the square, storm the 6-chamber Ironfang Warfront PQ, and bring me Vragh’s banner!',
+      acceptLabel: 'Accept: Frontier Ch. 3 — The Ironfang Gambit',
+      acceptedReply: 'Step outside and check in with Sergeant Torv to launch the Ironfang Warfront assault!'
+    },
+    stages: [
+      {
+        id: 'brief_torv_assault',
+        journalEntry: 'Marshal Vance ordered a counter-assault on Overlord Vragh’s siege line. I should speak with Sergeant Torv in Frontier Bastion Square.',
+        objectiveLabel: 'Speak with Sergeant Torv in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_pq_guide',
+          buttonLabel: '[Story] Plan the Ironfang Warfront breakthrough with Torv',
+          npcReply: 'Six fortified chambers straight into Overlord Vragh’s command keep—one way forward, no retreat! Rally a party or test your 2nd Job mettle, clear the Ironfang Warfront PQ, and shatter Krag’s siege wall!'
+        }
+      },
+      {
+        id: 'clear_warfront_story',
+        journalEntry: 'Sergeant Torv opened the staging gate! I must storm the 6-zone Ironfang Warfront Party Quest and defeat Overlord Vragh.',
+        objectiveLabel: 'Complete the Ironfang Warfront Party Quest (Lv. 26–36)',
+        objective: { kind: 'complete_pq', pqId: 'ironfang_warfront', count: 1, targetName: 'Ironfang Warfront PQ' }
+      },
+      {
+        id: 'report_vance_breakthrough',
+        journalEntry: 'Overlord Vragh’s siege line is shattered! I should report back to Marshal Vance inside Bastion Command Hall.',
+        objectiveLabel: 'Return to Marshal Vance inside Bastion Command Hall',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_marshal_vance',
+          buttonLabel: '[Story] Report Overlord Vragh’s defeat to Marshal Vance',
+          npcReply: 'Magnificent work, champion! With Vragh routed, the Bastion stands firm—now race west into Bonechill Barrows and assist Gravewarden Orla before Vesper unravels Anchor #2 completely!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 1450,
+      xp: 13500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 13,500 Hero XP', '4× Starlight Stone, 1× 60% Weapon Scroll & 1,450 Gold']
+    },
+    completionSummary: 'You crushed Overlord Vragh’s diversionary siege across the Ironfang Warfront and opened the advance into Bonechill Barrows!'
+  },
+
+  quest_e2_ch4_anchor_of_bones: {
+    id: 'quest_e2_ch4_anchor_of_bones',
+    order: 3.58,
+    name: 'Frontier Ch. 4: Anchor of Bones',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Story',
+    nextQuestId: 'quest_e2_ch5_founders_cipher',
+    questPoints: 3,
+    startNpcId: 'npc_gravewarden_orla',
+    startNpcName: 'Gravewarden Orla',
+    startZoneId: 'bonechill_barrows',
+    startLocationHint: 'Bonechill Barrows — Vigil Cairn',
+    startHint: 'Speak with Gravewarden Orla in Bonechill Barrows (Lv. 32+) after Frontier Ch. 3.',
+    shortSummary:
+      'Enter mist-shrouded Bonechill Barrows with Gravewarden Orla, banish the Wraiths and Crypt Necromancers awakened by Vesper’s rituals, and seize a clue pointing to Warlord Krag’s citadel.',
+    requirements: { minLevel: 32, completedQuests: ['quest_e2_ch3_warfront_breach'] },
+    acceptDialogue: {
+      greeting:
+        'Thank the lanterns you broke through! The pale-cloaked stranger stood right beside our barrow monolith an hour ago—whispering a chord that cracked the Crypt Seals and roused Archlich Malakor’s coven below! Help me banish 6 Bonechill Wraiths and 6 Crypt Necromancers before the second Anchor-Pin snaps clean in two!',
+      acceptLabel: 'Accept: Frontier Ch. 4 — Anchor of Bones',
+      acceptedReply: 'Clear 6 Bonechill Wraiths and 6 Crypt Necromancers across the barrows and catacombs, then hurry back to my vigil cairn!'
+    },
+    stages: [
+      {
+        id: 'banish_barrow_wraiths',
+        journalEntry: 'Vesper’s ritual cracked the Crypt Seals in Bonechill Barrows! I need to banish 6 Bonechill Wraiths haunting the tombs.',
+        objectiveLabel: 'Defeat 6 Bonechill Wraiths in Bonechill Barrows',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'crypt_wraith', count: 6, targetName: 'Bonechill Wraiths' }
+      },
+      {
+        id: 'silence_crypt_necromancers',
+        journalEntry: 'The wraiths are thinning, but Crypt Necromancers are still feeding violet energy into the broken seal. I must defeat 6 Crypt Necromancers.',
+        objectiveLabel: 'Defeat 6 Crypt Necromancers in Bonechill Barrows or Sunken Catacombs',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'bone_necromancer', count: 6, targetName: 'Crypt Necromancers' }
+      },
+      {
+        id: 'report_orla_cipher_trail',
+        journalEntry: 'The necromantic ritual is broken and I found a violet ribbon leading south toward Ironfang Fortress! I should report back to Gravewarden Orla.',
+        objectiveLabel: 'Return to Gravewarden Orla in Bonechill Barrows',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_gravewarden_orla',
+          buttonLabel: '[Story] Report the broken ritual & violet ribbon to Orla',
+          npcReply: 'The Anchor-Pin is holding—barely! Vesper already fled west toward the Ashen border, leaving a gilded half-cipher locked inside Warlord Krag’s inner citadel! March south to Ironfang Fortress and meet Siege-Breaker Garrik before Krag burns it!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 1650,
+      xp: 15500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 15,500 Hero XP', '4× Starlight Stone, 1× Warding Charm & 1,650 Gold']
+    },
+    completionSummary: 'You broke Vesper’s necromantic ritual in Bonechill Barrows and traced the Founders’ Half-Cipher to Ironfang Fortress!'
+  },
+
+  quest_e2_ch5_founders_cipher: {
+    id: 'quest_e2_ch5_founders_cipher',
+    order: 3.62,
+    name: 'Frontier Ch. 5: The Founders’ Half-Cipher',
+    category: 'story',
+    difficulty: 'experienced',
+    length: 'medium',
+    regionLabel: 'Frontier & Crypts • Era 2 Finale',
+    questPoints: 3,
+    startNpcId: 'npc_siegebreaker_garrik',
+    startNpcName: 'Siege-Breaker Garrik',
+    startZoneId: 'ironfang_fortress',
+    startLocationHint: 'Ironfang Fortress — Siege Staging Ridge',
+    startHint: 'Speak with Siege-Breaker Garrik in Ironfang Fortress (Lv. 36+) to conclude the Era 2 Frontier Saga.',
+    shortSummary:
+      'Storm Warlord Krag’s inner elite guard inside Ironfang Fortress to reclaim the Founders’ Half-Cipher, decode all seven Anchor-Pins with Archivist Mira, and carry word west to Vanguard Marshal Kaelen in Ashen Ruins.',
+    requirements: { minLevel: 36, completedQuests: ['quest_e2_ch4_anchor_of_bones'] },
+    acceptDialogue: {
+      greeting:
+        'Orla’s runner beat you here by five minutes! Warlord Krag’s armored Crypt Legionnaires are guarding the war-chest where Vesper stashed a bronze Founders’ Half-Cipher before slipping west! Break 6 Crypt Legionnaires right here in Ironfang Fortress, grab that cipher, and race it back to Archivist Mira!',
+      acceptLabel: 'Accept: Frontier Ch. 5 — The Founders’ Half-Cipher',
+      acceptedReply: 'Cut through 6 Crypt Legionnaires inside Ironfang Fortress, then take the Founders’ Half-Cipher to Archivist Mira in Frontier Bastion!'
+    },
+    stages: [
+      {
+        id: 'break_fortress_legionnaires',
+        journalEntry: 'Siege-Breaker Garrik pinpointed the cipher vault inside Ironfang Fortress. I must defeat 6 Crypt Legionnaires guarding the keep.',
+        objectiveLabel: 'Defeat 6 Crypt Legionnaires in Ironfang Fortress',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'dread_legionnaire', count: 6, targetName: 'Crypt Legionnaires' }
+      },
+      {
+        id: 'decode_cipher_mira',
+        journalEntry: 'I recovered the bronze Founders’ Half-Cipher from Ironfang Fortress! I should bring it to Archivist Mira in Frontier Bastion to decode Vesper’s next destination.',
+        objectiveLabel: 'Deliver the Founders’ Half-Cipher to Archivist Mira in Frontier Bastion',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_frontier_archivist',
+          buttonLabel: '[Story] Decode the Founders’ Half-Cipher with Archivist Mira',
+          npcReply: 'By the First Guilds—it maps all seven Anchor-Pins of the Starloom! Anchor #2 is steady now, but Vesper’s next target is Anchor #3: the Ash Crucible in Ashen Borderlands! Take this cipher west past Sunken Catacombs to Vanguard Marshal Kaelen in Ashen Ruins!'
+        }
+      },
+      {
+        id: 'handoff_kaelen_ashen',
+        journalEntry: 'Archivist Mira decoded all seven Anchor-Pins—Vesper is marching for Anchor #3 in Ashen Borderlands! I must carry the Half-Cipher west through Sunken Catacombs to Vanguard Marshal Kaelen in Ashen Ruins.',
+        objectiveLabel: 'Report to Vanguard Marshal Kaelen in Ashen Ruins',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: '[Story] Deliver the Founders’ Half-Cipher to Marshal Kaelen',
+          npcReply: 'Hah—look how far we’ve both come since Briarwood Thicket, Steward! You saved the Heartland, held Frontier Bastion, and brought us the map of the Starloom. Rest your blade—the war for Anchor #3 in Ashen Borderlands begins!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2100,
+      xp: 19000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'safe_charm', quantity: 1 },
+        { templateId: 'scroll_60_armor', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 19,000 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '2,100 Gold & Era 3 Ashen Handoff']
+    },
+    completionSummary: 'You recovered the Founders’ Half-Cipher, stabilized Anchor #2, and completed the Era 2 Frontier Saga—onward to Ashen Borderlands!'
   }
 };
 

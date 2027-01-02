@@ -6925,6 +6925,277 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
         }
       ]
     }
+  ],
+
+  // === Era 2 Starloom Main Storyline — Act 2: The Broken Crypt Seal (Ch. 1–5) ===
+  'accept:quest_e2_ch1_broken_seal': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Fresh down the Briarwood trail, {playerName}? A polite scholar in a pale starlight cloak rode past this palisade two nights back—and hours later Warlord Krag's Ironfang raiders swarmed out of the woods! Help me punch through 6 Goblin Footmen choking the east road, then get to Marshal Vance inside Frontier Bastion!",
+      replies: [
+        {
+          id: 'e2_ch1_acc_1',
+          label: "That pale-cloaked scholar is Vesper—I'll clear the road!",
+          playerLine: "That was Vesper, the Pale Cartographer—he fled Valenhold heading for Anchor #2! I'll break these Goblin Footmen and warn Marshal Vance!",
+          npcReaction: "Then we're already behind schedule—cut through the eastern palisade and head straight into Frontier Bastion!"
+        },
+        {
+          id: 'e2_ch1_acc_2',
+          label: 'Where is Marshal Vance stationed?',
+          playerLine: "How do I find Marshal Vance once I break through the roadblock?",
+          npcReaction: "Take the east gate straight into Frontier Bastion, then step inside the Command Hall & Vault on the north terrace!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch1_broken_seal:brief_vance_vesper': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Marshal Vance! Vesper—the cartographer who rattled Valenhold's Belfry—crossed Goblin Outpost two nights ago hunting Anchor #2 beneath the Frontier!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "So that soft-spoken 'envoy' who handed Warlord Krag our patrol maps wasn't a goblin spy at all, {playerName}! Archivist Mira out on the square just intercepted a violet-wax dispatch from an Ironfang courier—go speak with her at once!",
+      replies: [
+        {
+          id: 'e2_ch1_vance_1',
+          label: "I'll check that violet-wax dispatch with Archivist Mira!",
+          playerLine: "Violet wax is Vesper's signature—I'll speak with Archivist Mira outside right away!",
+          npcReaction: "Glad Valenhold sent a veteran {classTitle}. Frontier Bastion is counting on you!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e2_ch2_vespers_whisper': [
+    {
+      speaker: 'npc',
+      mood: 'curious',
+      text: "Archivist Aldous trained me to spot First Guild ink at ten paces, {playerName}—and this captured dispatch bears Vesper's exact violet seal! He bribed Ironfang Sappers to blast the mithril ledges feeding Anchor #2. Head south to Tracker Halen in Ironfang Timberlands, inspect 4 ore veins, and halt 6 Sappers!",
+      replies: [
+        {
+          id: 'e2_ch2_acc_1',
+          label: "On my way to Tracker Halen in Ironfang Timberlands!",
+          playerLine: "If Vesper's sappers crack the frontier ley-veins, the crypts below will wake! Heading south to Tracker Halen now!",
+          npcReaction: "Watch the treeline—direwolves and sappers both hunt along that river bridge!"
+        },
+        {
+          id: 'e2_ch2_acc_2',
+          label: 'What exactly is Anchor #2?',
+          playerLine: "Aldous's First Charter only showed the Belfry—what is the second Anchor-Pin?",
+          npcReaction: "The Crypt Seals beneath Bonechill Barrows and Sunken Catacombs—bring me ore samples from the bluffs and I'll prove if they're cracking!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch2_vespers_whisper:meet_halen_timberlands': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Tracker Halen! Archivist Mira decoded a violet-wax dispatch—Vesper bribed Ironfang Sappers to blast the ley-veins right beneath these bluffs!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Explains why every mithril ledge in the Timberlands has been humming with freezing purple static since midnight, {playerName}! Mine 4 ore veins so Mira gets her readings, and knock out 6 Ironfang Sappers before they collapse the ridge!",
+      replies: [
+        {
+          id: 'e2_ch2_halen_1',
+          label: "I'll sample the veins and shut down the Sappers!",
+          playerLine: "Four ore samples and six Sappers—consider the bluffs secured, Halen!",
+          npcReaction: "Keep your footing near the drift mouth, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch2_vespers_whisper:report_mira_anchor2': [
+    {
+      speaker: 'player',
+      mood: 'warn',
+      text: "Archivist Mira—the Timberland ore is cold with violet static, identical to Mirrorlake's Bell and Ironpeak's shafts!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Then Anchor #2—the Crypt Seals—has already fractured, {playerName}! Worse yet, Overlord Vragh is marching siege engines down the Ironfang Warfront to pin our garrison in place while Vesper slips into Bonechill Barrows. Hurry back inside Command Hall to Marshal Vance!",
+      replies: [
+        {
+          id: 'e2_ch2_mira_1',
+          label: "I'll report the breach to Marshal Vance right away!",
+          playerLine: "We won't let Vragh's siege trap Frontier Bastion—heading straight to Marshal Vance!",
+          npcReaction: "Thank you, Steward—may your steel hold true!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e2_ch3_warfront_breach': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Vesper timed his gambit to the hour, {playerName}—while he slips into the tombs, Overlord Vragh is hammering our western siege line! Check in with Sergeant Torv outside on the square, storm the 6-chamber Ironfang Warfront PQ, and break Vragh's command keep!",
+      replies: [
+        {
+          id: 'e2_ch3_acc_1',
+          label: "I'll rally with Sergeant Torv and break the Warfront!",
+          playerLine: "Six chambers or sixty—Overlord Vragh's siege ends today! Heading out to Sergeant Torv!",
+          npcReaction: "Bring back Vragh's siege banner and we'll push straight into Bonechill Barrows!"
+        },
+        {
+          id: 'e2_ch3_acc_2',
+          label: 'Can I bring a party into the Ironfang Warfront?',
+          playerLine: "Should I gather allies at the Party Finder before storming the Warfront?",
+          npcReaction: "A tight squad makes short work of Twin Shield Pylons and War-Horn Beacons—though a bold 2nd Job hero can lead the charge too!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch3_warfront_breach:brief_torv_assault': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sergeant Torv! Marshal Vance ordered a full counter-assault on Overlord Vragh's siege line—open the Ironfang Warfront gate!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Now you're talking, {playerName}! Six one-way chambers—smash the Outer Barricade, raid the Munitions Yard, crack Captain Grak's Shield Pylons, silence the War-Horns, and topple Overlord Vragh! Give me the signal whenever your squad is ready!",
+      replies: [
+        {
+          id: 'e2_ch3_torv_1',
+          label: "Let's storm the Ironfang Warfront PQ!",
+          playerLine: "We'll smash straight through to Overlord Vragh and clear the way to the Barrows!",
+          npcReaction: "Give 'em iron, {classTitle}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch3_warfront_breach:report_vance_breakthrough': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Vance—Overlord Vragh has fallen and the Ironfang Warfront siege line is broken!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Outstanding, {playerName}! Frontier Bastion can breathe again—take this Weapon Scroll and Starlight Stones, then race west into Bonechill Barrows and help Gravewarden Orla stop Vesper before Anchor #2 shatters!",
+      replies: [
+        {
+          id: 'e2_ch3_fin_1',
+          label: "Next stop: Gravewarden Orla in Bonechill Barrows!",
+          playerLine: "No rest until Anchor #2 is safe—marching west to Bonechill Barrows now!",
+          npcReaction: "The entire garrison salutes you, Steward!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e2_ch4_anchor_of_bones': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "You made it through the siege, {playerName}—praise the lanterns! Vesper stood by our barrow monolith barely an hour ago, chiming a violet note that split the Crypt Seals and roused Archlich Malakor's coven! Help me banish 6 Bonechill Wraiths and 6 Crypt Necromancers before the second Anchor snaps!",
+      replies: [
+        {
+          id: 'e2_ch4_acc_1',
+          label: "I'll silence the Wraiths and Necromancers!",
+          playerLine: "Vesper won't pull Anchor #2 loose—I'll cleanse the Barrows right now!",
+          npcReaction: "Stay near the cairn-fire if the frost mist thickens, {classTitle}!"
+        },
+        {
+          id: 'e2_ch4_acc_2',
+          label: 'Which way did Vesper flee?',
+          playerLine: "Did you see where the Pale Cartographer went after cracking the seal?",
+          npcReaction: "Clear the coven first so the monolith stops howling—then we'll trace every shred he left behind!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch4_anchor_of_bones:report_orla_cipher_trail': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Gravewarden Orla—the Wraiths and Necromancers are broken, the barrow monolith is quieting, and I found a violet ribbon pointing south toward Ironfang Fortress!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Anchor #2 is holding steady again, {playerName}! Vesper already slipped west toward the Ashen border, but his courier dropped a bronze Founders' Half-Cipher inside Warlord Krag's inner keep! Hurry south to Siege-Breaker Garrik at Ironfang Fortress before Krag melts it down!",
+      replies: [
+        {
+          id: 'e2_ch4_fin_1',
+          label: "I'll meet Siege-Breaker Garrik at Ironfang Fortress!",
+          playerLine: "If that Half-Cipher maps the remaining Starloom Anchors, we're getting it back—onward to Ironfang Fortress!",
+          npcReaction: "Walk with warm lanterns, Steward!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_e2_ch5_founders_cipher': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Orla's scout beat you up the crag by five minutes, {playerName}! Warlord Krag's Crypt Legionnaires are guarding the strongbox where Vesper left a bronze Founders' Half-Cipher! Break 6 Crypt Legionnaires right here in Ironfang Fortress, reclaim that cipher, and race it back to Archivist Mira!",
+      replies: [
+        {
+          id: 'e2_ch5_acc_1',
+          label: "Time to raid Ironfang Fortress and claim the Half-Cipher!",
+          playerLine: "Six Crypt Legionnaires won't keep Vesper's map from us—storming the fortress now!",
+          npcReaction: "Watch out for Warlord Krag if his war-horns sound on the ridge!"
+        },
+        {
+          id: 'e2_ch5_acc_2',
+          label: 'Why did Vesper leave the Half-Cipher behind?',
+          playerLine: "Why would someone as careful as Vesper stash a Founders' Cipher in Krag's keep?",
+          npcReaction: "Because he already memorized Anchor #3 and paid Krag to keep us busy—let's make him regret it!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch5_founders_cipher:decode_cipher_mira': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archivist Mira! I fought through Ironfang Fortress and recovered Vesper's bronze Founders' Half-Cipher!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By the First Guilds, {playerName}—laid beside Aldous's Charter, this bronze wheel maps ALL SEVEN Anchor-Pins of the Starloom! Anchor #2 is steady now, and Vesper's trail burns straight west to Anchor #3: the Ash Crucible! Carry this cipher past Sunken Catacombs to Vanguard Marshal Kaelen in Ashen Ruins!",
+      replies: [
+        {
+          id: 'e2_ch5_mira_1',
+          label: "Wait—Ranger Kaelen from Briarwood is now Vanguard Marshal?!",
+          playerLine: "Kaelen from Briarwood Thicket? He earned Vanguard Marshal—I'll bring him the Half-Cipher right away!",
+          npcReaction: "The very same! Take the western passage through Sunken Catacombs straight into Ashen Ruins!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_e2_ch5_founders_cipher:handoff_kaelen_ashen': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Marshal Kaelen! Long way from Briarwood Thicket—Archivist Mira and I decoded Vesper's bronze Half-Cipher. He's hunting Anchor #3: the Ash Crucible!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Hah—look how far we've both climbed since chasing spiders in Briarwood, {playerName}! You steadied the Heartland, shattered the Ironfang siege, saved Anchor #2, and handed the Vanguard the map of the Starloom. Take these spoils—our Era 3 stand at the Ashen Borderlands starts here!",
+      replies: [
+        {
+          id: 'e2_ch5_fin_1',
+          label: "Frontier & Crypts stands safe—ready for Ashen Borderlands!",
+          playerLine: "Good to fight beside you again, Marshal Kaelen. Vesper won't take Anchor #3 either!",
+          npcReaction: "To the First Guilds and the Starloom, Steward!"
+        }
+      ]
+    }
   ]
 };
 
