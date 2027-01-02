@@ -43,8 +43,10 @@ const GM_PATCHES = {
   timpani: { program: 47, volume: 118, pan: 52, reverb: 56, chorus: 0 },
   strings: { program: 49, volume: 92, pan: 64, reverb: 92, chorus: 40 },
   choir: { program: 52, volume: 88, pan: 64, reverb: 98, chorus: 44 },
+  pipe_organ: { program: 19, volume: 92, pan: 64, reverb: 92, chorus: 24 },
   trumpet: { program: 56, volume: 92, pan: 74, reverb: 74, chorus: 14 },
   horn: { program: 60, volume: 114, pan: 46, reverb: 80, chorus: 18 },
+  brass_ens: { program: 61, volume: 102, pan: 58, reverb: 80, chorus: 18 },
   flute: { program: 73, volume: 108, pan: 60, reverb: 76, chorus: 16 }
 };
 
@@ -361,6 +363,74 @@ const STINGS = [
       note('horn', 0.24, 0.8, 64, 0.68),
       note('horn', 0.24, 0.8, 71, 0.62)
     ]
+  },
+  {
+    id: 'raid_victory',
+    label: 'Guild Raid Sovereign Victory',
+    durationSec: 2.35,
+    duckDepth: 0.18,
+    duckHoldMs: 1800,
+    events: [
+      // Monumental 8-Player Raid victory fanfare in D Major (Organ + Brass + Choir + Harp + Celesta!)
+      note('timpani', 0.0, 0.22, 45, 0.76),
+      note('timpani', 0.15, 0.22, 45, 0.82),
+      note('timpani', 0.30, 0.36, 50, 0.94),
+      note('timpani', 0.76, 1.15, 38, 0.98),
+      perc(0.76, 49, 0.62),
+      // Heroic Brass Section + French Horn sovereign ascent
+      note('brass_ens', 0.0, 0.14, 62, 0.78),
+      note('brass_ens', 0.15, 0.14, 66, 0.84),
+      note('brass_ens', 0.30, 0.22, 69, 0.90),
+      note('brass_ens', 0.54, 0.20, 74, 0.92),
+      note('brass_ens', 0.76, 1.18, 78, 0.96),
+      note('horn', 0.30, 0.22, 62, 0.82),
+      note('horn', 0.54, 0.20, 69, 0.86),
+      note('horn', 0.76, 1.18, 74, 0.90),
+      note('trumpet', 0.76, 1.10, 81, 0.86),
+      // Cathedral Pipe Organ + Choir radiant cadence
+      ...chord('pipe_organ', 0.76, 1.22, [50, 57, 62, 66, 69], 0.72),
+      ...chord('choir', 0.78, 1.20, [62, 66, 69, 74], 0.70),
+      ...chord('strings', 0.30, 0.44, [50, 57, 62, 66], 0.68),
+      ...chord('strings', 0.76, 1.25, [50, 57, 62, 66, 74], 0.78),
+      // Sweeping Victory Concert Harp & Celesta crown
+      ...arp('harp', 0.70, 0.04, 1.25, [50, 57, 62, 66, 69, 74, 78, 81, 86], 0.76, 0.98),
+      ...arp('celesta', 0.84, 0.072, 1.05, [81, 86, 90, 93, 98], 0.82, 0.98)
+    ]
+  },
+  {
+    id: 'diary_complete',
+    label: 'Zone Diary Completion Cadence',
+    durationSec: 1.85,
+    duckDepth: 0.3,
+    duckHoldMs: 1150,
+    events: [
+      // Storybook G-Major cartographer's harp cadence (G -> C -> D -> Gmaj9)
+      ...arp('harp', 0.0, 0.048, 0.48, [55, 59, 62, 67], 0.70, 0.84),
+      ...arp('harp', 0.28, 0.048, 0.48, [60, 64, 67, 72], 0.74, 0.88),
+      ...arp('harp', 0.56, 0.048, 0.52, [62, 66, 69, 74], 0.78, 0.92),
+      ...arp('harp', 0.80, 0.044, 0.95, [55, 59, 62, 66, 69, 71, 74, 79], 0.78, 0.96),
+      // Sweet Concert Flute storybook ascent
+      note('flute', 0.04, 0.22, 74, 0.76),
+      note('flute', 0.30, 0.22, 76, 0.80),
+      note('flute', 0.58, 0.20, 78, 0.84),
+      note('flute', 0.82, 0.82, 79, 0.92),
+      // Sparkling Celesta & Glockenspiel badge stamp
+      ...arp('celesta', 0.80, 0.07, 0.88, [79, 83, 86, 91], 0.80, 0.96),
+      note('glock', 1.02, 0.65, 91, 0.78),
+      ...chord('strings', 0.80, 0.92, [55, 59, 62, 67], 0.68)
+    ]
+  },
+  {
+    id: 'portal_chime',
+    label: 'Starloom Portal Shimmer',
+    durationSec: 0.68,
+    duckDepth: 1.0,
+    duckHoldMs: 0,
+    events: [
+      // Airy MapleStory-inspired crystalline Harp + Celesta portal whoosh shimmer (zero BGM ducking)
+      ...arp('harp', 0.0, 0.036, 0.52, [69, 74, 78, 81, 86], 0.66, 0.88),
+      ...arp('celesta', 0.04, 0.048, 0.54, [81, 86, 90, 93], 0.72, 0.92)
+    ]
   }
 ];
 
@@ -600,7 +670,7 @@ function main() {
         'alimiter=limit=0.91:attack=2:release=35:level=disabled'
       ].join(',');
 
-      // Standard 44.1 kHz 40 kbps joint-stereo MP3: zero AudioContext resampling, sparkling highs, ~105 KB total
+      // High-clarity 44.1 kHz 96 kbps stereo MP3 (LAME q=0) for sparkling celesta/harp/cymbal transients (~280 KB total)
       execFileSync(
         'ffmpeg',
         [
@@ -615,7 +685,9 @@ function main() {
           '-c:a',
           'libmp3lame',
           '-b:a',
-          '40k',
+          '96k',
+          '-compression_level',
+          '0',
           '-ar',
           '44100',
           '-ac',
@@ -669,7 +741,10 @@ export type SfxStingId =
   | 'defeat'
   | 'boss_spawn'
   | 'boss_victory'
-  | 'forge_success';
+  | 'forge_success'
+  | 'raid_victory'
+  | 'diary_complete'
+  | 'portal_chime';
 
 export interface SfxStingEntry {
   url: string;

@@ -38,7 +38,13 @@ export type MusicTrackId =
   | 'world_boss'
   | 'tavern'
   | 'library'
-  | 'atelier';
+  | 'atelier'
+  | 'ashwatch_camp'
+  | 'cinder_springs'
+  | 'foundry_viaduct'
+  | 'ashen_raid';
+
+export type AcousticSpaceKind = 'cozy' | 'hall' | 'cathedral';
 
 export interface MusicTrackMeta {
   id: MusicTrackId;
@@ -61,7 +67,11 @@ export type InstrumentKind =
   | 'accordion'
   | 'oboe'
   | 'violin'
+  | 'cello'
   | 'horn'
+  | 'brass_ens'
+  | 'pipe_organ'
+  | 'musicbox'
   | 'marimba'
   | 'harpsichord'
   | 'choir'
@@ -135,6 +145,8 @@ export interface TrackComposition extends MusicTrackMeta {
    * Beats [0, introBeats) play once on track start; beats [introBeats, loopBeats) repeat seamlessly.
    */
   introBeats?: number;
+  /** Studio mastering acoustic room profile (cozy studio room, symphonic hall, or shimmering cathedral) */
+  acousticSpace?: AcousticSpaceKind;
   /** Wet concert-hall reverb blend (0..0.75) */
   reverbMix: number;
   /** Musical stereo ping-pong delay blend (0..0.42) */
@@ -187,13 +199,17 @@ export const INSTRUMENT_STAGE: Record<InstrumentKind, StageMixConfig> = {
   harmonica: { pan: 0.14, dry: 0.90, hall: 0.46, delay: 0.18 },
   oboe: { pan: 0.12, dry: 0.88, hall: 0.52, delay: 0.20 },
   violin: { pan: -0.20, dry: 0.86, hall: 0.58, delay: 0.20 },
+  cello: { pan: 0.22, dry: 0.88, hall: 0.54, delay: 0.14 },
   accordion: { pan: 0.18, dry: 0.92, hall: 0.36, delay: 0.10 },
   horn: { pan: -0.24, dry: 0.82, hall: 0.62, delay: 0.16 },
+  brass_ens: { pan: -0.18, dry: 0.84, hall: 0.60, delay: 0.14 },
+  pipe_organ: { pan: 0.0, dry: 0.78, hall: 0.78, delay: 0.18 },
   strings: { pan: 0.0, dry: 0.78, hall: 0.74, delay: 0.14 },
   choir: { pan: 0.0, dry: 0.72, hall: 0.82, delay: 0.22 },
   fantasia: { pan: 0.0, dry: 0.74, hall: 0.80, delay: 0.36 },
   glock: { pan: 0.20, dry: 0.84, hall: 0.60, delay: 0.38, keyPanSpread: 0.24 },
   celesta: { pan: -0.18, dry: 0.82, hall: 0.64, delay: 0.42, keyPanSpread: 0.24 },
+  musicbox: { pan: 0.18, dry: 0.82, hall: 0.66, delay: 0.46, keyPanSpread: 0.26 },
   waterbell: { pan: 0.14, dry: 0.80, hall: 0.68, delay: 0.48, keyPanSpread: 0.28 }
 };
 
@@ -232,6 +248,7 @@ type WaveProfileName =
   | 'flute'
   | 'oboe'
   | 'violin'
+  | 'cello'
   | 'strings'
   | 'piano'
   | 'epiano'
@@ -241,6 +258,8 @@ type WaveProfileName =
   | 'accordion'
   | 'harmonica'
   | 'horn'
+  | 'brass_ens'
+  | 'pipe_organ'
   | 'harpsichord'
   | 'oud'
   | 'choir'
@@ -255,6 +274,7 @@ const HARMONIC_PROFILES: Record<WaveProfileName, number[]> = {
   flute: [0, 1.0, 0.28, 0.09, 0.028, 0.01],
   oboe: [0, 0.44, 0.74, 0.96, 0.68, 0.42, 0.24, 0.12, 0.055, 0.025],
   violin: [0, 1.0, 0.72, 0.56, 0.40, 0.32, 0.23, 0.16, 0.10, 0.065, 0.038, 0.02],
+  cello: [0, 1.0, 0.84, 0.52, 0.34, 0.20, 0.12, 0.07, 0.038, 0.018],
   strings: [0, 1.0, 0.62, 0.42, 0.28, 0.19, 0.13, 0.085, 0.055, 0.032, 0.018],
   piano: [0, 1.0, 0.54, 0.32, 0.21, 0.14, 0.09, 0.058, 0.036, 0.022, 0.012],
   epiano: [0, 1.0, 0.24, 0.14, 0.05, 0.02, 0.01],
@@ -264,6 +284,8 @@ const HARMONIC_PROFILES: Record<WaveProfileName, number[]> = {
   accordion: [0, 0.86, 0.66, 0.58, 0.45, 0.34, 0.26, 0.19, 0.13, 0.085, 0.05, 0.03],
   harmonica: [0, 0.95, 0.62, 0.74, 0.38, 0.42, 0.22, 0.16, 0.09, 0.05],
   horn: [0, 1.0, 0.78, 0.56, 0.35, 0.19, 0.095, 0.045, 0.02],
+  brass_ens: [0, 0.95, 0.88, 0.74, 0.56, 0.40, 0.26, 0.16, 0.09, 0.05],
+  pipe_organ: [0, 1.0, 0.72, 0.48, 0.64, 0.18, 0.36, 0.12, 0.28, 0.08, 0.12],
   harpsichord: [0, 0.62, 0.80, 0.74, 0.60, 0.48, 0.36, 0.28, 0.21, 0.15, 0.105, 0.075, 0.05],
   oud: [0, 0.86, 0.76, 0.64, 0.48, 0.33, 0.20, 0.12, 0.065, 0.03],
   choir: [0, 1.0, 0.56, 0.40, 0.28, 0.20, 0.14, 0.085, 0.048, 0.024],
@@ -276,6 +298,7 @@ const FALLBACK_OSC_TYPE: Record<WaveProfileName, OscillatorType> = {
   flute: 'sine',
   oboe: 'sawtooth',
   violin: 'sawtooth',
+  cello: 'sawtooth',
   strings: 'sawtooth',
   piano: 'triangle',
   epiano: 'sine',
@@ -285,6 +308,8 @@ const FALLBACK_OSC_TYPE: Record<WaveProfileName, OscillatorType> = {
   accordion: 'sawtooth',
   harmonica: 'sawtooth',
   horn: 'sawtooth',
+  brass_ens: 'sawtooth',
+  pipe_organ: 'sawtooth',
   harpsichord: 'sawtooth',
   oud: 'sawtooth',
   choir: 'triangle',
@@ -1934,7 +1959,154 @@ export class OrchestralSynth {
     }
 
     // ------------------------------------------------------------------------
-    // 26. DESERT OUD — Double-course exotic plucked wooden lute
+    // 26. EXPRESSIVE SOLO CELLO — Warm woody baritone bow with legato scoop
+    // ------------------------------------------------------------------------
+    if (inst === 'cello') {
+      const osc = ctx.createOscillator();
+      const body = ctx.createBiquadFilter();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc, 'cello');
+      this.schedulePitch(osc, freq, when, ev.slideFrom, 0.09);
+
+      body.type = 'peaking';
+      body.frequency.setValueAtTime(240, when);
+      body.Q.value = 1.6;
+      body.gain.value = 4.2;
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 4.5, 950, 2900), when);
+
+      const tail = effDur + 0.28;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.34, when + 0.075);
+      out.gain.linearRampToValueAtTime(velScaled * 0.30, when + Math.max(0.11, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(body);
+      body.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      osc.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 27. SYMPHONIC BRASS SECTION — Monumental heroic raid fanfare punch
+    // ------------------------------------------------------------------------
+    if (inst === 'brass_ens') {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const o2G = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc1, 'brass_ens');
+      this.applyWave(osc2, 'horn');
+      osc1.frequency.setValueAtTime(freq, when);
+      osc2.frequency.setValueAtTime(freq * 1.0032, when);
+      o2G.gain.value = 0.52;
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 2.2, 620, 1800), when);
+      lp.frequency.exponentialRampToValueAtTime(clamp(freq * 5.8, 1800, 4600), when + 0.09);
+      lp.frequency.exponentialRampToValueAtTime(clamp(freq * 3.4, 1200, 2900), when + Math.max(0.16, effDur));
+
+      const tail = effDur + 0.24;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.32, when + 0.035);
+      out.gain.linearRampToValueAtTime(velScaled * 0.27, when + Math.max(0.08, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc1.connect(lp);
+      osc2.connect(o2G);
+      o2G.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc1, out);
+      osc1.start(when);
+      osc2.start(when);
+      osc1.stop(when + tail + 0.04);
+      osc2.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 28. CATHEDRAL PIPE ORGAN — Rich principal + octave gothic majesty
+    // ------------------------------------------------------------------------
+    if (inst === 'pipe_organ') {
+      const osc1 = ctx.createOscillator();
+      const oct = ctx.createOscillator();
+      const octG = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const out = ctx.createGain();
+
+      this.applyWave(osc1, 'pipe_organ');
+      this.applyWave(oct, 'pipe_organ');
+      osc1.frequency.setValueAtTime(freq, when);
+      oct.frequency.setValueAtTime(Math.min(12000, freq * 2.0), when);
+      octG.gain.value = 0.34;
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(clamp(freq * 6.5, 2200, 6200), when);
+
+      const tail = effDur + 0.34;
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.28, when + 0.04);
+      out.gain.linearRampToValueAtTime(velScaled * 0.25, when + Math.max(0.08, effDur));
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc1.connect(lp);
+      oct.connect(octG);
+      octG.connect(lp);
+      lp.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc1, out);
+      osc1.start(when);
+      oct.start(when);
+      osc1.stop(when + tail + 0.04);
+      oct.stop(when + tail + 0.04);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 29. CLOCKWORK MUSIC BOX — Delicate sparkling steel-comb chime
+    // ------------------------------------------------------------------------
+    if (inst === 'musicbox') {
+      const osc = ctx.createOscillator();
+      const over = ctx.createOscillator();
+      const overG = ctx.createGain();
+      const out = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, when);
+      over.type = 'sine';
+      over.frequency.setValueAtTime(Math.min(16000, freq * 2.756), when);
+      overG.gain.setValueAtTime(velScaled * 0.16, when);
+      overG.gain.exponentialRampToValueAtTime(0.0002, when + 0.14);
+
+      const tail = Math.min(1.6, effDur + 0.85);
+      out.gain.setValueAtTime(0.0001, when);
+      out.gain.linearRampToValueAtTime(velScaled * 0.30, when + 0.003);
+      out.gain.exponentialRampToValueAtTime(0.0004, when + tail);
+
+      osc.connect(out);
+      over.connect(overG);
+      overG.connect(out);
+      this.routeToTrackBus(out, bus, stage, ev.pan, ev.midi);
+      this.trackVoiceLifecycle(osc, out);
+      osc.start(when);
+      over.start(when);
+      osc.stop(when + tail + 0.04);
+      over.stop(when + 0.18);
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // 30. DESERT OUD — Double-course exotic plucked wooden lute
     // ------------------------------------------------------------------------
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();

@@ -464,14 +464,23 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(resolveZoneTrackId('valenhold_bakery')).toBe('atelier');
     expect(resolveZoneTrackId('pq_warfront')).toBe('warfront');
     expect(resolveZoneTrackId('ironfang_fortress')).toBe('world_boss');
+    // Dedicated Era 3 Ashen Borderlands & 8-Player Guild Raid OSMS themes
+    expect(resolveZoneTrackId('vanguard_camp')).toBe('ashwatch_camp');
+    expect(resolveZoneTrackId('vanguard_command_hall')).toBe('ashwatch_camp');
+    expect(resolveZoneTrackId('cinder_flats')).toBe('cinder_springs');
+    expect(resolveZoneTrackId('lair_cinder_vault')).toBe('cinder_springs');
+    expect(resolveZoneTrackId('foundry_approach')).toBe('foundry_viaduct');
+    expect(resolveZoneTrackId('slag_trenches')).toBe('foundry_viaduct');
+    expect(resolveZoneTrackId('lair_slag_kiln')).toBe('foundry_viaduct');
+    expect(resolveZoneTrackId('pq_ashen_citadel_raid_inst1_s0')).toBe('ashen_raid');
 
-    // Start live playback and verify studio-orchestral-v3 features engage
+    // Start live playback and verify studio-orchestral-v4 features engage
     music.setZone('valenhold');
     const dbg = music.getDebugState();
-    expect(dbg.engineVersion).toBe('studio-orchestral-v3');
+    expect(dbg.engineVersion).toBe('studio-orchestral-v4');
     expect(dbg.physicalSampling).toBe(true);
     expect(dbg.isPlaying).toBe(true);
-    expect(periodicWavesCreated.length).toBeGreaterThanOrEqual(12);
+    expect(periodicWavesCreated.length).toBeGreaterThanOrEqual(15);
     expect(delaysCreated).toBeGreaterThanOrEqual(2);
     expect(stereoPansUsed.some((p) => p < -0.1)).toBe(true);
     expect(stereoPansUsed.some((p) => p > 0.1)).toBe(true);
@@ -500,10 +509,10 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
 
     // Soundtrack Jukebox preview switches track cleanly and returns to zone track on reset
     music.setZone('valenhold', false);
-    expect(music.getTrackCatalog()).toHaveLength(24);
-    music.previewTrack('belfry');
-    expect(music.getDebugState().trackId).toBe('belfry');
-    expect(music.getPreviewTrackId()).toBe('belfry');
+    expect(music.getTrackCatalog()).toHaveLength(28);
+    music.previewTrack('ashen_raid');
+    expect(music.getDebugState().trackId).toBe('ashen_raid');
+    expect(music.getPreviewTrackId()).toBe('ashen_raid');
     music.previewTrack(null);
     expect(music.getDebugState().trackId).toBe('valenhold');
     expect(music.getPreviewTrackId()).toBeNull();
@@ -728,12 +737,12 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       ).toBe(true);
     }
 
-    // Visit 4 more zones -> bounded 3-track LRU cache never exceeds 3 decoded AudioBuffers!
-    for (const z of ['meadows', 'belfry', 'frostpeak_summit', 'obsidian_caldera']) {
+    // Visit 6 more zones -> bounded 5-track LRU cache never exceeds 5 decoded AudioBuffers!
+    for (const z of ['meadows', 'belfry', 'frostpeak_summit', 'obsidian_caldera', 'vanguard_camp', 'foundry_approach']) {
       music.setZone(z);
       await flushAsync();
     }
-    expect(music.getDebugState().cachedStems).toBeLessThanOrEqual(3);
+    expect(music.getDebugState().cachedStems).toBeLessThanOrEqual(5);
     expect(music.getActiveRenderSource()).toBe('studio');
 
     // Offline / fetch error gracefully falls back to Live Synth without throwing
@@ -750,7 +759,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     music.setEnabled(false);
   }, 15_000);
 
-  it('ships all 24 studio-rendered MP3 orchestral stems and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
+  it('ships all 28 studio-rendered MP3 orchestral stems with 1.4s pure hall tails and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
     const { existsSync, readFileSync, statSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const { MUSIC_STEM_MANIFEST, TRACKS } = await import('../music');
@@ -762,12 +771,13 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(credits).toContain('MuseScore_General_HQ');
 
     const trackIds = Object.keys(TRACKS) as Array<keyof typeof TRACKS>;
-    expect(trackIds).toHaveLength(24);
+    expect(trackIds).toHaveLength(28);
     for (const id of trackIds) {
       const entry = MUSIC_STEM_MANIFEST[id];
       const track = TRACKS[id];
       expect(entry, `manifest entry for ${id}`).toBeDefined();
       expect(entry.introBeats, `${id} introBeats`).toBe(track.introBeats ?? 0);
+      expect(entry.overlapTailSec, `${id} overlapTailSec`).toBeCloseTo(1.4, 2);
       if ((track.introBeats ?? 0) > 0) {
         expect(entry.introDurationSec, `${id} introDurationSec`).toBeGreaterThan(5);
       } else {
@@ -822,7 +832,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     }
   });
 
-  it('ships all 11 compact FluidR3_GM studio orchestral SFX fanfare stings matching SFX_STING_MANIFEST', async () => {
+  it('ships all 14 high-clarity studio orchestral SFX fanfare stings matching SFX_STING_MANIFEST', async () => {
     const { existsSync, readFileSync, statSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const { SFX_STING_MANIFEST } = await import('../audio');
@@ -833,7 +843,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(credits).toContain('MIT License');
 
     const stingIds = Object.keys(SFX_STING_MANIFEST) as Array<keyof typeof SFX_STING_MANIFEST>;
-    expect(stingIds).toHaveLength(11);
+    expect(stingIds).toHaveLength(14);
     expect(stingIds).toEqual(
       expect.arrayContaining([
         'level_up',
@@ -846,7 +856,10 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
         'defeat',
         'boss_spawn',
         'boss_victory',
-        'forge_success'
+        'forge_success',
+        'raid_victory',
+        'diary_complete',
+        'portal_chime'
       ])
     );
 
@@ -857,7 +870,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       expect(existsSync(mp3Path), `missing rendered sting ${id}.mp3`).toBe(true);
       const sz = statSync(mp3Path).size;
       expect(sz, `${id}.mp3 byte size`).toBe(entry.bytes);
-      expect(sz, `${id}.mp3 non-empty`).toBeGreaterThan(3_000);
+      expect(sz, `${id}.mp3 non-empty`).toBeGreaterThan(6_000);
       totalBytes += sz;
 
       // Verify valid MP3 / ID3 header bytes
@@ -867,11 +880,11 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       expect(isId3 || isMpegSync, `${id}.mp3 valid MP3 header`).toBe(true);
     }
 
-    // All 11 studio orchestral SFX stings stay ultra-compact (~102 KB total)
-    expect(totalBytes).toBeLessThan(130_000);
+    // All 14 high-clarity 96 kbps studio orchestral SFX stings stay compact (~300 KB total)
+    expect(totalBytes).toBeLessThan(380_000);
   });
 
-  it('plays Studio Orchestral SFX stings with smooth 350ms BGM ducking, skips ducking for distant spatial level-ups, and routes celebration sfxKind accurately', async () => {
+  it('plays Studio Orchestral SFX stings with smooth 350ms BGM ducking, skips ducking for distant spatial level-ups & portal chimes, and routes celebration sfxKind accurately', async () => {
     const fetchedUrls: string[] = [];
     const startedBufs: Array<{ loop: boolean; rate: number }> = [];
     const rampEvents: Array<{ target: number; time: number }> = [];
@@ -998,7 +1011,8 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     });
 
     const { audio } = await import('../audio');
-    const { music } = await import('../music');
+    const { music, TRACKS } = await import('../music');
+    const { scheduleCombatIntensityWindow } = await import('../musicCombatLayer');
     const { classifyLevelUpCelebration } = await import('../levelUpCelebration');
 
     const flushAsync = async () => {
@@ -1008,8 +1022,8 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     music.setZone('valenhold');
     await flushAsync();
 
-    // All 11 studio orchestral SFX stings preload cleanly once audio is running
-    expect(audio.getStudioSfxDebugState().cachedStings).toBe(11);
+    // All 14 studio orchestral SFX stings preload cleanly once audio is running
+    expect(audio.getStudioSfxDebugState().cachedStings).toBe(14);
     expect(fetchedUrls).toContain('./sfx/level_up.mp3');
     expect(fetchedUrls).toContain('./sfx/job_advance.mp3');
     expect(fetchedUrls).toContain('./sfx/quest_complete.mp3');
@@ -1020,6 +1034,9 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(fetchedUrls).toContain('./sfx/boss_spawn.mp3');
     expect(fetchedUrls).toContain('./sfx/boss_victory.mp3');
     expect(fetchedUrls).toContain('./sfx/forge_success.mp3');
+    expect(fetchedUrls).toContain('./sfx/raid_victory.mp3');
+    expect(fetchedUrls).toContain('./sfx/diary_complete.mp3');
+    expect(fetchedUrls).toContain('./sfx/portal_chime.mp3');
 
     // Clear ramp log, then fire a player-centered Level Up fanfare -> smooth 350ms duck to 0.28 + 350ms release to 1.0
     rampEvents.length = 0;
@@ -1030,9 +1047,10 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(rampEvents.some((r) => r.target === 0.28 && Math.abs(r.time - 2.35) < 0.01)).toBe(true);
     expect(rampEvents.some((r) => r.target === 1 && r.time > 3.5)).toBe(true);
 
-    // Distant spatial level-up must NOT trigger additional BGM ducking
+    // Distant spatial level-up and transparent portal chime must NOT trigger additional BGM ducking
     const rampsBeforeSpatial = rampEvents.length;
     audio.playJobAdvance({ worldX: 22, worldY: 22, listenerX: 2, listenerY: 2 });
+    audio.playPortalChime();
     expect(rampEvents.length).toBe(rampsBeforeSpatial);
 
     // Trigger all studio fanfares, gathering polish cues, and 2nd-Job spell signatures cleanly with zero looping buffers
@@ -1043,6 +1061,8 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     audio.playDefeat();
     audio.playBossSpawnHerald();
     audio.playBossVictory();
+    audio.playRaidVictory();
+    audio.playDiaryComplete();
     audio.playUpgrade(true);
     audio.playUpgrade(false);
     audio.playTradeComplete();
@@ -1054,6 +1074,9 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     audio.playQuestAccept();
     audio.playReadyCheckChime();
     audio.playStudioFanfarePreview('forge_success');
+    audio.playStudioFanfarePreview('raid_victory');
+    audio.playStudioFanfarePreview('diary_complete');
+    audio.playStudioFanfarePreview('portal_chime');
     for (const spellId of [
       'sniper_deadeye_shot',
       'sniper_marked_barrage',
@@ -1071,6 +1094,24 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       audio.playSpellCast(spellId);
     }
     expect(startedBufs.filter((b) => b.loop)).toHaveLength(0);
+
+    // Dynamic combat layer protects delicate 4-bar opening intros & skips clashing pizzicato on heavy boss/raid tracks
+    const triggeredNotes: string[] = [];
+    const triggeredPercs: string[] = [];
+    const mockSynth = {
+      triggerNote: (_bus: unknown, ev: { inst: string }) => triggeredNotes.push(ev.inst),
+      triggerPerc: (_bus: unknown, ev: { kind: string }) => triggeredPercs.push(ev.kind)
+    };
+    const fakeBus = {} as never;
+    // Beats [0, 16) = 4-bar intro -> zero combat clutter
+    scheduleCombatIntensityWindow(mockSynth as never, fakeBus, TRACKS.ashwatch_camp, 0, 16, 0, 0.5, 0, 0.9);
+    expect(triggeredNotes).toHaveLength(0);
+    expect(triggeredPercs).toHaveLength(0);
+    // Beats [16, 20) on heavy Raid track -> skips pizzicato ostinato, adds timpani/snare/horn headroom!
+    scheduleCombatIntensityWindow(mockSynth as never, fakeBus, TRACKS.ashen_raid, 16, 20, 0, 0.45, 0, 0.95);
+    expect(triggeredNotes.includes('pizz')).toBe(false);
+    expect(triggeredNotes.includes('horn')).toBe(true);
+    expect(triggeredPercs.includes('timpani')).toBe(true);
 
     // Verify celebration sfxKind classification routes every milestone to the right sting
     expect(classifyLevelUpCelebration({ id: '1', kind: 'levelup', text: 'LEVEL 12!', color: '#facc15' })?.sfxKind).toBe('level_up');

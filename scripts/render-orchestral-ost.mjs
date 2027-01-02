@@ -47,14 +47,14 @@ const SOUNDFONT_PATH = DEFAULT_SOUNDFONTS.find((p) => existsSync(p)) || DEFAULT_
 const USING_MUSESCORE_SF = SOUNDFONT_PATH.toLowerCase().includes('musescore');
 
 const PPQ = 480;
-const OVERLAP_TAIL_SEC = 0.34;
+const OVERLAP_TAIL_SEC = 1.4;
 const SAMPLE_RATE = 44100;
 
 /**
  * Curated OSMS & Chamber-Orchestral GM patch & studio console mix table.
  * Tuned for MuseScore_General_Full (Splendid Grand, VSCO2 Strings, MDL Drums)
  * with balanced stereo seating (CC10), fader gain (CC7), subtle room sheen (CC91 —
- * primary hall space comes from our stereo concert-hall convolution IR!), chorus
+ * primary hall space comes from our biome-matched stereo convolution IR!), chorus
  * width (CC93), and musical velocity scaling.
  */
 const GM_PATCHES = {
@@ -63,17 +63,21 @@ const GM_PATCHES = {
   harpsichord: { program: 6, volume: 86, pan: 82, reverb: 20, chorus: 8, velScale: 0.94 },
   celesta: { program: 8, volume: 104, pan: 50, reverb: 32, chorus: 18, velScale: 1.08 },
   glock: { program: 9, volume: 92, pan: 80, reverb: 30, chorus: 14, velScale: 0.98 },
+  musicbox: { program: 10, volume: 98, pan: 78, reverb: 34, chorus: 18, velScale: 1.04 },
   waterbell: { program: 10, volume: 100, pan: 74, reverb: 34, chorus: 24, velScale: 1.04, layerProgram: 98, layerVol: 44 },
   marimba: { program: 12, volume: 104, pan: 86, reverb: 18, chorus: 6, velScale: 1.08 },
+  pipe_organ: { program: 19, volume: 88, pan: 64, reverb: 40, chorus: 24, velScale: 0.96, swell: true },
   accordion: { program: 21, volume: 92, pan: 78, reverb: 22, chorus: 22, velScale: 0.94 },
   guitar: { program: 24, volume: 104, pan: 84, reverb: 18, chorus: 8, velScale: 1.08 },
   bass: { program: 32, volume: 112, pan: 64, reverb: 6, chorus: 0, velScale: 1.12 },
   violin: { program: 40, volume: 96, pan: 46, reverb: 28, chorus: 14, velScale: 1.04, vibrato: true },
+  cello: { program: 42, volume: 102, pan: 78, reverb: 28, chorus: 12, velScale: 1.06, vibrato: true },
   pizz: { program: 45, volume: 104, pan: 44, reverb: 18, chorus: 8, velScale: 1.10 },
   harp: { program: 46, volume: 104, pan: 36, reverb: 30, chorus: 16, velScale: 1.08, sustainPedal: true },
   strings: { program: 49, volume: 86, pan: 64, reverb: 36, chorus: 28, velScale: 0.94, swell: true },
   choir: { program: 52, volume: 84, pan: 64, reverb: 40, chorus: 34, velScale: 0.92, swell: true },
   horn: { program: 60, volume: 98, pan: 44, reverb: 30, chorus: 14, velScale: 1.04, vibrato: true },
+  brass_ens: { program: 61, volume: 96, pan: 48, reverb: 30, chorus: 14, velScale: 1.02 },
   oboe: { program: 68, volume: 92, pan: 72, reverb: 26, chorus: 12, velScale: 0.98, vibrato: true },
   flute: { program: 73, volume: 104, pan: 58, reverb: 28, chorus: 14, velScale: 1.06, vibrato: true },
   oud: { program: 107, volume: 96, pan: 82, reverb: 22, chorus: 12, velScale: 1.04 },
@@ -89,6 +93,34 @@ const GM_PATCHES = {
   fantasia: { program: 88, volume: 82, pan: 64, reverb: 40, chorus: 38, velScale: 0.90, swell: true },
   overdrive_guitar: { program: 29, volume: 94, pan: 80, reverb: 24, chorus: 18, velScale: 0.98 }
 };
+
+const COZY_TRACK_IDS = new Set([
+  'valenhold',
+  'meadows',
+  'tavern',
+  'atelier',
+  'starfall_dawn',
+  'frontier_bastion',
+  'ashwatch_camp',
+  'cinder_springs'
+]);
+
+const CATHEDRAL_TRACK_IDS = new Set([
+  'mirrorlake',
+  'starlight_cove',
+  'frostpeak',
+  'sunken_sanctum',
+  'rift'
+]);
+
+function resolveAcousticSpace(track) {
+  if (track.acousticSpace === 'cozy' || track.acousticSpace === 'hall' || track.acousticSpace === 'cathedral') {
+    return track.acousticSpace;
+  }
+  if (COZY_TRACK_IDS.has(track.id)) return 'cozy';
+  if (CATHEDRAL_TRACK_IDS.has(track.id)) return 'cathedral';
+  return 'hall';
+}
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -106,23 +138,30 @@ function swingOffsetBeats(beat, swing) {
 }
 
 // ============================================================================
-// Stereo Concert Hall Impulse Response Generator (Warm Wooden Symphony Hall)
-// Replaces FluidSynth's metallic Schroeder reverb with natural studio air!
+// Biome-Matched Stereo Impulse Response Generator (Cozy Room / Hall / Cathedral)
+// Replaces generic metallic reverb with tailored OSMS acoustic spaces!
 // ============================================================================
-function generateConcertHallIrWav(outPath, durationSec = 1.85) {
-  const numSamples = Math.floor(SAMPLE_RATE * durationSec);
+function generateAcousticSpaceIrWav(outPath, profile = 'hall') {
+  const cfg =
+    profile === 'cozy'
+      ? { durationSec: 1.18, preDelay: 0.014, fastDecay: 8.6, slowDecay: 4.5, dampStart: 0.46, dampSlope: 0.20, scale: 0.68, seedL: 24511, seedR: 88321 }
+      : profile === 'cathedral'
+        ? { durationSec: 2.55, preDelay: 0.032, fastDecay: 4.8, slowDecay: 2.15, dampStart: 0.52, dampSlope: 0.13, scale: 0.76, seedL: 77419, seedR: 31907 }
+        : { durationSec: 1.88, preDelay: 0.022, fastDecay: 6.8, slowDecay: 3.15, dampStart: 0.42, dampSlope: 0.16, scale: 0.72, seedL: 133791, seedR: 918273 };
+
+  const numSamples = Math.floor(SAMPLE_RATE * cfg.durationSec);
   const left = new Float32Array(numSamples);
   const right = new Float32Array(numSamples);
 
-  // Subtle sculpted early studio reflections (wooden stage walls & balcony)
+  const earlyScale = profile === 'cozy' ? 0.65 : profile === 'cathedral' ? 1.35 : 1.0;
   const earlyTaps = [
-    [0.011, 0.42, 0.24],
-    [0.017, 0.21, 0.39],
-    [0.024, 0.31, 0.19],
-    [0.031, 0.18, 0.28],
-    [0.041, 0.24, 0.22],
-    [0.053, 0.16, 0.20],
-    [0.068, 0.14, 0.13]
+    [0.011 * earlyScale, 0.42, 0.24],
+    [0.017 * earlyScale, 0.21, 0.39],
+    [0.024 * earlyScale, 0.31, 0.19],
+    [0.031 * earlyScale, 0.18, 0.28],
+    [0.041 * earlyScale, 0.24, 0.22],
+    [0.053 * earlyScale, 0.16, 0.20],
+    [0.068 * earlyScale, 0.14, 0.13]
   ];
   for (const [sec, lAmp, rAmp] of earlyTaps) {
     const idx = Math.floor(sec * SAMPLE_RATE);
@@ -132,9 +171,8 @@ function generateConcertHallIrWav(outPath, durationSec = 1.85) {
     }
   }
 
-  // Smooth stereo-decorrelated late hall tail with warm high-frequency air damping
-  let sL = 133791;
-  let sR = 918273;
+  let sL = cfg.seedL;
+  let sR = cfg.seedR;
   const nextRandL = () => {
     sL = (Math.imul(sL, 1664525) + 1013904223) >>> 0;
     return (sL / 0x100000000) * 2 - 1;
@@ -146,27 +184,24 @@ function generateConcertHallIrWav(outPath, durationSec = 1.85) {
 
   let lpL = 0;
   let lpR = 0;
-  const preDelaySamples = Math.floor(0.022 * SAMPLE_RATE);
+  const preDelaySamples = Math.floor(cfg.preDelay * SAMPLE_RATE);
   for (let i = preDelaySamples; i < numSamples; i++) {
     const t = (i - preDelaySamples) / SAMPLE_RATE;
-    const attack = Math.min(1, t / 0.045);
-    const decay = Math.exp(-t * 3.15) * 0.45 + Math.exp(-t * 6.8) * 0.55;
-    // Progressive high-frequency air absorption as the hall tail decays
-    const dampAlpha = clamp(0.42 - t * 0.16, 0.12, 0.42);
+    const attack = Math.min(1, t / 0.042);
+    const decay = Math.exp(-t * cfg.slowDecay) * 0.45 + Math.exp(-t * cfg.fastDecay) * 0.55;
+    const dampAlpha = clamp(cfg.dampStart - t * cfg.dampSlope, 0.12, 0.55);
     lpL += dampAlpha * (nextRandL() - lpL);
     lpR += dampAlpha * (nextRandR() - lpR);
     left[i] += lpL * decay * attack * 0.28;
     right[i] += lpR * decay * attack * 0.28;
   }
 
-  // Normalize RMS energy so wet blend levels stay predictable across tracks
   let sumSq = 0;
   for (let i = 0; i < numSamples; i++) {
     sumSq += left[i] * left[i] + right[i] * right[i];
   }
-  const scale = 0.72 / Math.max(0.001, Math.sqrt(sumSq));
+  const scale = cfg.scale / Math.max(0.001, Math.sqrt(sumSq));
 
-  // Write standard IEEE 32-bit float stereo WAV
   const dataBytes = numSamples * 2 * 4;
   const buf = Buffer.alloc(44 + dataBytes);
   buf.write('RIFF', 0);
@@ -174,8 +209,8 @@ function generateConcertHallIrWav(outPath, durationSec = 1.85) {
   buf.write('WAVE', 8);
   buf.write('fmt ', 12);
   buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(3, 20); // IEEE float
-  buf.writeUInt16LE(2, 22); // stereo
+  buf.writeUInt16LE(3, 20);
+  buf.writeUInt16LE(2, 22);
   buf.writeUInt32LE(SAMPLE_RATE, 24);
   buf.writeUInt32LE(SAMPLE_RATE * 8, 28);
   buf.writeUInt16LE(8, 32);
@@ -234,29 +269,21 @@ function buildMidiTrackChunk(events) {
 }
 
 /**
- * Expands a track into chronological passes for seamless rendering:
- * - Intro-less tracks: Loop #1 + Loop #2 (slice Loop #2 so reverb wraps into beat 0!)
- * - Intro tracks (`introBeats > 0`): Intro [0, introBeats) + Loop #1 [introBeats, loopBeats) +
- *   Loop #2 [introBeats, loopBeats) (slice [0, loopBeats + tail] so Intro flows into Loop #1
- *   AND Loop #1's ending overlaps seamlessly into Loop #2's beat 0!)
+ * Expands a track into chronological passes for seamless zero-doubling loop rendering:
+ * - Intro tracks (`introBeats > 0`): Render ONLY Pass 0 (`[0, loopBeats)`) followed by pure
+ *   acoustic tail silence so `[loopBeats, loopBeats + 1.40s]` holds 100% pure concert-hall
+ *   reverb/sustain decay with ZERO re-triggered downbeat attacks! Web Audio overlaps this pure
+ *   reverb tail cleanly over the next cycle's fresh downbeat at `offsetSec = introDurationSec`.
+ * - Intro-less tracks (`introBeats === 0`): Render Loop #1 + Loop #2 (slice Loop #2 + pure tail).
  */
 function expandEventPasses(items, introBeats, loopBeats) {
   const out = [];
-  const repeatBeats = loopBeats - introBeats;
   if (introBeats > 0) {
-    // Pass 0: full Intro + Loop #1
     for (const item of items) {
       out.push({ item, absBeat: item.beat, pass: 0 });
     }
-    // Pass 1: Loop #2 (only events inside repeating body [introBeats, loopBeats))
-    for (const item of items) {
-      if (item.beat >= introBeats) {
-        out.push({ item, absBeat: item.beat + repeatBeats, pass: 1 });
-      }
-    }
-    return { expanded: out, totalBeats: loopBeats + repeatBeats };
+    return { expanded: out, totalBeats: loopBeats };
   }
-  // Standard 2-loop expansion
   for (let loop = 0; loop < 2; loop++) {
     for (const item of items) {
       out.push({ item, absBeat: loop * loopBeats + item.beat, pass: loop });
@@ -269,9 +296,8 @@ function buildTrackMidi(track) {
   const bpm = track.bpm;
   const tempoUs = Math.round(60_000_000 / bpm);
   const introBeats = Math.max(0, track.introBeats ?? 0);
-  const repeatBeats = track.loopBeats - introBeats;
-  const totalBeats = introBeats > 0 ? track.loopBeats + repeatBeats : track.loopBeats * 2;
-  const tailBeats = Math.ceil((4.5 / 60) * bpm);
+  const totalBeats = introBeats > 0 ? track.loopBeats : track.loopBeats * 2;
+  const tailBeats = Math.ceil((5.5 / 60) * bpm);
 
   const tempoTrackEvents = [
     {
@@ -613,12 +639,14 @@ async function analyzeTrackGainDb(wavPath, eqFilter) {
   }
 }
 
-async function renderSingleTrack(track, workDir, irWavPath) {
+async function renderSingleTrack(track, workDir, irPaths) {
   const introBeats = Math.max(0, track.introBeats ?? 0);
   const repeatBeats = track.loopBeats - introBeats;
   const introDurationSec = introBeats * (60 / track.bpm);
   const loopDurationSec = repeatBeats * (60 / track.bpm);
   const totalMusicalSec = introDurationSec + loopDurationSec;
+  const space = resolveAcousticSpace(track);
+  const irWavPath = irPaths[space] || irPaths.hall;
 
   const midPath = join(workDir, `${track.id}.mid`);
   const rawWavPath = join(workDir, `${track.id}.raw.wav`);
@@ -645,31 +673,55 @@ async function renderSingleTrack(track, workDir, irWavPath) {
       '-o',
       'synth.reverb.active=1',
       '-o',
-      'synth.reverb.room-size=0.44',
+      'synth.reverb.room-size=0.40',
       '-o',
-      'synth.reverb.damp=0.48',
+      'synth.reverb.damp=0.50',
       '-o',
-      'synth.reverb.width=0.82',
+      'synth.reverb.width=0.80',
       '-o',
-      'synth.reverb.level=0.16',
+      'synth.reverb.level=0.14',
       '-o',
       'synth.chorus.active=1',
       '-o',
       'synth.chorus.nr=3',
       '-o',
-      'synth.chorus.level=0.30',
+      'synth.chorus.level=0.28',
       '-o',
-      'synth.chorus.depth=3.8',
+      'synth.chorus.depth=3.6',
       SOUNDFONT_PATH,
       midPath
     ],
     { maxBuffer: 8 * 1024 * 1024 }
   );
 
-  // 2. Apply True Stereo Concert Hall Convolution Reverb (parallel dry + warm hall IR blend)
-  //    BEFORE slicing so the real hall tails wrap naturally across the loop seam!
-  const wetMix = clamp(0.18 + track.reverbMix * 0.42, 0.22, 0.46).toFixed(3);
-  const dryMix = (1.0 - Number(wetMix) * 0.35).toFixed(3);
+  // 2. Apply Biome-Matched Stereo Convolution Reverb + Optional Tempo-Synced OSMS Shimmer Echo!
+  //    Bass stays 100% dry & centered via 420Hz HPF on the echo return and 135Hz HPF on the hall.
+  const spaceWetScale = space === 'cozy' ? 0.86 : space === 'cathedral' ? 1.15 : 1.0;
+  const wetMix = clamp((0.17 + track.reverbMix * 0.40) * spaceWetScale, 0.20, 0.48).toFixed(3);
+  const dryMix = (1.0 - Number(wetMix) * 0.34).toFixed(3);
+  const wetLp = space === 'cathedral' ? 9200 : space === 'cozy' ? 6800 : 7800;
+  const delayMix = Number(track.delayMix ?? 0);
+  let spaceFilterComplex;
+  if (delayMix >= 0.08) {
+    const delayMs = clamp(Math.round((track.delayBeats ?? 0.75) * (60000 / track.bpm)), 140, 640);
+    const echoDecay = clamp(0.24 + delayMix * 0.48, 0.24, 0.44).toFixed(2);
+    const echoWet = clamp(delayMix * 0.35, 0.04, 0.14).toFixed(3);
+    spaceFilterComplex =
+      `[0:a]asplit=3[dry][toecho][toir];` +
+      `[toecho]highpass=f=420,lowpass=f=4600,aecho=0.88:0.78:${delayMs}:${echoDecay},adelay=0|14,volume=${echoWet}[e1];` +
+      `[toir][1:a]afir=dry=0:wet=10[wet];` +
+      `[dry]volume=${dryMix}[d1];` +
+      `[wet]highpass=f=135,lowpass=f=${wetLp},volume=${wetMix}[w1];` +
+      `[d1][e1][w1]amix=inputs=3:duration=first:normalize=0`;
+  } else {
+    spaceFilterComplex =
+      `[0:a]asplit=2[dry][toir];` +
+      `[toir][1:a]afir=dry=0:wet=10[wet];` +
+      `[dry]volume=${dryMix}[d1];` +
+      `[wet]highpass=f=135,lowpass=f=${wetLp},volume=${wetMix}[w1];` +
+      `[d1][w1]amix=inputs=2:duration=first:normalize=0`;
+  }
+
   await execFileAsync(
     'ffmpeg',
     [
@@ -682,7 +734,7 @@ async function renderSingleTrack(track, workDir, irWavPath) {
       '-i',
       irWavPath,
       '-filter_complex',
-      `[0:a]asplit=2[dry][toir];[toir][1:a]afir=dry=0:wet=10[wet];[dry]volume=${dryMix}[d1];[wet]highpass=f=140,lowpass=f=7600,volume=${wetMix}[w1];[d1][w1]amix=inputs=2:duration=first:normalize=0`,
+      spaceFilterComplex,
       '-c:a',
       'pcm_f32le',
       hallWavPath
@@ -690,9 +742,9 @@ async function renderSingleTrack(track, workDir, irWavPath) {
     { maxBuffer: 8 * 1024 * 1024 }
   );
 
-  // 3. Slice exact seamless window:
+  // 3. Slice exact seamless window with pure 1.40s natural hall/echo tail (ZERO re-triggered downbeat!):
   //    - Intro tracks: [0, introDurationSec + loopDurationSec + OVERLAP_TAIL_SEC]
-  //    - Standard loops: [loopDurationSec, 2*loopDurationSec + OVERLAP_TAIL_SEC] (Loop #2 with wrapped hall tail!)
+  //    - Standard loops: [loopDurationSec, 2*loopDurationSec + OVERLAP_TAIL_SEC]
   const sliceStart = introBeats > 0 ? 0 : loopDurationSec;
   const sliceDur = (totalMusicalSec + OVERLAP_TAIL_SEC).toFixed(6);
   await execFileAsync(
@@ -713,19 +765,24 @@ async function renderSingleTrack(track, workDir, irWavPath) {
     { maxBuffer: 8 * 1024 * 1024 }
   );
 
-  // 4. Studio Bus EQ + Stereo Width + Gentle Glue Compression + Constant -16 LUFS Linear Mastering
+  // 4. Acoustic-Space Tailored Studio Bus EQ + Stereo Width + Gentle Glue Compression + -16 LUFS Linear Mastering
   const studioBus =
-    'highpass=f=30,equalizer=f=115:width_type=o:width=1.3:g=1.4,equalizer=f=340:width_type=o:width=1.1:g=-1.1,equalizer=f=5200:width_type=o:width=1.8:g=1.4,stereotools=mlev=0.98:slev=1.10,acompressor=threshold=-18dB:ratio=1.8:attack=20:release=150:makeup=1';
+    space === 'cozy'
+      ? 'highpass=f=30,equalizer=f=110:width_type=o:width=1.3:g=1.2,equalizer=f=320:width_type=o:width=1.1:g=-1.3,equalizer=f=4800:width_type=o:width=1.8:g=1.3,stereotools=mlev=0.98:slev=1.08,acompressor=threshold=-18dB:ratio=1.75:attack=18:release=140:makeup=1'
+      : space === 'cathedral'
+        ? 'highpass=f=28,equalizer=f=110:width_type=o:width=1.3:g=1.1,equalizer=f=340:width_type=o:width=1.1:g=-1.2,equalizer=f=6200:width_type=o:width=1.9:g=1.8,stereotools=mlev=0.97:slev=1.14,acompressor=threshold=-18dB:ratio=1.75:attack=22:release=165:makeup=1'
+        : 'highpass=f=30,equalizer=f=115:width_type=o:width=1.3:g=1.4,equalizer=f=340:width_type=o:width=1.1:g=-1.1,equalizer=f=5200:width_type=o:width=1.8:g=1.5,stereotools=mlev=0.98:slev=1.11,acompressor=threshold=-18dB:ratio=1.8:attack=20:release=150:makeup=1';
   const gainDb = await analyzeTrackGainDb(slicedWavPath, studioBus);
-  const fadeOutStart = (totalMusicalSec + 0.14).toFixed(6);
+  const tailFadeDur = 0.42;
+  const fadeOutStart = (totalMusicalSec + OVERLAP_TAIL_SEC - tailFadeDur).toFixed(6);
   const masterChain = [
     studioBus,
     `volume=${gainDb.toFixed(2)}dB`,
     'alimiter=limit=0.90:attack=4:release=55:level=disabled',
-    `afade=t=out:st=${fadeOutStart}:d=0.20`
+    `afade=t=out:st=${fadeOutStart}:d=${tailFadeDur.toFixed(2)}`
   ].join(',');
 
-  // 5. Encode crisp 128 kbps stereo MP3 (universal iOS Safari, WKWebView, desktop browsers)
+  // 5. Encode crisp 128 kbps high-precision stereo MP3 (LAME q=0 psychoacoustic engine)
   await execFileAsync(
     'ffmpeg',
     [
@@ -741,6 +798,8 @@ async function renderSingleTrack(track, workDir, irWavPath) {
       'libmp3lame',
       '-b:a',
       '128k',
+      '-compression_level',
+      '0',
       '-ar',
       String(SAMPLE_RATE),
       '-ac',
@@ -751,7 +810,7 @@ async function renderSingleTrack(track, workDir, irWavPath) {
   );
 
   const szKb = (statSync(outMp3Path).size / 1024).toFixed(1);
-  const introTag = introBeats > 0 ? ` (intro ${introDurationSec.toFixed(1)}s + loop ${loopDurationSec.toFixed(1)}s)` : '';
+  const introTag = introBeats > 0 ? ` (intro ${introDurationSec.toFixed(1)}s + loop ${loopDurationSec.toFixed(1)}s | ${space})` : ` (${space})`;
   return `  ✓ ${track.id.padEnd(17)} ${totalMusicalSec.toFixed(2).padStart(6)}s | gain ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)}dB | ${szKb.padStart(6)} KB${introTag}`;
 }
 
@@ -769,12 +828,18 @@ async function main() {
   );
 
   const workDir = mkdtempSync(join(tmpdir(), 'lutik-ost-render-'));
-  const irWavPath = join(workDir, 'concert_hall_ir.wav');
-  generateConcertHallIrWav(irWavPath, 1.85);
+  const irPaths = {
+    cozy: join(workDir, 'cozy_studio_ir.wav'),
+    hall: join(workDir, 'concert_hall_ir.wav'),
+    cathedral: join(workDir, 'cathedral_shimmer_ir.wav')
+  };
+  generateAcousticSpaceIrWav(irPaths.cozy, 'cozy');
+  generateAcousticSpaceIrWav(irPaths.hall, 'hall');
+  generateAcousticSpaceIrWav(irPaths.cathedral, 'cathedral');
 
   const workers = Math.min(4, Math.max(1, cpus().length));
   console.log(
-    `Rendering ${trackList.length} Lutik OSMS Studio Orchestral tracks (${workers} workers) via ${USING_MUSESCORE_SF ? 'MuseScore_General_Full' : 'FluidR3_GM'} + Stereo Hall Convolution...`
+    `Rendering ${trackList.length} Lutik OSMS Studio Orchestral tracks (${workers} workers) via ${USING_MUSESCORE_SF ? 'MuseScore_General_Full' : 'FluidR3_GM'} + 3 Acoustic Spaces + Tempo-Synced Shimmer Echo...`
   );
 
   try {
@@ -783,7 +848,7 @@ async function main() {
     const runWorker = async () => {
       while (cursor < trackList.length) {
         const idx = cursor++;
-        logs[idx] = await renderSingleTrack(trackList[idx], workDir, irWavPath);
+        logs[idx] = await renderSingleTrack(trackList[idx], workDir, irPaths);
       }
     };
     await Promise.all(Array.from({ length: workers }, () => runWorker()));

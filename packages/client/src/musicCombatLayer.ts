@@ -35,10 +35,10 @@ export function getTrackHarmonicMap(track: TrackComposition): BarHarmony[] {
     const start = bar * 4;
     const end = start + 4;
 
-    // Prefer the bar's downbeat bass note for exact harmonic grounding
+    // Prefer the bar's downbeat bass/ebass/cello note for exact harmonic grounding
     let rootMidi: number | null = null;
     for (const n of track.notes) {
-      if ((n.inst === 'bass' || n.inst === 'ebass') && n.beat >= start && n.beat < start + 1.1) {
+      if ((n.inst === 'bass' || n.inst === 'ebass' || n.inst === 'cello') && n.beat >= start && n.beat < start + 1.1) {
         rootMidi = n.midi;
         break;
       }
@@ -85,10 +85,16 @@ export function getTrackHarmonicMap(track: TrackComposition): BarHarmony[] {
   return map;
 }
 
+const HEAVY_BOSS_TRACK_IDS = new Set(['world_boss', 'ashen_raid', 'warfront', 'trial_arena']);
+
 /**
  * Schedules synchronized adaptive combat & boss intensity stem events within
  * `[windowStartBeat, windowEndBeat)` onto the dedicated `combatBus`.
  *
+ * - Protects each track's iconic one-time 4-bar opening intro (`beat < introBeats`) so intros
+ *   enter cleanly without percussive clutter.
+ * - On high-energy boss/raid anthems (`world_boss`, `ashen_raid`, `warfront`, `trial_arena`),
+ *   shifts to refined brass/timpani punctuation at 0.58x headroom instead of clashing pizzicato.
  * - `intensity` in `(0.05..0.64]`: Active combat tier (urgent pizzicato pulse, pitched timpani, shaker)
  * - `intensity` in `[0.65..1.0]`: Boss / Elite / World Boss tier (adds snare march, French horn war calls,
  *   cymbal downbeats, and dramatic timpani turnaround rolls)
@@ -106,13 +112,22 @@ export function scheduleCombatIntensityWindow(
 ): void {
   if (intensity <= 0.05) return;
 
+  const introBeats = Math.max(0, track.introBeats ?? 0);
+  // Keep iconic 4-bar opening intros pure & uncluttered
+  if (introBeats > 0 && windowEndBeat <= introBeats) return;
+  const effectiveStartBeat = introBeats > 0 ? Math.max(windowStartBeat, introBeats) : windowStartBeat;
+  if (effectiveStartBeat >= windowEndBeat) return;
+
+  const isHeavyBossTrack = HEAVY_BOSS_TRACK_IDS.has(track.id);
+  const headroomScale = isHeavyBossTrack ? 0.58 : 1.0;
+
   const harmony = getTrackHarmonicMap(track);
-  const startBar = Math.floor(windowStartBeat / 4);
+  const startBar = Math.floor(effectiveStartBeat / 4);
   const endBar = Math.min(harmony.length - 1, Math.floor((windowEndBeat - 0.0001) / 4));
   const bossFactor = intensity >= 0.65 ? Math.min(1, (intensity - 0.55) / 0.45) : 0;
 
   const scheduleAt = (beat: number): number | null => {
-    if (beat < windowStartBeat || beat >= windowEndBeat) return null;
+    if (beat < effectiveStartBeat || beat >= windowEndBeat) return null;
     return Math.max(now + 0.005, loopStartTime + beat * secPerBeat);
   };
 
@@ -124,43 +139,47 @@ export function scheduleCombatIntensityWindow(
     const isSectionDownbeat = bar % 8 === 0;
 
     // ----------------------------------------------------------------------
-    // TIER 1: Active Combat Pulse (urgent pizzicato ostinato + timpani + shaker)
+    // TIER 1: Active Combat Pulse
+    // Exploration tracks get crisp pizzicato + timpani + shaker; heavy boss/raid
+    // tracks skip busy pizzicato and add tight timpani + crisp ride accents instead.
     // ----------------------------------------------------------------------
-    const ostinatoPattern: Array<[number, number, number]> = [
-      [0.0, h.rootMidi + 12, 0.36],
-      [0.5, h.fifthMidi + 12, 0.26],
-      [1.0, h.rootMidi + 12, 0.32],
-      [1.5, h.colorMidi, 0.28],
-      [2.0, h.rootMidi + 12, 0.36],
-      [2.5, h.fifthMidi + 12, 0.30],
-      [3.0, h.colorMidi, 0.32],
-      [3.5, h.fifthMidi + 12, 0.28]
-    ];
+    if (!isHeavyBossTrack) {
+      const ostinatoPattern: Array<[number, number, number]> = [
+        [0.0, h.rootMidi + 12, 0.36],
+        [0.5, h.fifthMidi + 12, 0.26],
+        [1.0, h.rootMidi + 12, 0.32],
+        [1.5, h.colorMidi, 0.28],
+        [2.0, h.rootMidi + 12, 0.36],
+        [2.5, h.fifthMidi + 12, 0.30],
+        [3.0, h.colorMidi, 0.32],
+        [3.5, h.fifthMidi + 12, 0.28]
+      ];
 
-    for (const [offset, midi, baseVel] of ostinatoPattern) {
-      const when = scheduleAt(b0 + offset);
-      if (when === null) continue;
-      synth.triggerNote(
-        combatBus,
-        {
-          beat: b0 + offset,
-          midi,
-          dur: 0.42,
-          vel: baseVel,
-          inst: 'pizz',
-          articulation: 'staccato'
-        },
-        when,
-        Math.max(0.08, 0.38 * secPerBeat),
-        baseVel * Math.min(1, 0.7 + intensity * 0.35)
-      );
+      for (const [offset, midi, baseVel] of ostinatoPattern) {
+        const when = scheduleAt(b0 + offset);
+        if (when === null) continue;
+        synth.triggerNote(
+          combatBus,
+          {
+            beat: b0 + offset,
+            midi,
+            dur: 0.42,
+            vel: baseVel,
+            inst: 'pizz',
+            articulation: 'staccato'
+          },
+          when,
+          Math.max(0.08, 0.38 * secPerBeat),
+          baseVel * Math.min(1, 0.7 + intensity * 0.35)
+        );
+      }
     }
 
     // Grounded orchestral timpani hits locked to bar's chord root
     const timpBeats: Array<[number, number, number]> = [
-      [0.0, h.rootMidi, 0.44],
-      [2.0, h.rootMidi, 0.36],
-      [2.5, h.fifthMidi - 12 >= 33 ? h.fifthMidi - 12 : h.fifthMidi, 0.30]
+      [0.0, h.rootMidi, 0.44 * headroomScale],
+      [2.0, h.rootMidi, 0.36 * headroomScale],
+      [2.5, h.fifthMidi - 12 >= 33 ? h.fifthMidi - 12 : h.fifthMidi, 0.30 * headroomScale]
     ];
     for (const [offset, midi, vel] of timpBeats) {
       const when = scheduleAt(b0 + offset);
@@ -169,11 +188,13 @@ export function scheduleCombatIntensityWindow(
       }
     }
 
-    // Offbeat rhythmic tension shaker
+    // Offbeat rhythmic tension shaker (or subtle crisp ride shimmer on fast boss tracks)
     for (const offset of [0.5, 1.5, 2.5, 3.5]) {
       const when = scheduleAt(b0 + offset);
       if (when !== null) {
-        synth.triggerPerc(combatBus, { beat: b0 + offset, kind: 'shaker', vel: 0.16 }, when, 0.16);
+        const percKind = isHeavyBossTrack ? 'ride' : 'shaker';
+        const percVel = (isHeavyBossTrack ? 0.11 : 0.16) * headroomScale;
+        synth.triggerPerc(combatBus, { beat: b0 + offset, kind: percKind, vel: percVel }, when, percVel);
       }
     }
 
@@ -187,9 +208,9 @@ export function scheduleCombatIntensityWindow(
         if (when !== null) {
           synth.triggerPerc(
             combatBus,
-            { beat: b0 + offset, kind: 'snare', vel: 0.28 * bossFactor },
+            { beat: b0 + offset, kind: 'snare', vel: 0.28 * bossFactor * headroomScale },
             when,
-            0.28 * bossFactor
+            0.28 * bossFactor * headroomScale
           );
         }
       }
@@ -205,9 +226,9 @@ export function scheduleCombatIntensityWindow(
           if (when !== null) {
             synth.triggerPerc(
               combatBus,
-              { beat: b0 + offset, kind: 'timpani', midi: h.rootMidi, vel: scale * bossFactor },
+              { beat: b0 + offset, kind: 'timpani', midi: h.rootMidi, vel: scale * bossFactor * headroomScale },
               when,
-              scale * bossFactor
+              scale * bossFactor * headroomScale
             );
           }
         }
@@ -219,9 +240,9 @@ export function scheduleCombatIntensityWindow(
         if (when !== null) {
           synth.triggerPerc(
             combatBus,
-            { beat: b0, kind: 'cymbal', vel: 0.28 * bossFactor },
+            { beat: b0, kind: 'cymbal', vel: 0.28 * bossFactor * headroomScale },
             when,
-            0.28 * bossFactor
+            0.28 * bossFactor * headroomScale
           );
         }
       }
@@ -231,7 +252,7 @@ export function scheduleCombatIntensityWindow(
         const when = scheduleAt(b0);
         if (when !== null) {
           const hornRoot = Math.min(72, Math.max(55, h.rootMidi + 24));
-          const hornVel = 0.30 * bossFactor;
+          const hornVel = 0.30 * bossFactor * headroomScale;
           synth.triggerNote(
             combatBus,
             { beat: b0, midi: hornRoot, dur: 2.4, vel: hornVel, inst: 'horn' },
@@ -243,7 +264,7 @@ export function scheduleCombatIntensityWindow(
         const when2 = scheduleAt(b0 + 2.5);
         if (when2 !== null) {
           const hornFifth = Math.min(76, Math.max(58, h.fifthMidi + 24));
-          const hornVel = 0.26 * bossFactor;
+          const hornVel = 0.26 * bossFactor * headroomScale;
           synth.triggerNote(
             combatBus,
             { beat: b0 + 2.5, midi: hornFifth, dur: 1.4, vel: hornVel, inst: 'horn' },

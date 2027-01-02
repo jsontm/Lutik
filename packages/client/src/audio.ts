@@ -235,12 +235,16 @@ class RetroAudio {
 
     const shouldDuck = opts.duck !== false && !opts.spatial;
     if (shouldDuck && entry) {
-      requestMusicDuck({
-        depth: opts.duckDepth ?? entry.duckDepth,
-        holdMs: opts.duckHoldMs ?? entry.duckHoldMs,
-        attackMs: 350,
-        releaseMs: 350
-      });
+      const depth = opts.duckDepth ?? entry.duckDepth;
+      const holdMs = opts.duckHoldMs ?? entry.duckHoldMs;
+      if (depth < 0.99 && holdMs > 0) {
+        requestMusicDuck({
+          depth,
+          holdMs,
+          attackMs: 350,
+          releaseMs: 350
+        });
+      }
     }
 
     if (this.canLoadStudioStings(ctx)) {
@@ -976,6 +980,61 @@ class RetroAudio {
   }
 
   /**
+   * Monumental 8-Player Guild Raid victory fanfare (pipe organ, brass, choir & harp in D Major).
+   */
+  playRaidVictory(spatial?: SpatialCoords): void {
+    if (!this.canPlay('raid_victory', 1200)) return;
+    this.playStudioSting('raid_victory', {
+      gain: 0.98,
+      spatial,
+      duck: !spatial,
+      fallback: () => {
+        const notes = [293.66, 369.99, 440, 587.33, 739.99];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.65 : 0.16, 'triangle', 0.085, undefined, idx * 0.11, spatial);
+          this.beepAt(f * 0.5, 0.45, 'sine', 0.05, undefined, idx * 0.11, spatial);
+        });
+      }
+    });
+  }
+
+  /**
+   * Storybook Region Diary completion cadence (concert harp, celesta, flute & strings).
+   */
+  playDiaryComplete(spatial?: SpatialCoords): void {
+    if (!this.canPlay('diary_complete', 500)) return;
+    this.playStudioSting('diary_complete', {
+      gain: 0.92,
+      spatial,
+      duck: !spatial,
+      fallback: () => {
+        const notes = [392, 493.88, 587.33, 783.99];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.42 : 0.13, 'triangle', 0.075, undefined, idx * 0.095, spatial);
+        });
+      }
+    });
+  }
+
+  /**
+   * Airy MapleStory-inspired crystalline Harp + Celesta portal transition shimmer (never ducks BGM).
+   */
+  playPortalChime(spatial?: SpatialCoords): void {
+    if (!this.canPlay('portal_chime', 260)) return;
+    this.playStudioSting('portal_chime', {
+      gain: 0.72,
+      spatial,
+      duck: false,
+      fallback: () => {
+        const notes = [587.33, 739.99, 880, 1174.66];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, 0.18, 'sine', 0.045, undefined, idx * 0.045, spatial);
+        });
+      }
+    });
+  }
+
+  /**
    * Crisp twin gold-coin ring + warm acoustic harp triad when completing a player-to-player trade.
    */
   playTradeComplete(): void {
@@ -1393,12 +1452,14 @@ class RetroAudio {
     if (!entry) return;
 
     const triggerDuck = (): void => {
-      requestMusicDuck({
-        depth: entry.duckDepth,
-        holdMs: entry.duckHoldMs,
-        attackMs: 350,
-        releaseMs: 350
-      });
+      if (entry.duckDepth < 0.99 && entry.duckHoldMs > 0) {
+        requestMusicDuck({
+          depth: entry.duckDepth,
+          holdMs: entry.duckHoldMs,
+          attackMs: 350,
+          releaseMs: 350
+        });
+      }
     };
 
     const runFallback = (): void => {
@@ -1435,6 +1496,15 @@ class RetroAudio {
           break;
         case 'forge_success':
           this.playUpgrade(true);
+          break;
+        case 'raid_victory':
+          this.playRaidVictory();
+          break;
+        case 'diary_complete':
+          this.playDiaryComplete();
+          break;
+        case 'portal_chime':
+          this.playPortalChime();
           break;
       }
     };
