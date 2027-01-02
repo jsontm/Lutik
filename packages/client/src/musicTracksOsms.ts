@@ -22,9 +22,9 @@ import type {
   TrackComposition
 } from './musicSynth.js';
 
-type PhraseStep = [midi: number | null, dur: number, vel?: number, articulation?: ArticulationKind];
+export type PhraseStep = [midi: number | null, dur: number, vel?: number, articulation?: ArticulationKind];
 
-interface ChordBar {
+export interface ChordBar {
   bass: number;
   mid: number[];
   walk?: number;
@@ -32,7 +32,7 @@ interface ChordBar {
 
 const METRIC_ACCENTS = [1.06, 0.84, 0.94, 0.86, 1.0, 0.85, 0.92, 0.88];
 
-function addBarArp(
+export function addBarArp(
   out: NoteEvent[],
   barIndex: number,
   chordMidis: number[],
@@ -58,7 +58,7 @@ function addBarArp(
   }
 }
 
-function addBarPad(
+export function addBarPad(
   out: NoteEvent[],
   barIndex: number,
   chordMidis: number[],
@@ -72,7 +72,7 @@ function addBarPad(
   }
 }
 
-function addRolledChord(
+export function addRolledChord(
   out: NoteEvent[],
   beat: number,
   chordMidis: number[],
@@ -92,7 +92,7 @@ function addRolledChord(
   });
 }
 
-function addHarpGliss(
+export function addHarpGliss(
   out: NoteEvent[],
   startBeat: number,
   scaleMidis: number[],
@@ -112,7 +112,7 @@ function addHarpGliss(
   });
 }
 
-function addElectricBass(
+export function addElectricBass(
   out: NoteEvent[],
   barIndex: number,
   bass: number,
@@ -157,7 +157,7 @@ function addElectricBass(
   out.push({ beat: b + 3, midi: targetWalk, dur: 0.95, vel: vel * 0.80, inst });
 }
 
-function addPowerChords(
+export function addPowerChords(
   out: NoteEvent[],
   barIndex: number,
   bassMidi: number,
@@ -193,9 +193,15 @@ function addPowerChords(
   }
 }
 
-type OsmsGrooveStyle = 'pop_folk' | 'bossa_cafe' | 'coastal_breeze' | 'clockwork' | 'symphonic_rock' | 'gentle_shimmer';
+export type OsmsGrooveStyle =
+  | 'pop_folk'
+  | 'bossa_cafe'
+  | 'coastal_breeze'
+  | 'clockwork'
+  | 'symphonic_rock'
+  | 'gentle_shimmer';
 
-function addOsmsGroove(
+export function addOsmsGroove(
   perc: PercEvent[],
   bar: number,
   style: OsmsGrooveStyle,
@@ -341,7 +347,7 @@ function addOsmsGroove(
  * and automatic expressive legato pitch scoops (`slideFrom`) on singing woodwind,
  * pan flute, harmonica, and violin leaps!
  */
-function addPhrase(
+export function addPhrase(
   out: NoteEvent[],
   startBeat: number,
   inst: InstrumentKind,
@@ -398,7 +404,7 @@ function addPhrase(
   }
 }
 
-function finalizeTrack(track: TrackComposition): TrackComposition {
+export function finalizeTrack(track: TrackComposition): TrackComposition {
   for (const n of track.notes) {
     if (n.beat < 0) n.beat = 0;
     if (n.beat >= track.loopBeats) n.beat = n.beat % track.loopBeats;

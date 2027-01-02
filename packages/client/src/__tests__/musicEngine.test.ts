@@ -539,34 +539,13 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       delay: master.delaySend
     };
 
-    // Flagship OSMS masterworks are full 32–36 bar multi-movement tracks with iconic 4-bar intros
-    const osmsFlagships = [
-      'lobby',
-      'valenhold',
-      'starfall_dawn',
-      'meadows',
-      'mirrorlake',
-      'whisperwood',
-      'belfry',
-      'ruins',
-      'frontier_bastion',
-      'tavern',
-      'warfront',
-      'world_boss',
-      'library',
-      'atelier'
-    ] as const;
-    for (const id of osmsFlagships) {
-      const t = TRACKS[id];
-      expect(t.loopBeats, `${id} full OSMS length`).toBeGreaterThanOrEqual(128);
-      expect(t.introBeats, `${id} 4-bar iconic intro`).toBe(16);
-      expect(t.sections && t.sections.length, `${id} multi-movement sections`).toBeGreaterThanOrEqual(4);
-    }
+    // ALL 24/24 tracks are now full 32–36 bar OSMS multi-movement compositions with 4-bar intros!
     expect(TRACKS.ruins.title).toBe('Cinders of the First Foundry');
 
     for (const track of Object.values(TRACKS)) {
-      expect(track.loopBeats, `${track.id} loopBeats`).toBeGreaterThanOrEqual(64);
-      expect(track.sections && track.sections.length, `${track.id} sections`).toBeGreaterThanOrEqual(2);
+      expect(track.loopBeats, `${track.id} full OSMS length`).toBeGreaterThanOrEqual(128);
+      expect(track.introBeats, `${track.id} 4-bar iconic intro`).toBe(16);
+      expect(track.sections && track.sections.length, `${track.id} multi-movement sections`).toBeGreaterThanOrEqual(4);
       const distinctInstruments = new Set(track.notes.map((n) => n.inst));
       expect(distinctInstruments.size, `${track.id} instrument richness`).toBeGreaterThanOrEqual(4);
 
