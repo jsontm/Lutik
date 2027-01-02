@@ -3221,9 +3221,14 @@ function updateDeathRecapOverlay(): void {
   cancelAutoApproach(false);
   bufferedSpell = null;
   const sig = `${recap.diedAt}|${recap.killerName}|${recap.recentHits.length}|${recap.canRespawnInInstance ? 1 : 0}`;
-  if (deathRecapOverlay.hidden || sig !== lastDeathRecapSig) {
+  const wasHidden = deathRecapOverlay.hidden;
+  if (wasHidden || sig !== lastDeathRecapSig) {
     lastDeathRecapSig = sig;
     deathRecapOverlay.hidden = false;
+    if (wasHidden) {
+      audio.playDefeat();
+      music.setCombatIntensity(0);
+    }
     deathRecapSub.textContent = `Slain by ${recap.killerName} in ${recap.zoneName}`;
     if (recap.canRespawnInInstance) {
       deathRecapGraceNote.textContent =
@@ -4932,7 +4937,14 @@ network.subscribe((msg: ServerMessage) => {
             audio.playSpellCast(e.spellId, e.mutatorId, spatial);
           }
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
-          audio.playLoot(spatial);
+          if (
+            e.kind === 'loot' &&
+            /BIRD'S NEST|CRACKED GEODE|UNCUT |MASTERWORK|✦/i.test(e.text ?? '')
+          ) {
+            audio.playGatherRareProc(spatial);
+          } else {
+            audio.playLoot(spatial);
+          }
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
             const glintEls = [
               document.getElementById('dock-inventory'),
@@ -5017,6 +5029,13 @@ network.subscribe((msg: ServerMessage) => {
       const canonicalSender = getCanonicalChatSender(msg.message);
       if (msg.message.channel !== 'system' && canonicalSender && isSenderBlockedLocally(canonicalSender)) {
         break;
+      }
+      if (msg.message.channel === 'system' && msg.message.sender === 'World Boss') {
+        if (/WORLD BOSS SPAWNED/i.test(msg.message.text)) {
+          audio.playBossSpawnHerald();
+        } else if (/was defeated in/i.test(msg.message.text)) {
+          audio.playBossVictory();
+        }
       }
       chatLog.push(msg.message);
       if (chatLog.length > 100) chatLog.shift();
@@ -5295,6 +5314,9 @@ network.subscribe((msg: ServerMessage) => {
         const detail = colonIdx >= 0 ? msg.text.slice(colonIdx + 1).trim() : msg.text;
         showEquipErrorPopup(null, [detail]);
       } else {
+        if (/^Trade complete with /i.test(msg.text)) {
+          audio.playTradeComplete();
+        }
         showToast(msg.text, msg.tone);
       }
       break;
@@ -10377,29 +10399,46 @@ function updateHud(): void {
       ? currentSnapshot.monsters.find((m) => m.id === selfPlayer!.targetId)
       : undefined;
 
-  // Drive beat-synchronized Dynamic Combat & Boss music intensity from live encounter state
+  // Drive beat-synchronized Dynamic Combat & Boss music intensity + live World Boss score swap
   if (!currentSnapshot || currentSnapshot.isSafeZone) {
+    music.setWorldBossEncounter(false);
     music.setCombatIntensity(0);
   } else {
     let combatLevel = currentSnapshot.trial?.isBossWave ? 1.0 : 0;
-    if (targeted && selfPlayer.isAttacking) {
-      if (targeted.isBoss || targeted.isWorldBoss) combatLevel = Math.max(combatLevel, 1.0);
-      else if (targeted.isElite || targeted.isSuperior) combatLevel = Math.max(combatLevel, 0.78);
-      else combatLevel = Math.max(combatLevel, 0.55);
+    let inWorldBossEncounter = false;
+    if (targeted && targeted.hp > 0) {
+      if (targeted.isWorldBoss) {
+        inWorldBossEncounter = true;
+        combatLevel = Math.max(combatLevel, selfPlayer.isAttacking ? 1.0 : 0.65);
+      } else if (selfPlayer.isAttacking) {
+        if (targeted.isBoss) combatLevel = Math.max(combatLevel, 1.0);
+        else if (targeted.isElite || targeted.isSuperior) combatLevel = Math.max(combatLevel, 0.78);
+        else combatLevel = Math.max(combatLevel, 0.55);
+      }
     }
-    if (combatLevel < 1.0) {
-      for (let i = 0; i < currentSnapshot.monsters.length; i++) {
-        const m = currentSnapshot.monsters[i];
-        if (m.hp > 0 && m.targetPlayerId === selfPlayer.id) {
-          if (m.isBoss || m.isWorldBoss) {
-            combatLevel = 1.0;
-            break;
-          }
-          if (m.isElite || m.isSuperior) combatLevel = Math.max(combatLevel, 0.78);
-          else combatLevel = Math.max(combatLevel, 0.55);
+    for (let i = 0; i < currentSnapshot.monsters.length; i++) {
+      const m = currentSnapshot.monsters[i];
+      if (m.hp <= 0) continue;
+      if (m.isWorldBoss) {
+        const dx = m.x - selfPlayer.x;
+        const dy = m.y - selfPlayer.y;
+        const engaged = m.targetPlayerId === selfPlayer.id || (targeted?.id === m.id && selfPlayer.isAttacking);
+        if (engaged || dx * dx + dy * dy <= 16 * 16) {
+          inWorldBossEncounter = true;
+          combatLevel = Math.max(combatLevel, engaged ? 1.0 : 0.65);
+        }
+      }
+      if (m.targetPlayerId === selfPlayer.id) {
+        if (m.isBoss || m.isWorldBoss) {
+          combatLevel = 1.0;
+        } else if (m.isElite || m.isSuperior) {
+          combatLevel = Math.max(combatLevel, 0.78);
+        } else {
+          combatLevel = Math.max(combatLevel, 0.55);
         }
       }
     }
+    music.setWorldBossEncounter(inWorldBossEncounter);
     music.setCombatIntensity(combatLevel);
   }
   if (targeted) {

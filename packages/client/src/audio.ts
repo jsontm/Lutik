@@ -294,7 +294,7 @@ class RetroAudio {
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer) return this.noiseBuffer;
-    const len = Math.floor(ctx.sampleRate * 0.08);
+    const len = Math.floor(ctx.sampleRate * 0.6);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < len; i++) {
@@ -904,11 +904,107 @@ class RetroAudio {
 
   playUpgrade(success: boolean): void {
     if (success) {
-      this.beepAt(500, 0.09, 'triangle', 0.07, 750, 0);
-      this.beepAt(750, 0.16, 'triangle', 0.08, 1050, 0.09);
+      if (!this.canPlay('upgrade_ok', 220)) return;
+      this.playStudioSting('forge_success', {
+        gain: 0.88,
+        duck: true,
+        fallback: () => {
+          this.beepAt(523.3, 0.09, 'triangle', 0.07, 784, 0);
+          this.beepAt(784, 0.16, 'triangle', 0.08, 1046.5, 0.085);
+          this.beepAt(1318.5, 0.22, 'sine', 0.055, undefined, 0.16);
+        }
+      });
     } else {
-      this.beepAt(240, 0.14, 'sawtooth', 0.06, 110, 0);
+      if (!this.canPlay('upgrade_fail', 200)) return;
+      // Heavy muted tempered-iron crack + solemn descending minor third
+      this.noiseBurstAt(0.11, 'bandpass', 540, 1.4, 0.065, 0, undefined, 220);
+      this.beepAt(233.1, 0.14, 'triangle', 0.065, 196, 0);
+      this.beepAt(174.6, 0.24, 'sawtooth', 0.048, 130.8, 0.09);
     }
+  }
+
+  /**
+   * Solemn minor-key low-strings & descending harp elegy played when your hero falls in battle.
+   */
+  playDefeat(): void {
+    if (!this.canPlay('hero_defeat', 800)) return;
+    this.playStudioSting('defeat', {
+      gain: 0.9,
+      duck: true,
+      fallback: () => {
+        const notes = [392, 349.23, 329.63, 293.66];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.55 : 0.2, 'triangle', 0.065, undefined, idx * 0.18);
+          this.beepAt(f * 0.5, 0.35, 'sine', 0.04, undefined, idx * 0.18);
+        });
+      }
+    });
+  }
+
+  /**
+   * Distant resonant French horn & rolling timpani herald when a World Boss enters the realm.
+   */
+  playBossSpawnHerald(): void {
+    if (!this.canPlay('boss_spawn', 1200)) return;
+    this.playStudioSting('boss_spawn', {
+      gain: 0.92,
+      duck: true,
+      fallback: () => {
+        this.beepAt(146.8, 0.28, 'sawtooth', 0.06, undefined, 0);
+        this.beepAt(220.0, 0.34, 'triangle', 0.07, undefined, 0.28);
+        this.beepAt(293.7, 0.55, 'triangle', 0.08, undefined, 0.62);
+      }
+    });
+  }
+
+  /**
+   * Monumental orchestral victory brass, choir & harp chord when a World Boss is vanquished.
+   */
+  playBossVictory(): void {
+    if (!this.canPlay('boss_victory', 1200)) return;
+    this.playStudioSting('boss_victory', {
+      gain: 0.96,
+      duck: true,
+      fallback: () => {
+        const notes = [392, 493.88, 587.33, 783.99];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.56 : 0.16, 'triangle', 0.08, undefined, idx * 0.12);
+          this.beepAt(f * 0.5, 0.4, 'sine', 0.05, undefined, idx * 0.12);
+        });
+      }
+    });
+  }
+
+  /**
+   * Crisp twin gold-coin ring + warm acoustic harp triad when completing a player-to-player trade.
+   */
+  playTradeComplete(): void {
+    if (!this.canPlay('trade_complete', 300)) return;
+    this.beepAt(1318.5, 0.075, 'sine', 0.055, 1760, 0);
+    this.beepAt(1568.0, 0.085, 'sine', 0.058, 2093, 0.06);
+    this.beepAt(523.3, 0.16, 'triangle', 0.05, undefined, 0.1);
+    this.beepAt(659.3, 0.18, 'triangle', 0.05, undefined, 0.155);
+    this.beepAt(784.0, 0.28, 'sine', 0.06, undefined, 0.21);
+  }
+
+  /**
+   * Sparkling crystalline celesta/harp shimmer for rare gathering procs (Bird's Nest, Cracked Geode, uncut gems, masterworks).
+   */
+  playGatherRareProc(spatial?: SpatialCoords): void {
+    if (!this.canPlay('gather_rare', 220)) return;
+    const isNear = !spatial;
+    this.playStudioSting('forge_success', {
+      gain: isNear ? 0.66 : 0.54,
+      rate: 1.18,
+      spatial,
+      duck: false,
+      fallback: () => {
+        const notes = [880, 1174.7, 1318.5, 1760];
+        notes.forEach((f, idx) => {
+          this.beepAt(f, idx === notes.length - 1 ? 0.28 : 0.11, 'sine', 0.056, undefined, idx * 0.055, spatial);
+        });
+      }
+    });
   }
 
   playWarning(spatial?: SpatialCoords): void {
@@ -1030,9 +1126,12 @@ class RetroAudio {
   }
 
   playCatch(): void {
-    this.beepAt(523, 0.08, 'triangle', 0.065, undefined, 0);
-    this.beepAt(659, 0.09, 'triangle', 0.065, undefined, 0.07);
-    this.beepAt(784, 0.15, 'triangle', 0.075, undefined, 0.145);
+    // Warm rising acoustic chime with subtle overtone sparkle
+    const root = this.jitter(523.25, 0.025);
+    this.beepAt(root, 0.09, 'triangle', 0.062, undefined, 0);
+    this.beepAt(root * 1.26, 0.1, 'triangle', 0.064, undefined, 0.068);
+    this.beepAt(root * 1.5, 0.18, 'sine', 0.072, undefined, 0.14);
+    this.beepAt(root * 2.0, 0.22, 'sine', 0.036, undefined, 0.155);
   }
 
   playBagStow(): void {
@@ -1092,11 +1191,18 @@ class RetroAudio {
     this.beepAt(this.jitter(540), 0.075, 'sine', 0.038, 840, 0.02);
   }
 
+  private gatherStrikeCycle = 0;
+
   playChop(isCrit = false, spatial?: SpatialCoords): void {
     if (!this.canPlay('chop', 50)) return;
-    this.beepAt(this.jitter(isCrit ? 220 : 165), 0.065, 'triangle', 0.075, 78, 0, spatial);
+    // 4-step organic round-robin pitch & woody/mineral transient variation so long skilling feels natural
+    const step = this.gatherStrikeCycle++ & 3;
+    const basePitch = (isCrit ? 226 : 162) * [0.95, 1.03, 0.99, 1.07][step];
+    this.beepAt(this.jitter(basePitch, 0.035), 0.068, 'triangle', 0.072, basePitch * 0.48, 0, spatial);
+    this.noiseBurstAt(0.032, 'bandpass', 1150 + step * 190, 1.6, 0.036, 0, spatial, 520);
     if (isCrit) {
-      this.beepAt(this.jitter(640), 0.07, 'triangle', 0.055, 860, 0.035, spatial);
+      this.beepAt(this.jitter(659.3, 0.03), 0.075, 'triangle', 0.056, 880, 0.03, spatial);
+      this.beepAt(this.jitter(1318.5, 0.03), 0.09, 'sine', 0.036, 1760, 0.055, spatial);
     }
   }
 
@@ -1214,9 +1320,11 @@ class RetroAudio {
   }
 
   playQuestAccept(): void {
-    this.beepAt(440, 0.08, 'triangle', 0.06, undefined, 0);
-    this.beepAt(554, 0.09, 'triangle', 0.06, undefined, 0.075);
-    this.beepAt(659, 0.14, 'triangle', 0.07, undefined, 0.15);
+    // Warm storybook harp triad + bright flute pickup
+    this.beepAt(440, 0.13, 'triangle', 0.056, undefined, 0);
+    this.beepAt(554.37, 0.14, 'triangle', 0.058, undefined, 0.068);
+    this.beepAt(659.25, 0.19, 'sine', 0.068, undefined, 0.136);
+    this.beepAt(880, 0.22, 'sine', 0.04, undefined, 0.17);
   }
 
   playQuestComplete(spatial?: SpatialCoords): void {
@@ -1316,6 +1424,18 @@ class RetroAudio {
         case 'boss_horn':
           this.playBossPhase2();
           break;
+        case 'defeat':
+          this.playDefeat();
+          break;
+        case 'boss_spawn':
+          this.playBossSpawnHerald();
+          break;
+        case 'boss_victory':
+          this.playBossVictory();
+          break;
+        case 'forge_success':
+          this.playUpgrade(true);
+          break;
       }
     };
 
@@ -1377,9 +1497,13 @@ class RetroAudio {
   }
 
   playReadyCheckChime(): void {
-    this.beepAt(523.3, 0.09, 'triangle', 0.06, undefined, 0);
-    this.beepAt(659.3, 0.09, 'triangle', 0.06, undefined, 0.085);
-    this.beepAt(784.0, 0.16, 'sine', 0.065, undefined, 0.17);
+    // Crisp crystalline celesta-style orchestral bell triad for party ready checks
+    this.beepAt(523.25, 0.14, 'triangle', 0.056, undefined, 0);
+    this.beepAt(1046.5, 0.14, 'sine', 0.034, undefined, 0.005);
+    this.beepAt(659.25, 0.14, 'triangle', 0.058, undefined, 0.082);
+    this.beepAt(1318.5, 0.14, 'sine', 0.036, undefined, 0.088);
+    this.beepAt(783.99, 0.26, 'sine', 0.068, undefined, 0.165);
+    this.beepAt(1567.98, 0.28, 'sine', 0.04, undefined, 0.17);
   }
 
   playMiss(spatial?: SpatialCoords): void {
@@ -1414,11 +1538,15 @@ class RetroAudio {
     });
   }
 
+  private anvilStrikeCycle = 0;
+
   playAnvilClang(spatial?: SpatialCoords): void {
     if (!this.canPlay('anvil', 80)) return;
-    this.beepAt(this.jitter(1240), 0.09, 'triangle', 0.07, 980, 0, spatial);
-    this.beepAt(this.jitter(2480), 0.14, 'sine', 0.048, 1820, 0.015, spatial);
-    this.beepAt(this.jitter(620), 0.08, 'square', 0.04, 420, 0.01, spatial);
+    const step = this.anvilStrikeCycle++ & 3;
+    const mult = [0.97, 1.04, 0.99, 1.06][step];
+    this.beepAt(this.jitter(1240 * mult, 0.03), 0.095, 'triangle', 0.072, 980 * mult, 0, spatial);
+    this.beepAt(this.jitter(2480 * mult, 0.03), 0.145, 'sine', 0.05, 1820 * mult, 0.014, spatial);
+    this.beepAt(this.jitter(620 * mult, 0.03), 0.082, 'square', 0.04, 420 * mult, 0.01, spatial);
   }
 
   /** Metallic raw-ore shovel clatter + dark coal rumble into blast furnace! */
@@ -1482,7 +1610,7 @@ class RetroAudio {
     const startAt = ctx.currentTime + Math.max(0, delaySec);
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
-    noise.loop = true;
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
     filter.frequency.setValueAtTime(Math.max(40, freq), startAt);
@@ -1784,20 +1912,42 @@ class RetroAudio {
         return;
       }
 
-      case 'ranger_piercing_shot':
-      case 'sniper_deadeye_shot':
-      case 'sniper_marked_barrage': {
+      case 'ranger_piercing_shot': {
         this.noiseBurstAt(0.09, 'highpass', 2200, 1.4, 0.055, 0, spatial, 3800);
         this.beepAt(this.jitter(680), 0.11, 'triangle', 0.065, 290, 0, spatial);
-        if (spellId !== 'ranger_piercing_shot') {
-          this.beepAt(1320, 0.14, 'sine', 0.055, 520, 0.02, spatial);
+        return;
+      }
+
+      case 'sniper_deadeye_shot': {
+        // Lv.30 PRECISION: Taut draw snap -> supersonic steel crack + crystalline bullseye overtone
+        this.beepAt(this.jitter(392, 0.025), 0.055, 'triangle', 0.05, 587.3, 0, spatial);
+        this.noiseBurstAt(0.11, 'highpass', 2800, 1.8, 0.072, 0.04, spatial, 5400);
+        this.beepAt(this.jitter(920, 0.025), 0.12, 'sawtooth', 0.058, 220, 0.04, spatial);
+        this.beepAt(1760, 0.16, 'sine', 0.048, 1318.5, 0.065, spatial);
+        return;
+      }
+
+      case 'sniper_marked_barrage': {
+        // Lv.34 VOLLEY: Lock-on telemetry chime -> 4 rapid whistling precision bolts
+        this.beepAt(1568, 0.07, 'sine', 0.052, 2093, 0, spatial);
+        for (let i = 0; i < 4; i++) {
+          const d = 0.055 + i * 0.05;
+          this.noiseBurstAt(0.05, 'highpass', 2500 + i * 260, 1.6, 0.046, d, spatial, 4200);
+          this.beepAt(this.jitter(820 + i * 110, 0.03), 0.06, 'triangle', 0.052, 340, d, spatial);
         }
         return;
       }
 
+      case 'sniper_eagle_eye': {
+        // Sharp hawk-cry focus sweep + golden harmonic lock chord
+        this.beepAt(1046.5, 0.11, 'sine', 0.048, 1568, 0, spatial);
+        this.beepAt(784, 0.16, 'triangle', 0.05, 1174.7, 0.055, spatial);
+        this.beepAt(1568, 0.22, 'sine', 0.042, undefined, 0.1, spatial);
+        return;
+      }
+
       case 'ranger_volley':
-      case 'ranger_thorn_rain':
-      case 'warden_venom_barrage': {
+      case 'ranger_thorn_rain': {
         for (let i = 0; i < 3; i++) {
           this.beepAt(this.jitter(620 + i * 90), 0.065, 'triangle', 0.05, 310, i * 0.045, spatial);
           this.noiseBurstAt(0.05, 'bandpass', 2100, 1.5, 0.038, i * 0.045, spatial, 1200);
@@ -1805,33 +1955,101 @@ class RetroAudio {
         return;
       }
 
-      case 'ranger_shadowstep':
-      case 'ranger_wind_haste':
-      case 'sniper_eagle_eye':
-      case 'warden_shadow_veil':
+      case 'warden_venom_barrage': {
+        // Lv.30 TOXIC: 3 swift venom-fletched shafts + emerald acid-mist hiss
+        for (let i = 0; i < 3; i++) {
+          const d = i * 0.048;
+          this.beepAt(this.jitter(540 + i * 80, 0.03), 0.06, 'triangle', 0.052, 260, d, spatial);
+          this.noiseBurstAt(0.06, 'bandpass', 2600 + i * 250, 2.0, 0.044, d, spatial, 1500);
+        }
+        this.noiseBurstAt(0.16, 'highpass', 3200, 1.3, 0.042, 0.08, spatial, 1800);
+        return;
+      }
+
+      case 'warden_shadow_veil': {
+        // Lv.30 STEALTH: Soft velvet shadow cloak rush + hushed obsidian fifth
+        this.noiseBurstAt(0.18, 'bandpass', 960, 1.1, 0.055, 0, spatial, 420);
+        this.beepAt(293.7, 0.16, 'sine', 0.046, 220, 0.02, spatial);
+        this.beepAt(440, 0.18, 'triangle', 0.036, 329.6, 0.06, spatial);
+        return;
+      }
+
       case 'warden_eclipse_snare': {
+        // Lv.34 BIND: Razor bramble whip -> resonant twilight snare snap + rooted bass thump
+        this.noiseBurstAt(0.1, 'bandpass', 1750, 1.4, 0.056, 0, spatial, 780);
+        this.beepAt(659.3, 0.09, 'triangle', 0.058, 392, 0.03, spatial);
+        this.beepAt(146.8, 0.18, 'triangle', 0.068, 73.4, 0.075, spatial);
+        this.beepAt(880, 0.16, 'sine', 0.044, 659.3, 0.09, spatial);
+        return;
+      }
+
+      case 'ranger_shadowstep':
+      case 'ranger_wind_haste': {
         this.noiseBurstAt(0.14, 'bandpass', 1400, 1.2, 0.048, 0, spatial, 2600);
         this.beepAt(523.3, 0.11, 'sine', 0.055, 784, 0, spatial);
         this.beepAt(1046.5, 0.16, 'triangle', 0.048, 1318.5, 0.06, spatial);
         return;
       }
 
-      case 'wizard_frost_nova':
-      case 'cryo_glacial_blizzard':
-      case 'cryo_shatter_lance':
-      case 'cryo_frost_armor': {
+      case 'wizard_frost_nova': {
         this.noiseBurstAt(0.16, 'highpass', 2600, 1.5, 0.055, 0, spatial, 4600);
         this.beepAt(1174.7, 0.12, 'sine', 0.055, 1760, 0, spatial);
         this.beepAt(1568, 0.18, 'triangle', 0.052, 880, 0.05, spatial);
         return;
       }
 
-      case 'pyro_inferno_meteor':
-      case 'pyro_cinder_nova':
+      case 'cryo_glacial_blizzard': {
+        // Lv.30 GLACIAL: Sweeping frost gale + cascading crystal chime triad + ice-shelf crack
+        this.noiseBurstAt(0.28, 'bandpass', 2400, 1.2, 0.062, 0, spatial, 4800);
+        this.beepAt(1046.5, 0.12, 'sine', 0.048, 1568, 0, spatial);
+        this.beepAt(1318.5, 0.13, 'triangle', 0.048, 1975.5, 0.06, spatial);
+        this.beepAt(1568, 0.2, 'sine', 0.05, 2093, 0.12, spatial);
+        this.beepAt(165, 0.16, 'triangle', 0.055, 82, 0.08, spatial);
+        return;
+      }
+
+      case 'cryo_shatter_lance': {
+        // Lv.34 SHATTER: High-velocity crystalline spear whistle -> razor diamond shatter ring
+        this.noiseBurstAt(0.09, 'highpass', 3000, 1.7, 0.058, 0, spatial, 5800);
+        this.beepAt(this.jitter(1480, 0.025), 0.1, 'triangle', 0.058, 2217.5, 0, spatial);
+        this.noiseBurstAt(0.11, 'highpass', 4200, 2.0, 0.06, 0.075, spatial, 2200);
+        this.beepAt(2093, 0.16, 'sine', 0.05, 1174.7, 0.08, spatial);
+        return;
+      }
+
+      case 'cryo_frost_armor': {
+        // Lv.30 WARD: Solidifying frosted crystal chord + crisp glacial shield seal
+        this.beepAt(784, 0.15, 'sine', 0.048, undefined, 0, spatial);
+        this.beepAt(1174.7, 0.18, 'triangle', 0.046, undefined, 0.05, spatial);
+        this.beepAt(1568, 0.24, 'sine', 0.044, undefined, 0.1, spatial);
+        this.noiseBurstAt(0.11, 'highpass', 3400, 1.8, 0.04, 0.04, spatial, 5200);
+        return;
+      }
+
+      case 'pyro_inferno_meteor': {
+        // Lv.30 CATACLYSM: Descending sky-shriek -> seismic magma slam + crackling cinder roar
+        this.beepAt(980, 0.12, 'sawtooth', 0.042, 220, 0, spatial);
+        this.noiseBurstAt(0.12, 'bandpass', 1900, 1.2, 0.052, 0, spatial, 620);
+        this.beepAt(128, 0.28, 'sawtooth', 0.084, 42, 0.1, spatial);
+        this.beepAt(256, 0.22, 'triangle', 0.064, 88, 0.11, spatial);
+        this.noiseBurstAt(0.28, 'lowpass', 780, 0.85, 0.082, 0.1, spatial, 210);
+        return;
+      }
+
+      case 'pyro_cinder_nova': {
+        // Lv.34 DETONATION: Explosive solar flare burst + scorching harmonic ember shimmer
+        this.beepAt(220, 0.18, 'sawtooth', 0.072, 73.4, 0, spatial);
+        this.noiseBurstAt(0.22, 'bandpass', 1350, 0.9, 0.075, 0.015, spatial, 360);
+        this.beepAt(587.3, 0.15, 'triangle', 0.052, 392, 0.04, spatial);
+        this.noiseBurstAt(0.14, 'highpass', 2600, 1.3, 0.048, 0.08, spatial, 1400);
+        return;
+      }
+
       case 'pyro_flame_aura': {
-        this.beepAt(185, 0.22, 'sawtooth', 0.072, 62, 0, spatial);
-        this.noiseBurstAt(0.24, 'bandpass', 820, 0.85, 0.072, 0.02, spatial, 290);
-        this.beepAt(440, 0.16, 'triangle', 0.048, 220, 0.05, spatial);
+        // Lv.30 IGNITE: Hearth-torch ignition whoosh + warm golden solar resonance
+        this.noiseBurstAt(0.2, 'bandpass', 760, 0.95, 0.062, 0, spatial, 1650);
+        this.beepAt(293.7, 0.18, 'triangle', 0.052, 440, 0.02, spatial);
+        this.beepAt(440, 0.22, 'sine', 0.048, 587.3, 0.08, spatial);
         return;
       }
 

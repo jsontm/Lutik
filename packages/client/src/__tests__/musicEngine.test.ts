@@ -448,9 +448,15 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     const { music, resolveZoneTrackId, TRACKS } = await import('../music');
     const { OrchestralSynth } = await import('../musicSynth');
 
-    // Fractured Belfry PQ routes to dedicated Clockwork Belfry Waltz track
+    // Fractured Belfry PQ + Era 2 Bastion, Warfront, Tavern, and World Boss routing
     expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s0')).toBe('belfry');
     expect(resolveZoneTrackId('pq_fractured_belfry_inst1_s8')).toBe('belfry');
+    expect(resolveZoneTrackId('frontier_outpost')).toBe('frontier_bastion');
+    expect(resolveZoneTrackId('frontier_outpost_forge')).toBe('frontier_bastion');
+    expect(resolveZoneTrackId('valenhold_tavern')).toBe('tavern');
+    expect(resolveZoneTrackId('frontier_outpost_tavern')).toBe('tavern');
+    expect(resolveZoneTrackId('pq_warfront')).toBe('warfront');
+    expect(resolveZoneTrackId('ironfang_fortress')).toBe('world_boss');
 
     // Start live playback and verify studio-orchestral-v3 features engage
     music.setZone('valenhold');
@@ -463,8 +469,25 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(stereoPansUsed.some((p) => p < -0.1)).toBe(true);
     expect(stereoPansUsed.some((p) => p > 0.1)).toBe(true);
 
+    // Tavern dedicated track keeps crisp acoustic clarity instead of muffled low-pass filter
+    music.setZone('valenhold_tavern', true);
+    expect(music.getDebugState().trackId).toBe('tavern');
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+    music.setZone('valenhold', false);
+
+    // Live World Boss encounter override swaps seamlessly to 'world_boss' and restores zone track after
+    music.setZone('meadows', false);
+    expect(music.getDebugState().trackId).toBe('meadows');
+    music.setWorldBossEncounter(true);
+    expect(music.getDebugState().trackId).toBe('world_boss');
+    expect(music.getDebugState().worldBossEncounter).toBe(true);
+    music.setWorldBossEncounter(false);
+    expect(music.getDebugState().trackId).toBe('meadows');
+    expect(music.getDebugState().worldBossEncounter).toBe(false);
+
     // Soundtrack Jukebox preview switches track cleanly and returns to zone track on reset
-    expect(music.getTrackCatalog()).toHaveLength(18);
+    music.setZone('valenhold', false);
+    expect(music.getTrackCatalog()).toHaveLength(22);
     music.previewTrack('belfry');
     expect(music.getDebugState().trackId).toBe('belfry');
     expect(music.getPreviewTrackId()).toBe('belfry');
@@ -690,7 +713,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     music.setEnabled(false);
   }, 15_000);
 
-  it('ships all 18 studio-rendered MP3 orchestral stems and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
+  it('ships all 22 studio-rendered MP3 orchestral stems and MIT SoundFont credits matching MUSIC_STEM_MANIFEST', async () => {
     const { existsSync, readFileSync, statSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const { MUSIC_STEM_MANIFEST, TRACKS } = await import('../music');
@@ -701,7 +724,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(credits).toContain('MIT License');
 
     const trackIds = Object.keys(TRACKS) as Array<keyof typeof TRACKS>;
-    expect(trackIds).toHaveLength(18);
+    expect(trackIds).toHaveLength(22);
     for (const id of trackIds) {
       const entry = MUSIC_STEM_MANIFEST[id];
       expect(entry, `manifest entry for ${id}`).toBeDefined();
@@ -754,7 +777,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     }
   });
 
-  it('ships all 7 compact FluidR3_GM studio orchestral SFX fanfare stings matching SFX_STING_MANIFEST', async () => {
+  it('ships all 11 compact FluidR3_GM studio orchestral SFX fanfare stings matching SFX_STING_MANIFEST', async () => {
     const { existsSync, readFileSync, statSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const { SFX_STING_MANIFEST } = await import('../audio');
@@ -765,6 +788,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     expect(credits).toContain('MIT License');
 
     const stingIds = Object.keys(SFX_STING_MANIFEST) as Array<keyof typeof SFX_STING_MANIFEST>;
+    expect(stingIds).toHaveLength(11);
     expect(stingIds).toEqual(
       expect.arrayContaining([
         'level_up',
@@ -773,7 +797,11 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
         'quest_complete',
         'mythic_drop',
         'pq_clear',
-        'boss_horn'
+        'boss_horn',
+        'defeat',
+        'boss_spawn',
+        'boss_victory',
+        'forge_success'
       ])
     );
 
@@ -794,8 +822,8 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
       expect(isId3 || isMpegSync, `${id}.mp3 valid MP3 header`).toBe(true);
     }
 
-    // All 7 studio orchestral SFX stings stay ultra-compact (~60 KB total)
-    expect(totalBytes).toBeLessThan(80_000);
+    // All 11 studio orchestral SFX stings stay ultra-compact (~102 KB total)
+    expect(totalBytes).toBeLessThan(130_000);
   });
 
   it('plays Studio Orchestral SFX stings with smooth 350ms BGM ducking, skips ducking for distant spatial level-ups, and routes celebration sfxKind accurately', async () => {
@@ -935,14 +963,18 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     music.setZone('valenhold');
     await flushAsync();
 
-    // All 7 studio orchestral SFX stings preload cleanly once audio is running
-    expect(audio.getStudioSfxDebugState().cachedStings).toBe(7);
+    // All 11 studio orchestral SFX stings preload cleanly once audio is running
+    expect(audio.getStudioSfxDebugState().cachedStings).toBe(11);
     expect(fetchedUrls).toContain('./sfx/level_up.mp3');
     expect(fetchedUrls).toContain('./sfx/job_advance.mp3');
     expect(fetchedUrls).toContain('./sfx/quest_complete.mp3');
     expect(fetchedUrls).toContain('./sfx/mythic_drop.mp3');
     expect(fetchedUrls).toContain('./sfx/pq_clear.mp3');
     expect(fetchedUrls).toContain('./sfx/boss_horn.mp3');
+    expect(fetchedUrls).toContain('./sfx/defeat.mp3');
+    expect(fetchedUrls).toContain('./sfx/boss_spawn.mp3');
+    expect(fetchedUrls).toContain('./sfx/boss_victory.mp3');
+    expect(fetchedUrls).toContain('./sfx/forge_success.mp3');
 
     // Clear ramp log, then fire a player-centered Level Up fanfare -> smooth 350ms duck to 0.28 + 350ms release to 1.0
     rampEvents.length = 0;
@@ -958,12 +990,41 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     audio.playJobAdvance({ worldX: 22, worldY: 22, listenerX: 2, listenerY: 2 });
     expect(rampEvents.length).toBe(rampsBeforeSpatial);
 
-    // Trigger remaining major studio fanfares cleanly with zero looping buffers
+    // Trigger all studio fanfares, gathering polish cues, and 2nd-Job spell signatures cleanly with zero looping buffers
     audio.playQuestComplete();
     audio.playLootBeamChime('mythic');
     audio.playPqClear();
     audio.playBossPhase2();
-    audio.playStudioFanfarePreview('job_advance');
+    audio.playDefeat();
+    audio.playBossSpawnHerald();
+    audio.playBossVictory();
+    audio.playUpgrade(true);
+    audio.playUpgrade(false);
+    audio.playTradeComplete();
+    audio.playGatherRareProc();
+    audio.playChop(false);
+    audio.playChop(true);
+    audio.playAnvilClang();
+    audio.playCatch();
+    audio.playQuestAccept();
+    audio.playReadyCheckChime();
+    audio.playStudioFanfarePreview('forge_success');
+    for (const spellId of [
+      'sniper_deadeye_shot',
+      'sniper_marked_barrage',
+      'sniper_eagle_eye',
+      'warden_venom_barrage',
+      'warden_shadow_veil',
+      'warden_eclipse_snare',
+      'cryo_glacial_blizzard',
+      'cryo_shatter_lance',
+      'cryo_frost_armor',
+      'pyro_inferno_meteor',
+      'pyro_cinder_nova',
+      'pyro_flame_aura'
+    ]) {
+      audio.playSpellCast(spellId);
+    }
     expect(startedBufs.filter((b) => b.loop)).toHaveLength(0);
 
     // Verify celebration sfxKind classification routes every milestone to the right sting

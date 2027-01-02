@@ -5754,7 +5754,11 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
                 <button type="button" class="settings-preset-btn" data-sfx-fanfare="quest_complete" ${ctx.soundEnabled ? '' : 'disabled'}>Quest</button>
                 <button type="button" class="settings-preset-btn" data-sfx-fanfare="mythic_drop" ${ctx.soundEnabled ? '' : 'disabled'}>Mythic</button>
                 <button type="button" class="settings-preset-btn" data-sfx-fanfare="pq_clear" ${ctx.soundEnabled ? '' : 'disabled'}>PQ Clear</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="forge_success" ${ctx.soundEnabled ? '' : 'disabled'}>Forge</button>
                 <button type="button" class="settings-preset-btn" data-sfx-fanfare="boss_horn" ${ctx.soundEnabled ? '' : 'disabled'}>Boss Horn</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="boss_spawn" ${ctx.soundEnabled ? '' : 'disabled'}>Boss Herald</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="boss_victory" ${ctx.soundEnabled ? '' : 'disabled'}>Boss Victory</button>
+                <button type="button" class="settings-preset-btn" data-sfx-fanfare="defeat" ${ctx.soundEnabled ? '' : 'disabled'}>Defeat</button>
               </div>
             </div>`
           : ''
@@ -6209,13 +6213,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   sfxFanfareBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.sfxFanfare as
-        | 'level_up'
-        | 'skill_level_up'
-        | 'job_advance'
-        | 'quest_complete'
-        | 'mythic_drop'
-        | 'pq_clear'
-        | 'boss_horn'
+        | Parameters<NonNullable<typeof ctx.onPreviewSfxFanfare>>[0]
         | undefined;
       if (id) {
         ctx.onPreviewSfxFanfare?.(id);

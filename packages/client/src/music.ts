@@ -53,11 +53,15 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z.startsWith('tutorial_')) {
     return 'starfall_dawn';
   }
+  if (z.includes('tavern') || z.includes('inn')) {
+    return 'tavern';
+  }
+  if (z === 'frontier_outpost' || z.startsWith('frontier_outpost_')) {
+    return 'frontier_bastion';
+  }
   if (
     z === 'valenhold' ||
     z.startsWith('valenhold_') ||
-    z === 'frontier_outpost' ||
-    z.startsWith('frontier_outpost_') ||
     z.startsWith('guild_hall_') ||
     z.includes('town') ||
     z.includes('haven')
@@ -69,6 +73,12 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   }
   if (z.includes('belfry')) {
     return 'belfry';
+  }
+  if (z.includes('warfront')) {
+    return 'warfront';
+  }
+  if (z === 'ironfang_fortress') {
+    return 'world_boss';
   }
   if (
     z === 'briarwood_thicket' ||
@@ -137,7 +147,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'ironpeak';
   }
-  if (z === 'ruins' || z === 'ashen_citadel' || z === 'ironfang_fortress') {
+  if (z === 'ruins' || z === 'ashen_citadel') {
     return 'ruins';
   }
   if (
@@ -224,6 +234,7 @@ class ZoneMusicEngine {
   private activeCombatIntensity = 0;
   private combatHoldUntilMs = 0;
   private combatPreviewActive = false;
+  private worldBossEncounterActive = false;
   private activeDuckUntilSec = 0;
   private activeDuckDepth = 1;
 
@@ -408,10 +419,34 @@ class ZoneMusicEngine {
     g.linearRampToValueAtTime(target, now + Math.max(0.05, durationSec));
   }
 
+  private resolveEffectiveTrackId(): MusicTrackId {
+    if (this.previewTrackId) return this.previewTrackId;
+    if (this.worldBossEncounterActive) return 'world_boss';
+    return this.zoneTrackId;
+  }
+
+  /**
+   * Escalates seamlessly to the monumental World Boss theme (`world_boss`) when confronting
+   * an active realm boss (e.g. Elder Blightwood or Warlord Krag) and smoothly returns to the
+   * zone's natural theme once the boss falls or the player leaves encounter range.
+   */
+  public setWorldBossEncounter(active: boolean): void {
+    const next = Boolean(active);
+    if (this.worldBossEncounterActive === next) return;
+    this.worldBossEncounterActive = next;
+    const nextId = this.resolveEffectiveTrackId();
+    if (nextId !== this.currentTrackId) {
+      this.currentTrackId = nextId;
+      if (this.isPlaying) {
+        this.crossfadeTo(nextId);
+      }
+    }
+  }
+
   public previewTrack(trackId: MusicTrackId | null): MusicTrackMeta {
     const nextPreview = trackId && TRACKS[trackId] ? trackId : null;
     this.previewTrackId = nextPreview;
-    const nextId = nextPreview ?? this.zoneTrackId;
+    const nextId = this.resolveEffectiveTrackId();
     const changed = nextId !== this.currentTrackId;
     this.currentTrackId = nextId;
 
@@ -438,6 +473,7 @@ class ZoneMusicEngine {
     trackId: MusicTrackId;
     previewTrackId: MusicTrackId | null;
     interiorAcoustics: boolean;
+    worldBossEncounter: boolean;
     ctxState: string;
     currentTime: number;
     engineVersion: string;
@@ -460,6 +496,7 @@ class ZoneMusicEngine {
       trackId: this.currentTrackId,
       previewTrackId: this.previewTrackId,
       interiorAcoustics: this.interiorAcoustics,
+      worldBossEncounter: this.worldBossEncounterActive,
       ctxState: this.ctx?.state ?? 'uninitialized',
       currentTime: this.ctx ? Number(this.ctx.currentTime.toFixed(3)) : 0,
       engineVersion: 'studio-orchestral-v3',
@@ -564,7 +601,8 @@ class ZoneMusicEngine {
     const nextId = resolveZoneTrackId(zoneId);
     this.zoneTrackId = nextId;
     this.previewTrackId = null;
-    if (nextId === 'lobby' || nextId === 'valenhold') {
+    this.worldBossEncounterActive = false;
+    if (nextId === 'lobby' || nextId === 'valenhold' || nextId === 'frontier_bastion' || nextId === 'tavern') {
       this.rawCombatIntensity = 0;
       this.activeCombatIntensity = 0;
       this.combatHoldUntilMs = 0;
@@ -572,8 +610,13 @@ class ZoneMusicEngine {
     }
     const changed = nextId !== this.currentTrackId;
     this.currentTrackId = nextId;
+    // Dedicated indoor tavern music stays warm & clear instead of low-pass muffled behind walls
     const inferredInterior =
-      typeof isInterior === 'boolean' ? isInterior : isBuildingInteriorZone(zoneId);
+      nextId === 'tavern'
+        ? false
+        : typeof isInterior === 'boolean'
+          ? isInterior
+          : isBuildingInteriorZone(zoneId);
     this.setInteriorAcoustics(inferredInterior);
 
     if (changed && this.isPlaying) {

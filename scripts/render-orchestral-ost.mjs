@@ -530,7 +530,7 @@ async function main() {
     join(OUT_DIR, 'CREDITS.txt'),
     [
       'Lutik Original Soundtrack — Studio Orchestral Stems',
-      'All 18 musical compositions are original works created for Lutik.',
+      `All ${Object.keys(tracks).length} musical compositions are original works created for Lutik.`,
       '',
       'Orchestral instrument samples rendered via FluidSynth using the FluidR3_GM SoundFont:',
       '  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen',
