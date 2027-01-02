@@ -3082,7 +3082,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
               data-tt-owner="world_map"
               data-pin-x="${z.regionX}"
               data-pin-y="${z.regionY}"
-              data-pin-anchor="-44%"
+              data-pin-anchor="-50%"
               style="--zone-accent:${z.accentColor};"
               title="${esc(z.name)} — ${esc(lvlLabel)} (Tap for actions, double-tap or pinch in for Zone Map)"
             >
