@@ -13216,7 +13216,7 @@ export class WorldRenderer {
           `${p.name} [${p.level}]${upgradeSuffix}`,
           heroBaseX + ts / 2,
           nameLabelY,
-          isDuelOpp ? '#fb923c' : p.isModerator && !isSelf ? '#93c5fd' : nameColor,
+          isDuelOpp ? '#fb923c' : p.isModerator && !isSelf ? '#fde047' : nameColor,
           isDuelOpp ? getPixelIconCanvas('sword_cross') : p.isModerator ? getPixelIconCanvas('mod_badge') : null
         );
         let topLabelY = nameLabelY - 14;
