@@ -16,7 +16,7 @@
  * `packages/client/src/musicStemManifest.ts`.
  *
  * Usage:
- *   node scripts/render-orchestral-ost.mjs                # render all 24 tracks
+ *   node scripts/render-orchestral-ost.mjs                # render all 32 tracks
  *   node scripts/render-orchestral-ost.mjs lobby library  # render specific tracks
  */
 
@@ -102,7 +102,9 @@ const COZY_TRACK_IDS = new Set([
   'starfall_dawn',
   'frontier_bastion',
   'ashwatch_camp',
-  'cinder_springs'
+  'cinder_springs',
+  'sunbrook_village',
+  'guild_sanctuary'
 ]);
 
 const CATHEDRAL_TRACK_IDS = new Set([
@@ -110,6 +112,7 @@ const CATHEDRAL_TRACK_IDS = new Set([
   'starlight_cove',
   'frostpeak',
   'sunken_sanctum',
+  'bonechill_barrows',
   'rift'
 ]);
 
@@ -135,6 +138,32 @@ function swingOffsetBeats(beat, swing) {
   if (!swing || swing <= 0) return 0;
   const frac = beat - Math.floor(beat);
   return Math.abs(frac - 0.5) < 0.04 ? swing : 0;
+}
+
+/**
+ * Section-level studio macro-dynamics envelope so every 32–36 bar OSMS composition
+ * breathes organically across Intro → Section A → Section A' → Bridge → Final Climax
+ * while returning cleanly to neutral intensity at the seamless loop boundary.
+ */
+function computeSectionDynamics(beat, introBeats, loopBeats) {
+  if (introBeats > 0 && loopBeats > introBeats) {
+    if (beat < introBeats) {
+      const introFrac = clamp(beat / Math.max(1, introBeats), 0, 1);
+      return 0.90 + 0.07 * introFrac;
+    }
+    const bodyFrac = clamp((beat - introBeats) / Math.max(1, loopBeats - introBeats), 0, 1);
+    if (bodyFrac < 0.28) return 0.98;
+    if (bodyFrac < 0.56) return 1.03;
+    if (bodyFrac < 0.78) {
+      const bridgeFrac = (bodyFrac - 0.56) / 0.22;
+      return 0.95 + 0.09 * bridgeFrac;
+    }
+    if (bodyFrac < 0.95) return 1.08;
+    const turnFrac = (bodyFrac - 0.95) / 0.05;
+    return 1.06 - 0.07 * turnFrac;
+  }
+  const frac = clamp((beat % Math.max(1, loopBeats)) / Math.max(1, loopBeats), 0, 1);
+  return 0.96 + 0.09 * Math.sin(frac * Math.PI);
 }
 
 // ============================================================================
@@ -391,10 +420,30 @@ function buildTrackMidi(track) {
         const steps = 16;
         for (let s = 0; s < steps; s++) {
           const frac = s / steps;
-          const expr = Math.round(84 + 36 * Math.sin(frac * Math.PI));
+          const absBeat = p * phraseBeats + frac * phraseBeats;
+          const macro = computeSectionDynamics(absBeat % track.loopBeats, introBeats, track.loopBeats);
+          const expr = Math.round((84 + 34 * Math.sin(frac * Math.PI)) * macro);
           const tick = baseTick + Math.round(frac * phraseBeats * PPQ);
           if (tick <= totalBeats * PPQ) {
-            events.push({ tick, order: 4, bytes: [0xb0 | ch, 11, clamp(expr, 68, 124)] });
+            events.push({ tick, order: 4, bytes: [0xb0 | ch, 11, clamp(expr, 68, 125)] });
+          }
+        }
+      }
+    } else if (cfg.vibrato) {
+      // Gentle 2-bar air/bow expression contour for singing solo winds, strings, harmonica & horn
+      const phraseBeats = 8;
+      const numPhrases = Math.ceil(totalBeats / phraseBeats);
+      for (let p = 0; p < numPhrases; p++) {
+        const baseTick = p * phraseBeats * PPQ;
+        const steps = 8;
+        for (let s = 0; s < steps; s++) {
+          const frac = s / steps;
+          const absBeat = p * phraseBeats + frac * phraseBeats;
+          const macro = computeSectionDynamics(absBeat % track.loopBeats, introBeats, track.loopBeats);
+          const expr = Math.round((104 + 14 * Math.sin(frac * Math.PI)) * macro);
+          const tick = baseTick + Math.round(frac * phraseBeats * PPQ);
+          if (tick <= totalBeats * PPQ) {
+            events.push({ tick, order: 4, bytes: [0xb0 | ch, 11, clamp(expr, 92, 125)] });
           }
         }
       }
@@ -411,7 +460,9 @@ function buildTrackMidi(track) {
         const beat = absBeat + swingOffsetBeats(p.beat, track.swing);
         const startTick = Math.max(0, Math.round(beat * PPQ));
         const midi = clamp(Math.round(p.midi ?? 38), 32, 60);
-        const vel = clamp(Math.round((p.vel ?? 0.36) * 127 * cfg.velScale), 28, 124);
+        const macro = computeSectionDynamics(p.beat, introBeats, track.loopBeats);
+        const timpMacro = 1 + (macro - 1) * 0.7;
+        const vel = clamp(Math.round((p.vel ?? 0.36) * 127 * cfg.velScale * timpMacro), 28, 124);
         events.push({ tick: startTick, order: 6, bytes: [0x90 | ch, midi, vel] });
         events.push({ tick: startTick + Math.round(1.4 * PPQ), order: 1, bytes: [0x80 | ch, midi, 0] });
       }
@@ -421,18 +472,38 @@ function buildTrackMidi(track) {
         introBeats,
         track.loopBeats
       ).expanded;
+      instExp.sort((a, b) => a.absBeat - b.absBeat || a.item.midi - b.item.midi);
+
       for (let i = 0; i < instExp.length; i++) {
         const { item: n, absBeat, pass } = instExp[i];
         const swing = swingOffsetBeats(n.beat, track.swing);
         const jitterTicks = Math.round(humanHash(pass * 997 + i * 17 + n.midi) * 6);
         const velBreath = 1 + humanHash(pass * 509 + i * 31) * 0.05;
+        const macro = computeSectionDynamics(n.beat, introBeats, track.loopBeats);
         const beat = absBeat + swing;
         const startTick = Math.max(0, Math.round(beat * PPQ) + jitterTicks);
         const isStaccato = n.articulation === 'staccato';
         const isAccent = n.articulation === 'accent';
         const isGrace = n.articulation === 'grace';
         const durBeats = isStaccato ? Math.min(n.dur, 0.35) : n.dur;
-        const endTick = Math.max(startTick + 30, startTick + Math.round(durBeats * PPQ));
+        let endTick = Math.max(startTick + 30, startTick + Math.round(durBeats * PPQ));
+
+        // Musical breath phrasing gap before wide melodic leaps (>= 5 semitones) on solo leads
+        if (cfg.vibrato && !isStaccato && !isGrace && endTick - startTick >= 220) {
+          for (let j = i + 1; j < instExp.length; j++) {
+            const nxt = instExp[j];
+            const nextBeat = nxt.absBeat + swingOffsetBeats(nxt.item.beat, track.swing);
+            const nextTick = Math.max(0, Math.round(nextBeat * PPQ));
+            if (nextTick <= startTick + 120) continue; // skip simultaneous chord voicing
+            if (nextTick > endTick + 48) break;
+            if (nextTick >= endTick - 48 && Math.abs(nxt.item.midi - n.midi) >= 5) {
+              const breathTrim = Math.min(34, Math.round((endTick - startTick) * 0.14));
+              endTick = Math.max(startTick + 160, endTick - breathTrim);
+            }
+            break;
+          }
+        }
+
         const midi = clamp(Math.round(n.midi), 24, 108);
         const vel = clamp(
           Math.round(
@@ -440,6 +511,7 @@ function buildTrackMidi(track) {
               127 *
               cfg.velScale *
               velBreath *
+              macro *
               (isAccent ? 1.13 : isGrace ? 0.78 : 1.0)
           ),
           18,
@@ -502,7 +574,8 @@ function buildTrackMidi(track) {
         const beat = absBeat + swingOffsetBeats(n.beat, track.swing);
         const startTick = Math.max(0, Math.round(beat * PPQ));
         const endTick = startTick + Math.max(60, Math.round(n.dur * PPQ));
-        const vel = clamp(Math.round((n.vel ?? 0.32) * 82), 16, 84);
+        const macro = computeSectionDynamics(n.beat, introBeats, track.loopBeats);
+        const vel = clamp(Math.round((n.vel ?? 0.32) * 82 * macro), 16, 86);
         lEvents.push({ tick: startTick, order: 6, bytes: [0x90 | layerCh, clamp(n.midi, 36, 104), vel] });
         lEvents.push({ tick: endTick, order: 1, bytes: [0x80 | layerCh, clamp(n.midi, 36, 104), 0] });
       }
@@ -528,6 +601,8 @@ function buildTrackMidi(track) {
       const jitter = Math.round(humanHash(pass * 733 + i * 29) * 3);
       const startTick = Math.max(0, Math.round(beat * PPQ) + jitter);
       const v = p.vel ?? 0.22;
+      const macro = computeSectionDynamics(p.beat, introBeats, track.loopBeats);
+      const percMacro = 1 + (macro - 1) * 0.65;
 
       let gmNote = 35;
       let velMult = 1.0;
@@ -570,7 +645,7 @@ function buildTrackMidi(track) {
       } else if (p.kind === 'anvil') {
         gmNote = 56; // Metallic forge strike + bright harmonic
         velMult = 1.22;
-        const triVel = clamp(Math.round(v * 112), 24, 90);
+        const triVel = clamp(Math.round(v * 112 * percMacro), 24, 90);
         pEvents.push({ tick: startTick, order: 6, bytes: [0x90 | ch, 81, triVel] });
         pEvents.push({ tick: startTick + 160, order: 1, bytes: [0x80 | ch, 81, 0] });
       } else if (p.kind === 'cymbal') {
@@ -578,7 +653,7 @@ function buildTrackMidi(track) {
         velMult = 1.08;
       }
 
-      const vel = clamp(Math.round(v * 127 * velMult), 18, 118);
+      const vel = clamp(Math.round(v * 127 * velMult * percMacro), 18, 118);
       pEvents.push({ tick: startTick, order: 6, bytes: [0x90 | ch, gmNote, vel] });
       pEvents.push({ tick: startTick + 180, order: 1, bytes: [0x80 | ch, gmNote, 0] });
     }

@@ -213,7 +213,7 @@ class RetroAudio {
   }
 
   /**
-   * Plays a pre-rendered FluidR3_GM studio orchestral SFX sting if decoded (triggering smooth
+   * Plays a pre-rendered MuseScore_General_Full studio orchestral SFX sting if decoded (triggering smooth
    * 350ms BGM ducking for player-centered fanfares), or falls back immediately to zero-latency
    * Web Audio synthesis while warming the studio buffer for future triggers.
    */
@@ -636,9 +636,10 @@ class RetroAudio {
     }
 
     const isBackhand = variant === 'swipe_r';
+    noise.loop = false;
     filter.frequency.setValueAtTime(this.jitter(isBackhand ? 2050 : 1550), now);
     filter.frequency.exponentialRampToValueAtTime(isBackhand ? 700 : 460, now + 0.08);
-    gain.gain.setValueAtTime(Math.max(0.002, 0.06 * atten), now);
+    gain.gain.setValueAtTime(Math.max(0.002, 0.062 * atten), now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
     noise.connect(filter);
     filter.connect(gain);
@@ -647,31 +648,49 @@ class RetroAudio {
     noise.stop(now + 0.09);
     this.beepAt(
       this.jitter(isBackhand ? 430 : 320),
-      0.07,
+      0.072,
       'triangle',
       0.044 * atten,
       isBackhand ? 225 : 155,
       0,
       spatial
     );
+    // Subtle bright steel edge-glint harmonic
+    this.beepAt(
+      this.jitter(isBackhand ? 1280 : 1040, 0.04),
+      0.048,
+      'sine',
+      0.02 * atten,
+      isBackhand ? 1560 : 1320,
+      0.012,
+      spatial
+    );
   }
 
   playBowShot(spatial?: SpatialCoords): void {
     if (!this.canPlay('bow', 50)) return;
-    this.beepAt(this.jitter(620), 0.055, 'triangle', 0.055, 290, 0, spatial);
-    this.beepAt(this.jitter(920), 0.04, 'sine', 0.03, 1280, 0.02, spatial);
+    // Taut wooden bowstring snap + feathered arrow air-slice + crisp harmonic release
+    this.beepAt(this.jitter(220, 0.04), 0.048, 'triangle', 0.044, 138, 0, spatial);
+    this.beepAt(this.jitter(640, 0.04), 0.055, 'triangle', 0.052, 290, 0, spatial);
+    this.noiseBurstAt(0.058, 'highpass', 2400, 1.5, 0.036, 0.006, spatial, 4200);
+    this.beepAt(this.jitter(1080, 0.04), 0.042, 'sine', 0.026, 1460, 0.018, spatial);
   }
 
   playFireballShot(spatial?: SpatialCoords): void {
     if (!this.canPlay('fireball', 50)) return;
-    this.beepAt(this.jitter(280), 0.11, 'sawtooth', 0.045, 110, 0, spatial);
-    this.beepAt(this.jitter(480), 0.08, 'triangle', 0.035, 240, 0.025, spatial);
+    // Warm crackling flame ignition whoosh + ember tail
+    this.noiseBurstAt(0.11, 'bandpass', 1150, 1.05, 0.046, 0, spatial, 420);
+    this.beepAt(this.jitter(290), 0.11, 'sawtooth', 0.042, 115, 0, spatial);
+    this.beepAt(this.jitter(520), 0.085, 'triangle', 0.034, 260, 0.022, spatial);
   }
 
   playShieldBlock(spatial?: SpatialCoords): void {
     if (!this.canPlay('block', 50)) return;
-    this.beepAt(this.jitter(780), 0.09, 'square', 0.055, 520, 0, spatial);
-    this.beepAt(this.jitter(1120), 0.11, 'triangle', 0.05, 860, 0.03, spatial);
+    // Crisp metallic shield deflect ping + solid wooden/iron brace
+    this.noiseBurstAt(0.045, 'bandpass', 2400, 2.2, 0.045, 0, spatial, 1100);
+    this.beepAt(this.jitter(780), 0.09, 'square', 0.05, 520, 0, spatial);
+    this.beepAt(this.jitter(1180), 0.12, 'triangle', 0.048, 880, 0.024, spatial);
+    this.beepAt(this.jitter(2360), 0.08, 'sine', 0.022, 1760, 0.018, spatial);
   }
 
   playHeavyStun(spatial?: SpatialCoords): void {
@@ -689,6 +708,7 @@ class RetroAudio {
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(this.jitter(900), now);
@@ -713,10 +733,15 @@ class RetroAudio {
   playHit(isCrit = false, spatial?: SpatialCoords): void {
     if (!this.canPlay(isCrit ? 'crit' : 'hit', 50)) return;
     if (isCrit) {
-      this.beepAt(this.jitter(520), 0.08, 'sawtooth', 0.07, 780, 0, spatial);
-      this.beepAt(this.jitter(880), 0.09, 'square', 0.06, 620, 0.045, spatial);
+      // Snappy OSMS critical strike: crisp impact crack + bright harmonic bell pop
+      this.noiseBurstAt(0.048, 'bandpass', 2200, 1.5, 0.052, 0, spatial, 820);
+      this.beepAt(this.jitter(190, 0.04), 0.07, 'triangle', 0.068, 92, 0, spatial);
+      this.beepAt(this.jitter(587.3, 0.04), 0.075, 'sawtooth', 0.055, 880, 0.005, spatial);
+      this.beepAt(this.jitter(1174.7, 0.03), 0.11, 'sine', 0.046, 1568, 0.032, spatial);
     } else {
-      this.beepAt(this.jitter(260), 0.06, 'triangle', 0.06, 130, 0, spatial);
+      // Crisp percussive contact thud + subtle woody/leather slap
+      this.noiseBurstAt(0.032, 'bandpass', 1450, 1.4, 0.036, 0, spatial, 520);
+      this.beepAt(this.jitter(245, 0.05), 0.058, 'triangle', 0.062, 118, 0, spatial);
     }
   }
 
@@ -733,6 +758,7 @@ class RetroAudio {
     // Quick air-cut fist whoosh
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.Q.setValueAtTime(1.6, now);
@@ -760,18 +786,30 @@ class RetroAudio {
 
   playSpell(spatial?: SpatialCoords): void {
     if (!this.canPlay('spell', 50)) return;
-    this.beepAt(this.jitter(420), 0.14, 'sine', 0.07, 860, 0, spatial);
+    // Shimmering arcane sweep + airy crystalline fifth sparkle
+    const root = this.jitter(440, 0.04);
+    this.beepAt(root, 0.13, 'sine', 0.062, root * 1.95, 0, spatial);
+    this.beepAt(root * 1.5, 0.12, 'triangle', 0.036, root * 2.4, 0.028, spatial);
+    this.noiseBurstAt(0.075, 'highpass', 2600, 1.4, 0.024, 0.01, spatial, 4400);
   }
 
   playHeal(spatial?: SpatialCoords): void {
     if (!this.canPlay('heal', 50)) return;
-    this.beepAt(520, 0.1, 'sine', 0.06, 660, 0, spatial);
-    this.beepAt(660, 0.12, 'sine', 0.06, 880, 0.08, spatial);
+    // Warm OSMS Cleric-style ascending crystal chime triad + octave shimmer
+    const root = this.jitter(523.25, 0.025);
+    this.beepAt(root, 0.11, 'sine', 0.054, root * 1.12, 0, spatial);
+    this.beepAt(root * 1.2599, 0.12, 'triangle', 0.048, root * 1.33, 0.055, spatial);
+    this.beepAt(root * 1.4983, 0.17, 'sine', 0.058, root * 1.68, 0.11, spatial);
+    this.beepAt(root * 2.0, 0.21, 'sine', 0.032, undefined, 0.14, spatial);
   }
 
   playLoot(spatial?: SpatialCoords): void {
     if (!this.canPlay('loot', 50)) return;
-    this.beepAt(this.jitter(680), 0.07, 'triangle', 0.06, 980, 0, spatial);
+    // Signature MapleStory-inspired crisp bubbly pickup pop + warm coin/crystal twinkle!
+    const root = this.jitter(659.25, 0.04);
+    this.beepAt(root, 0.058, 'triangle', 0.056, root * 1.48, 0, spatial);
+    this.beepAt(root * 1.5, 0.085, 'sine', 0.046, root * 2.0, 0.038, spatial);
+    this.beepAt(root * 2.25, 0.07, 'sine', 0.022, undefined, 0.062, spatial);
   }
 
   private playFireworkPopAt(
@@ -1195,9 +1233,11 @@ class RetroAudio {
 
   playBagStow(): void {
     if (!this.canPlay('bag_stow', 150)) return;
-    // Soft leather satchel tuck thump + warm cozy stow chime
-    this.beepAt(this.jitter(195), 0.07, 'triangle', 0.055, 130, 0);
-    this.beepAt(this.jitter(440), 0.06, 'sine', 0.04, 587, 0.075);
+    // Soft leather satchel rustle + cozy tuck thump + warm stow chime
+    this.noiseBurstAt(0.052, 'lowpass', 1100, 0.9, 0.022, 0, undefined, 540);
+    this.beepAt(this.jitter(195), 0.07, 'triangle', 0.054, 130, 0.008);
+    this.beepAt(this.jitter(440), 0.065, 'sine', 0.04, 587.3, 0.072);
+    this.beepAt(this.jitter(880), 0.07, 'sine', 0.018, undefined, 0.088);
   }
 
   playNetThrow(): void {
@@ -1207,6 +1247,7 @@ class RetroAudio {
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1400, now);
@@ -1258,10 +1299,11 @@ class RetroAudio {
     const step = this.gatherStrikeCycle++ & 3;
     const basePitch = (isCrit ? 226 : 162) * [0.95, 1.03, 0.99, 1.07][step];
     this.beepAt(this.jitter(basePitch, 0.035), 0.068, 'triangle', 0.072, basePitch * 0.48, 0, spatial);
-    this.noiseBurstAt(0.032, 'bandpass', 1150 + step * 190, 1.6, 0.036, 0, spatial, 520);
+    this.noiseBurstAt(0.034, 'bandpass', 1180 + step * 190, 1.65, 0.038, 0, spatial, 520);
     if (isCrit) {
-      this.beepAt(this.jitter(659.3, 0.03), 0.075, 'triangle', 0.056, 880, 0.03, spatial);
-      this.beepAt(this.jitter(1318.5, 0.03), 0.09, 'sine', 0.036, 1760, 0.055, spatial);
+      this.noiseBurstAt(0.042, 'highpass', 2600, 1.5, 0.032, 0.014, spatial, 4200);
+      this.beepAt(this.jitter(659.3, 0.03), 0.075, 'triangle', 0.054, 880, 0.028, spatial);
+      this.beepAt(this.jitter(1318.5, 0.03), 0.095, 'sine', 0.038, 1760, 0.052, spatial);
     }
   }
 
@@ -1534,26 +1576,37 @@ class RetroAudio {
 
   playMountToggle(mounting: boolean): void {
     if (mounting) {
-      this.beepAt(293.7, 0.07, 'triangle', 0.06, 392, 0);
-      this.beepAt(440, 0.09, 'triangle', 0.065, 587.3, 0.065);
-      this.beepAt(587.3, 0.14, 'sine', 0.06, undefined, 0.135);
+      // Soft saddle leather whoosh + bright adventurous horn/harp flourish
+      this.noiseBurstAt(0.08, 'bandpass', 720, 1.0, 0.026, 0, undefined, 1400);
+      this.beepAt(293.7, 0.075, 'triangle', 0.056, 392, 0);
+      this.beepAt(440, 0.095, 'triangle', 0.06, 587.3, 0.062);
+      this.beepAt(587.3, 0.16, 'sine', 0.058, undefined, 0.13);
+      this.beepAt(1174.7, 0.18, 'sine', 0.026, undefined, 0.145);
     } else {
-      this.beepAt(440, 0.08, 'triangle', 0.055, 293.7, 0);
-      this.beepAt(261.6, 0.1, 'triangle', 0.045, 196, 0.065);
+      this.noiseBurstAt(0.065, 'lowpass', 950, 0.9, 0.022, 0, undefined, 420);
+      this.beepAt(440, 0.08, 'triangle', 0.052, 293.7, 0);
+      this.beepAt(261.6, 0.1, 'triangle', 0.044, 196, 0.065);
     }
   }
 
   playEmotePop(): void {
-    this.beepAt(587.3, 0.055, 'sine', 0.045, 880);
+    // Cozy OSMS bubble-pop + airy crystalline overtone
+    const root = this.jitter(587.33, 0.035);
+    this.beepAt(root, 0.052, 'sine', 0.044, root * 1.48, 0);
+    this.beepAt(root * 1.5, 0.068, 'triangle', 0.026, root * 2.0, 0.032);
   }
 
   playZoneTransition(): void {
-    this.beepAt(392, 0.14, 'sine', 0.028, 523.3);
+    // Route zone portals straight through Lutik's studio MuseScore Concert Harp + Celesta portal chime (zero BGM ducking)
+    this.playPortalChime();
   }
 
   playDialogueBlip(pitch = 480): void {
     if (!this.canPlay('dialogue_blip', 45)) return;
-    this.beepAt(this.jitter(pitch, 0.03), 0.042, 'triangle', 0.045, pitch * 1.18, 0);
+    // Warm storybook woody syllable + delicate octave marimba overtone
+    const base = this.jitter(pitch, 0.03);
+    this.beepAt(base, 0.042, 'triangle', 0.042, base * 1.15, 0);
+    this.beepAt(base * 2.0, 0.026, 'sine', 0.014, base * 2.18, 0.004);
   }
 
   playThunderCrack(heavy = false): void {
@@ -1612,11 +1665,14 @@ class RetroAudio {
 
   playAnvilClang(spatial?: SpatialCoords): void {
     if (!this.canPlay('anvil', 80)) return;
+    // 4-step studio smithy hammer strike: crisp iron transient + resonant dual-octave bell ring
     const step = this.anvilStrikeCycle++ & 3;
     const mult = [0.97, 1.04, 0.99, 1.06][step];
-    this.beepAt(this.jitter(1240 * mult, 0.03), 0.095, 'triangle', 0.072, 980 * mult, 0, spatial);
-    this.beepAt(this.jitter(2480 * mult, 0.03), 0.145, 'sine', 0.05, 1820 * mult, 0.014, spatial);
-    this.beepAt(this.jitter(620 * mult, 0.03), 0.082, 'square', 0.04, 420 * mult, 0.01, spatial);
+    this.noiseBurstAt(0.028, 'highpass', 3600, 1.8, 0.032, 0, spatial, 1800);
+    this.beepAt(this.jitter(1240 * mult, 0.03), 0.095, 'triangle', 0.07, 980 * mult, 0, spatial);
+    this.beepAt(this.jitter(2480 * mult, 0.03), 0.155, 'sine', 0.048, 1860 * mult, 0.012, spatial);
+    this.beepAt(this.jitter(3720 * mult, 0.02), 0.17, 'sine', 0.02, 2980 * mult, 0.016, spatial);
+    this.beepAt(this.jitter(620 * mult, 0.03), 0.082, 'square', 0.036, 420 * mult, 0.008, spatial);
   }
 
   /** Metallic raw-ore shovel clatter + dark coal rumble into blast furnace! */

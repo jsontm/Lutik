@@ -2,14 +2,14 @@
  * Hybrid Studio Orchestral & Procedural OST Coordinator for Lutik.
  *
  * Combines:
- * 1. Streamed pre-rendered Studio Orchestral stems (`./music/<trackId>.mp3` via FluidR3_GM)
- *    with 3-track LRU caching, phase-locked seamless upgrade, and zero-click one-shot
- *    (`loop = false`) overlap looping routed through Lutik's cozy indoor acoustic filter.
+ * 1. Streamed pre-rendered Studio Orchestral stems (`./music/<trackId>.mp3` via MuseScore_General_Full.sf3)
+ *    with 5-track LRU caching, adjacent zone preloading, phase-locked seamless upgrade, and
+ *    zero-click one-shot (`loop = false`) overlap looping routed through Lutik's indoor acoustic filter.
  * 2. Instant physical-modeling & Fourier `PeriodicWave` procedural synthesis fallback
  *    (`OrchestralSynth`) while stems stream, when offline, or when Live Synth mode is chosen.
- * 3. Beat-synchronized Dynamic Combat & Boss Intensity Layer (`musicCombatLayer.ts`) that
- *    smoothly swells rhythmic pizzicato, pitched timpani, concert snare, cymbals, and
- *    French horn war-calls in exact key and tempo during combat and boss encounters.
+ * 3. Beat-synchronized Studio-Sampled Dynamic Combat & Boss Intensity Layer (`musicCombatLayer.ts`
+ *    + `musicCombatKit.ts`) that smoothly swells studio-sampled pizzicato, pitched timpani, concert
+ *    snare, cymbals, and French horn war-calls in exact key and tempo during combat and boss encounters.
  */
 
 import { isBuildingInteriorZone } from '@lutik/shared';
@@ -22,6 +22,7 @@ import {
   unlockSharedAudioContext,
   type MusicDuckOptions
 } from './audioContext.js';
+import { COMBAT_KIT_MANIFEST, StudioCombatKit } from './musicCombatKit.js';
 import { scheduleCombatIntensityWindow } from './musicCombatLayer.js';
 import { MUSIC_STEM_MANIFEST, type MusicStemEntry } from './musicStemManifest.js';
 import {
@@ -35,7 +36,7 @@ import {
 import { TRACKS } from './musicTracks.js';
 
 export type { MusicTrackId, MusicTrackMeta, TrackComposition, MusicStemEntry };
-export { TRACKS, MUSIC_STEM_MANIFEST };
+export { TRACKS, MUSIC_STEM_MANIFEST, COMBAT_KIT_MANIFEST };
 
 export type MusicQualityMode = 'studio' | 'synth';
 export type MusicRenderSource = 'studio' | 'synth';
@@ -56,14 +57,18 @@ const ADJACENT_PRELOAD_DELAY_MS = 900;
 const ADJACENT_TRACK_HINTS: Partial<Record<MusicTrackId, MusicTrackId[]>> = {
   lobby: ['starfall_dawn', 'valenhold'],
   starfall_dawn: ['valenhold'],
-  valenhold: ['meadows', 'tavern', 'atelier'],
-  meadows: ['valenhold', 'whisperwood', 'ironpeak'],
-  mirrorlake: ['meadows', 'starlight_cove'],
+  valenhold: ['meadows', 'tavern', 'atelier', 'guild_sanctuary'],
+  guild_sanctuary: ['valenhold', 'tavern', 'ashwatch_camp'],
+  meadows: ['valenhold', 'sunbrook_village', 'whisperwood', 'ironpeak'],
+  sunbrook_village: ['meadows', 'mirrorlake', 'whisperwood'],
+  mirrorlake: ['meadows', 'sunbrook_village', 'starlight_cove'],
   starlight_cove: ['mirrorlake', 'valenhold'],
-  whisperwood: ['meadows', 'briarwood'],
-  briarwood: ['whisperwood', 'frontier_bastion'],
-  frontier_bastion: ['briarwood', 'sunken_sanctum', 'warfront'],
-  sunken_sanctum: ['frontier_bastion', 'ruins'],
+  whisperwood: ['meadows', 'highland_watch', 'briarwood'],
+  highland_watch: ['whisperwood', 'briarwood', 'frontier_bastion'],
+  briarwood: ['whisperwood', 'highland_watch', 'frontier_bastion'],
+  frontier_bastion: ['briarwood', 'highland_watch', 'sunken_sanctum', 'bonechill_barrows', 'warfront'],
+  sunken_sanctum: ['frontier_bastion', 'bonechill_barrows', 'ruins'],
+  bonechill_barrows: ['sunken_sanctum', 'frontier_bastion', 'ruins'],
   ruins: ['ashwatch_camp', 'cinder_springs', 'sunken_sanctum'],
   ashwatch_camp: ['ruins', 'foundry_viaduct', 'tavern'],
   cinder_springs: ['ruins', 'foundry_viaduct'],
@@ -114,10 +119,12 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'frontier_outpost' || z.startsWith('frontier_outpost_')) {
     return 'frontier_bastion';
   }
+  if (z.startsWith('guild_hall_') || z === 'guild_sanctuary') {
+    return 'guild_sanctuary';
+  }
   if (
     z === 'valenhold' ||
     z.startsWith('valenhold_') ||
-    z.startsWith('guild_hall_') ||
     z.includes('town') ||
     z.includes('haven')
   ) {
@@ -154,13 +161,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'meadows_quarry' || z.includes('quarry')) {
     return 'ironpeak';
   }
-  if (
-    z === 'meadows' ||
-    z === 'sunbrook_crossing' ||
-    z.includes('meadow') ||
-    z.includes('plain') ||
-    z.includes('sunbrook')
-  ) {
+  if (z === 'sunbrook_crossing' || z.includes('sunbrook')) {
+    return 'sunbrook_village';
+  }
+  if (z === 'meadows' || z.includes('meadow') || z.includes('plain')) {
     return 'meadows';
   }
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) {
@@ -176,14 +180,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'starlight_cove';
   }
-  if (
-    z === 'whisperwood' ||
-    z === 'highland_watch' ||
-    z.includes('wood') ||
-    z.includes('forest') ||
-    z.includes('grove') ||
-    z.includes('highland')
-  ) {
+  if (z === 'highland_watch' || z.includes('highland')) {
+    return 'highland_watch';
+  }
+  if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) {
     return 'whisperwood';
   }
   if (
@@ -240,7 +240,8 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'lair_spider_hollow' || z === 'lair_blight_burrow' || z === 'lair_goblin_war_tunnel') return 'briarwood';
   if (z === 'lair_bone_reliquary') return 'sunken_sanctum';
   if (z.startsWith('lair_')) return 'dungeon';
-  if (z === 'sunken_catacombs' || z === 'bonechill_barrows' || z.includes('sunken') || z.includes('barrow')) return 'sunken_sanctum';
+  if (z === 'bonechill_barrows' || z.includes('barrow')) return 'bonechill_barrows';
+  if (z === 'sunken_catacombs' || z.includes('sunken')) return 'sunken_sanctum';
   if (z.startsWith('rift') || z.includes('rift')) return 'rift';
   if (
     z.startsWith('pq') ||
@@ -328,6 +329,8 @@ class ZoneMusicEngine {
   private stemCache = new Map<MusicTrackId, AudioBuffer>();
   private stemFetches = new Map<MusicTrackId, Promise<AudioBuffer | null>>();
   private failedStems = new Set<MusicTrackId>();
+  /** Compact 7-sample studio orchestral combat one-shot bank (~79 KB total, lazy-loaded on combat) */
+  private combatKit = new StudioCombatKit();
 
   private schedulerTimer: number | null = null;
   private preloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -456,6 +459,10 @@ class ZoneMusicEngine {
     }
     if (next === 'studio') {
       this.failedStems.clear();
+      this.combatKit.resetFailures();
+      if (this.ctx && this.getEffectiveCombatIntensity() > 0.05) {
+        this.combatKit.preload(this.ctx);
+      }
     }
     if (this.isPlaying) {
       this.crossfadeTo(this.currentTrackId);
@@ -483,6 +490,9 @@ class ZoneMusicEngine {
     if (next && !this.dynamicCombatEnabled) {
       this.setDynamicCombatEnabled(true);
     }
+    if (next && this.ctx && this.qualityMode === 'studio') {
+      this.combatKit.preload(this.ctx);
+    }
     this.applyCombatGainRamp(next ? 0.6 : 1.0);
   }
 
@@ -496,6 +506,10 @@ class ZoneMusicEngine {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 0));
     this.rawCombatIntensity = clamped;
     const nowMs = Date.now();
+
+    if (clamped > 0.05 && this.ctx && this.qualityMode === 'studio') {
+      this.combatKit.preload(this.ctx);
+    }
 
     if (clamped >= this.activeCombatIntensity) {
       const prev = this.activeCombatIntensity;
@@ -597,6 +611,7 @@ class ZoneMusicEngine {
     dynamicCombatEnabled: boolean;
     combatIntensity: number;
     cachedStems: number;
+    combatKitLoaded: number;
     isDucked: boolean;
     duckGain: number;
   } {
@@ -612,7 +627,7 @@ class ZoneMusicEngine {
       worldBossEncounter: this.worldBossEncounterActive,
       ctxState: this.ctx?.state ?? 'uninitialized',
       currentTime: this.ctx ? Number(this.ctx.currentTime.toFixed(3)) : 0,
-      engineVersion: 'studio-orchestral-v4',
+      engineVersion: 'studio-orchestral-v5',
       activeVoices: this.synth?.getActiveVoiceCount() ?? 0,
       physicalSampling: this.synth?.isPhysicalSamplingActive() ?? false,
       qualityMode: this.qualityMode,
@@ -620,6 +635,7 @@ class ZoneMusicEngine {
       dynamicCombatEnabled: this.dynamicCombatEnabled,
       combatIntensity: Number(this.getEffectiveCombatIntensity().toFixed(2)),
       cachedStems: this.stemCache.size,
+      combatKitLoaded: this.combatKit.getLoadedCount(this.ctx),
       isDucked,
       duckGain: Number((this.master?.duckGain.gain.value ?? 1).toFixed(3))
     };
@@ -718,6 +734,7 @@ class ZoneMusicEngine {
     if (
       nextId === 'lobby' ||
       nextId === 'valenhold' ||
+      nextId === 'guild_sanctuary' ||
       nextId === 'frontier_bastion' ||
       nextId === 'ashwatch_camp' ||
       nextId === 'tavern' ||
@@ -731,10 +748,13 @@ class ZoneMusicEngine {
     }
     const changed = nextId !== this.currentTrackId;
     this.currentTrackId = nextId;
-    // Dedicated indoor themes (tavern, arcane library, craft atelier) stay crisp & clear
-    // instead of low-pass muffled behind walls; bank/guild interiors still warm-muffle Valenhold
+    // Dedicated indoor themes (tavern, arcane library, craft atelier, guild sanctuary) stay
+    // crisp & clear instead of low-pass muffled behind walls; bank interiors still warm-muffle Valenhold
     const inferredInterior =
-      nextId === 'tavern' || nextId === 'library' || nextId === 'atelier'
+      nextId === 'tavern' ||
+      nextId === 'library' ||
+      nextId === 'atelier' ||
+      nextId === 'guild_sanctuary'
         ? false
         : typeof isInterior === 'boolean'
           ? isInterior
@@ -1340,8 +1360,11 @@ class ZoneMusicEngine {
         }
       }
 
-      // Layer beat-synchronized Dynamic Combat & Boss Intensity Stem whenever combat is active
+      // Layer beat-synchronized Studio-Sampled Dynamic Combat & Boss Intensity Stem whenever combat is active
       if (combatIntensity > 0.05) {
+        if (this.qualityMode === 'studio' && this.combatKit.getLoadedCount(ctx) === 0) {
+          this.combatKit.preload(ctx);
+        }
         scheduleCombatIntensityWindow(
           synth,
           session.combatBus,
@@ -1351,7 +1374,8 @@ class ZoneMusicEngine {
           this.nextLoopStartTime,
           secPerBeat,
           now,
-          combatIntensity
+          combatIntensity,
+          this.qualityMode === 'studio' ? { ctx, kit: this.combatKit } : undefined
         );
       }
 

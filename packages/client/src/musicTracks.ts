@@ -46,6 +46,12 @@ import {
   buildOsmsCinderSpringsTrack,
   buildOsmsFoundryViaductTrack
 } from './musicTracksOsmsEra3.js';
+import {
+  buildOsmsBonechillBarrowsTrack,
+  buildOsmsGuildSanctuaryTrack,
+  buildOsmsHighlandWatchTrack,
+  buildOsmsSunbrookVillageTrack
+} from './musicTracksOsmsExtra.js';
 
 export const TRACKS: Record<MusicTrackId, TrackComposition> = {
   lobby: buildOsmsLobbyTrack(),
@@ -75,5 +81,9 @@ export const TRACKS: Record<MusicTrackId, TrackComposition> = {
   ashwatch_camp: buildOsmsAshwatchCampTrack(),
   cinder_springs: buildOsmsCinderSpringsTrack(),
   foundry_viaduct: buildOsmsFoundryViaductTrack(),
-  ashen_raid: buildOsmsAshenRaidTrack()
+  ashen_raid: buildOsmsAshenRaidTrack(),
+  sunbrook_village: buildOsmsSunbrookVillageTrack(),
+  highland_watch: buildOsmsHighlandWatchTrack(),
+  bonechill_barrows: buildOsmsBonechillBarrowsTrack(),
+  guild_sanctuary: buildOsmsGuildSanctuaryTrack()
 };
