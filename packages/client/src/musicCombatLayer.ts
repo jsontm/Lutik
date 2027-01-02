@@ -7,6 +7,7 @@
  * streamed Studio Orchestral stems and the live procedural synthesizer.
  */
 
+import type { StudioCombatKit } from './musicCombatKit.js';
 import type { OrchestralSynth, TrackBus, TrackComposition } from './musicSynth.js';
 
 export interface BarHarmony {
@@ -91,6 +92,8 @@ const HEAVY_BOSS_TRACK_IDS = new Set(['world_boss', 'ashen_raid', 'warfront', 't
  * Schedules synchronized adaptive combat & boss intensity stem events within
  * `[windowStartBeat, windowEndBeat)` onto the dedicated `combatBus`.
  *
+ * - Prefers real `MuseScore_General_Full.sf3` studio one-shots via `studioKit` when active,
+ *   falling back transparently to live `OrchestralSynth` when offline or in Live Synth mode.
  * - Protects each track's iconic one-time 4-bar opening intro (`beat < introBeats`) so intros
  *   enter cleanly without percussive clutter.
  * - On high-energy boss/raid anthems (`world_boss`, `ashen_raid`, `warfront`, `trial_arena`),
@@ -108,7 +111,8 @@ export function scheduleCombatIntensityWindow(
   loopStartTime: number,
   secPerBeat: number,
   now: number,
-  intensity: number
+  intensity: number,
+  studioKitOpts?: { ctx: AudioContext; kit: StudioCombatKit }
 ): void {
   if (intensity <= 0.05) return;
 
@@ -129,6 +133,74 @@ export function scheduleCombatIntensityWindow(
   const scheduleAt = (beat: number): number | null => {
     if (beat < effectiveStartBeat || beat >= windowEndBeat) return null;
     return Math.max(now + 0.005, loopStartTime + beat * secPerBeat);
+  };
+
+  const triggerPizz = (beat: number, midi: number, vel: number, when: number, durSec: number): void => {
+    if (
+      studioKitOpts?.kit.triggerSample(studioKitOpts.ctx, combatBus, 'pizz_c4', when, vel, {
+        midi,
+        durSec,
+        pan: -0.28
+      })
+    ) {
+      return;
+    }
+    synth.triggerNote(
+      combatBus,
+      { beat, midi, dur: 0.42, vel, inst: 'pizz', articulation: 'staccato' },
+      when,
+      durSec,
+      vel
+    );
+  };
+
+  const triggerHorn = (beat: number, midi: number, durBeats: number, vel: number, when: number): void => {
+    const durSec = durBeats * secPerBeat;
+    if (
+      studioKitOpts?.kit.triggerSample(studioKitOpts.ctx, combatBus, 'horn_c4', when, vel, {
+        midi,
+        durSec,
+        pan: -0.24
+      })
+    ) {
+      return;
+    }
+    synth.triggerNote(combatBus, { beat, midi, dur: durBeats, vel, inst: 'horn' }, when, durSec, vel);
+  };
+
+  const triggerKitPerc = (
+    beat: number,
+    kind: 'timpani' | 'shaker' | 'ride' | 'snare' | 'cymbal',
+    vel: number,
+    when: number,
+    midi?: number
+  ): void => {
+    if (studioKitOpts) {
+      const sampleId =
+        kind === 'timpani'
+          ? 'timpani_e2'
+          : kind === 'snare'
+            ? 'snare_hit'
+            : kind === 'cymbal'
+              ? 'cymbal_crash'
+              : kind === 'ride'
+                ? 'ride_hit'
+                : 'shaker_hit';
+      const pan =
+        kind === 'timpani'
+          ? -0.18
+          : kind === 'snare'
+            ? 0.08
+            : kind === 'ride'
+              ? 0.28
+              : kind === 'cymbal'
+                ? -0.22
+                : -0.3;
+      if (studioKitOpts.kit.triggerSample(studioKitOpts.ctx, combatBus, sampleId, when, vel, { midi, pan })) {
+        return;
+      }
+    }
+    synth.triggerPerc(combatBus, { beat, kind, midi, vel }, when, vel);
   };
 
   for (let bar = startBar; bar <= endBar; bar++) {
@@ -158,19 +230,12 @@ export function scheduleCombatIntensityWindow(
       for (const [offset, midi, baseVel] of ostinatoPattern) {
         const when = scheduleAt(b0 + offset);
         if (when === null) continue;
-        synth.triggerNote(
-          combatBus,
-          {
-            beat: b0 + offset,
-            midi,
-            dur: 0.42,
-            vel: baseVel,
-            inst: 'pizz',
-            articulation: 'staccato'
-          },
+        triggerPizz(
+          b0 + offset,
+          midi,
+          baseVel * Math.min(1, 0.7 + intensity * 0.35),
           when,
-          Math.max(0.08, 0.38 * secPerBeat),
-          baseVel * Math.min(1, 0.7 + intensity * 0.35)
+          Math.max(0.08, 0.38 * secPerBeat)
         );
       }
     }
@@ -184,7 +249,7 @@ export function scheduleCombatIntensityWindow(
     for (const [offset, midi, vel] of timpBeats) {
       const when = scheduleAt(b0 + offset);
       if (when !== null) {
-        synth.triggerPerc(combatBus, { beat: b0 + offset, kind: 'timpani', midi, vel }, when, vel);
+        triggerKitPerc(b0 + offset, 'timpani', vel, when, midi);
       }
     }
 
@@ -194,7 +259,7 @@ export function scheduleCombatIntensityWindow(
       if (when !== null) {
         const percKind = isHeavyBossTrack ? 'ride' : 'shaker';
         const percVel = (isHeavyBossTrack ? 0.11 : 0.16) * headroomScale;
-        synth.triggerPerc(combatBus, { beat: b0 + offset, kind: percKind, vel: percVel }, when, percVel);
+        triggerKitPerc(b0 + offset, percKind, percVel, when);
       }
     }
 
@@ -206,12 +271,7 @@ export function scheduleCombatIntensityWindow(
       for (const offset of [1.0, 3.0]) {
         const when = scheduleAt(b0 + offset);
         if (when !== null) {
-          synth.triggerPerc(
-            combatBus,
-            { beat: b0 + offset, kind: 'snare', vel: 0.28 * bossFactor * headroomScale },
-            when,
-            0.28 * bossFactor * headroomScale
-          );
+          triggerKitPerc(b0 + offset, 'snare', 0.28 * bossFactor * headroomScale, when);
         }
       }
 
@@ -224,12 +284,7 @@ export function scheduleCombatIntensityWindow(
         ] as Array<[number, number]>) {
           const when = scheduleAt(b0 + offset);
           if (when !== null) {
-            synth.triggerPerc(
-              combatBus,
-              { beat: b0 + offset, kind: 'timpani', midi: h.rootMidi, vel: scale * bossFactor * headroomScale },
-              when,
-              scale * bossFactor * headroomScale
-            );
+            triggerKitPerc(b0 + offset, 'timpani', scale * bossFactor * headroomScale, when, h.rootMidi);
           }
         }
       }
@@ -238,12 +293,7 @@ export function scheduleCombatIntensityWindow(
       if (isSectionDownbeat) {
         const when = scheduleAt(b0);
         if (when !== null) {
-          synth.triggerPerc(
-            combatBus,
-            { beat: b0, kind: 'cymbal', vel: 0.28 * bossFactor * headroomScale },
-            when,
-            0.28 * bossFactor * headroomScale
-          );
+          triggerKitPerc(b0, 'cymbal', 0.28 * bossFactor * headroomScale, when);
         }
       }
 
@@ -252,26 +302,12 @@ export function scheduleCombatIntensityWindow(
         const when = scheduleAt(b0);
         if (when !== null) {
           const hornRoot = Math.min(72, Math.max(55, h.rootMidi + 24));
-          const hornVel = 0.30 * bossFactor * headroomScale;
-          synth.triggerNote(
-            combatBus,
-            { beat: b0, midi: hornRoot, dur: 2.4, vel: hornVel, inst: 'horn' },
-            when,
-            2.4 * secPerBeat,
-            hornVel
-          );
+          triggerHorn(b0, hornRoot, 2.4, 0.30 * bossFactor * headroomScale, when);
         }
         const when2 = scheduleAt(b0 + 2.5);
         if (when2 !== null) {
           const hornFifth = Math.min(76, Math.max(58, h.fifthMidi + 24));
-          const hornVel = 0.26 * bossFactor * headroomScale;
-          synth.triggerNote(
-            combatBus,
-            { beat: b0 + 2.5, midi: hornFifth, dur: 1.4, vel: hornVel, inst: 'horn' },
-            when2,
-            1.4 * secPerBeat,
-            hornVel
-          );
+          triggerHorn(b0 + 2.5, hornFifth, 1.4, 0.26 * bossFactor * headroomScale, when2);
         }
       }
     }

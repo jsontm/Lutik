@@ -42,7 +42,11 @@ export type MusicTrackId =
   | 'ashwatch_camp'
   | 'cinder_springs'
   | 'foundry_viaduct'
-  | 'ashen_raid';
+  | 'ashen_raid'
+  | 'sunbrook_village'
+  | 'highland_watch'
+  | 'bonechill_barrows'
+  | 'guild_sanctuary';
 
 export type AcousticSpaceKind = 'cozy' | 'hall' | 'cathedral';
 

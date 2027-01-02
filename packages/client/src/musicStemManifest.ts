@@ -49,5 +49,9 @@ export const MUSIC_STEM_MANIFEST: Record<MusicTrackId, MusicStemEntry> = {
   ashwatch_camp: { url: './music/ashwatch_camp.mp3', introDurationSec: 9.230769, loopDurationSec: 64.615385, overlapTailSec: 1.4, bpm: 104, introBeats: 16, loopBeats: 128, bytes: 1205020 },
   cinder_springs: { url: './music/cinder_springs.mp3', introDurationSec: 9.795918, loopDurationSec: 68.571429, overlapTailSec: 1.4, bpm: 98, introBeats: 16, loopBeats: 128, bytes: 1277327 },
   foundry_viaduct: { url: './music/foundry_viaduct.mp3', introDurationSec: 8, loopDurationSec: 56, overlapTailSec: 1.4, bpm: 120, introBeats: 16, loopBeats: 128, bytes: 1047449 },
-  ashen_raid: { url: './music/ashen_raid.mp3', introDurationSec: 7.164179, loopDurationSec: 57.313433, overlapTailSec: 1.4, bpm: 134, introBeats: 16, loopBeats: 144, bytes: 1054973 }
+  ashen_raid: { url: './music/ashen_raid.mp3', introDurationSec: 7.164179, loopDurationSec: 57.313433, overlapTailSec: 1.4, bpm: 134, introBeats: 16, loopBeats: 144, bytes: 1054973 },
+  sunbrook_village: { url: './music/sunbrook_village.mp3', introDurationSec: 8.571429, loopDurationSec: 60, overlapTailSec: 1.4, bpm: 112, introBeats: 16, loopBeats: 128, bytes: 1120592 },
+  highland_watch: { url: './music/highland_watch.mp3', introDurationSec: 8.275862, loopDurationSec: 57.931034, overlapTailSec: 1.4, bpm: 116, introBeats: 16, loopBeats: 128, bytes: 1082976 },
+  bonechill_barrows: { url: './music/bonechill_barrows.mp3', introDurationSec: 10, loopDurationSec: 70, overlapTailSec: 1.4, bpm: 96, introBeats: 16, loopBeats: 128, bytes: 1303658 },
+  guild_sanctuary: { url: './music/guild_sanctuary.mp3', introDurationSec: 8.888889, loopDurationSec: 62.222222, overlapTailSec: 1.4, bpm: 108, introBeats: 16, loopBeats: 128, bytes: 1161134 }
 };
