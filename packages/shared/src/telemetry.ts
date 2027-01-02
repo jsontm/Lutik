@@ -15,6 +15,7 @@ export type TelemetryEventName =
   | 'level_milestone'
   | 'first_job_unlocked'
   | 'second_job_unlocked'
+  | 'third_job_awakened'
   | 'pq_started'
   | 'pq_completed'
   | 'quest_completed'
@@ -69,6 +70,7 @@ export interface TelemetrySummary {
     reachedLv20: number;
     firstJobUnlocked: number;
     secondJobUnlocked: number;
+    thirdJobAwakened?: number;
   };
   engagement: {
     sessionsStarted: number;
@@ -167,6 +169,7 @@ export function computeTelemetrySummary(
   const lv20Chars = new Set<string>();
   const firstJobChars = new Set<string>();
   const secondJobChars = new Set<string>();
+  const thirdJobChars = new Set<string>();
 
   let sessionDurationSum = 0;
   let sessionDurationCount = 0;
@@ -177,6 +180,7 @@ export function computeTelemetrySummary(
     if (ev.event === 'starfall_skipped') starfallSkipChars.add(cid);
     if (ev.event === 'first_job_unlocked') firstJobChars.add(cid);
     if (ev.event === 'second_job_unlocked') secondJobChars.add(cid);
+    if (ev.event === 'third_job_awakened') thirdJobChars.add(cid);
     if (ev.event === 'level_milestone') {
       const reached = typeof ev.meta?.milestone === 'number' ? ev.meta.milestone : (ev.level ?? 0);
       if (reached >= 5) lv5Chars.add(cid);
@@ -221,7 +225,8 @@ export function computeTelemetrySummary(
       reachedLv10: lv10Chars.size,
       reachedLv20: lv20Chars.size,
       firstJobUnlocked: firstJobChars.size,
-      secondJobUnlocked: secondJobChars.size
+      secondJobUnlocked: secondJobChars.size,
+      thirdJobAwakened: thirdJobChars.size
     },
     engagement: {
       sessionsStarted: countsByEvent.session_start ?? 0,

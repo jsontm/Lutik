@@ -80,6 +80,13 @@ export const PLAYER_TITLES: PlayerTitleDef[] = [
     isUnlocked: (p) => getPlayerJobTier(p) >= 2
   },
   {
+    id: 'starloom_awakened',
+    label: 'Starloom Awakened',
+    badgeColor: '#fef08a',
+    unlockHint: 'Complete your Lv.70 3rd Job Awakening',
+    isUnlocked: (p) => getPlayerJobTier(p) >= 3
+  },
+  {
     id: 'loremaster',
     label: 'Loremaster',
     badgeColor: '#a78bfa',

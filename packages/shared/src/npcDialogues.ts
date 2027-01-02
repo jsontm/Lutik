@@ -8571,6 +8571,374 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
         }
       ]
     }
+  ],
+
+  // === Lv.70 3rd Job Awakening Quests (6 Subclass Ascensions) ===
+  'accept:quest_3rd_job_paladin': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The Starloom Monolith beneath the Sunscorched Dunes is answering your Paladin oath, {playerName}! Consult Sir Gareth in Valenhold, enter the solo Mirror Sanctum to vanquish your Starloom Templar Phantom, then return to me to seal your Lv.70 3rd Job Awakening.",
+      replies: [
+        {
+          id: 'q3_pld_acc_1',
+          label: "I'm ready to face my Starloom Templar Phantom!",
+          playerLine: "I'll speak with Sir Gareth and prove my shield inside the Mirror Sanctum.",
+          npcReaction: "Stand steady against Solar Hammerfall—Sanctuary Dome and Unbreakable Bulwark await!"
+        },
+        {
+          id: 'q3_pld_acc_2',
+          label: "What powers come with Starloom Templar?",
+          playerLine: "What changes once I awaken beyond Paladin?",
+          npcReaction: "You gain Solar Hammerfall, an 8-player Sanctuary Dome, the Unbreakable Bulwark keystone, and +5 bonus Ability Points!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_3rd_job_berserker': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "The desert sands tremble with your Berserker fury, {playerName}! Meet Sir Gareth in Valenhold to attune the Starloom Mirror, crush your Crimson Warlord Phantom in solo combat, then return to me for the Rite of Awakening.",
+      replies: [
+        {
+          id: 'q3_bsk_acc_1',
+          label: "Point me to the Mirror Trial—I'll break the Phantom!",
+          playerLine: "No shadow copy matches real steel. I'll consult Sir Gareth right away!",
+          npcReaction: "Watch its Sunder Earth shockwave, then claim Avatar of Fury and Blood-Forged Momentum!"
+        },
+        {
+          id: 'q3_bsk_acc_2',
+          label: "What does Crimson Warlord unlock?",
+          playerLine: "How does Crimson Warlord elevate my Berserker kit?",
+          npcReaction: "Sunder Earth shatters raid armor, Avatar of Fury grants lifesteal and Unstoppable haste, plus +5 bonus Ability Points!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_3rd_job_pyromancer': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Even the desert sun bends toward your Pyromancer flame, {playerName}! Consult Archmage Selene in Valenhold, overcome the Solar Archmage Phantom inside your solo Mirror Trial, and return to me to awaken your Lv.70 3rd Job.",
+      replies: [
+        {
+          id: 'q3_pyro_acc_1',
+          label: "I'll attune with Archmage Selene and face the Sunfire Phantom!",
+          playerLine: "Let's test whose solar flame burns brighter inside the Mirror Sanctum.",
+          npcReaction: "Time your dodge around its Supernova Pillar—Solar Singularity and Thermal Cascade will be yours!"
+        },
+        {
+          id: 'q3_pyro_acc_2',
+          label: "What spells define the Solar Archmage?",
+          playerLine: "Tell me what Solar Archmage brings to 8-player raids.",
+          npcReaction: "Supernova Pillar detonates Burns, Solar Singularity pulls adds with +12% Magic Vulnerability, and every 3rd Fire spell drops an ember pool!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_3rd_job_cryomancer': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Frost crystals form around your boots even on scorching dunes, {playerName}! Speak with Archmage Selene in Valenhold, conquer the Glacial Archmage Phantom inside the solo Mirror Trial, then return here to ascend.",
+      replies: [
+        {
+          id: 'q3_cryo_acc_1',
+          label: "I'll see Archmage Selene and shatter the Glacial Phantom!",
+          playerLine: "No desert heat—and no mirror phantom—can thaw my Cryomancer focus.",
+          npcReaction: "Keep moving when it channels Rime Tempest, and Absolute Zero Lance will answer your call!"
+        },
+        {
+          id: 'q3_cryo_acc_2',
+          label: "What powers unlock as Glacial Archmage?",
+          playerLine: "How does Glacial Archmage strengthen my group utility?",
+          npcReaction: "Absolute Zero Lance pierces Chilled foes for +40% damage, Rime Tempest boosts 8-player Crit Damage, and Shatter Resonance restores MP!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_3rd_job_sniper': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Your Marksman eye pierces every heat shimmer across the dunes, {playerName}! Consult Huntmaster Cael in Valenhold, outshoot your Starlight Marksman Phantom inside the solo Mirror Sanctum, and return to me to awaken.",
+      replies: [
+        {
+          id: 'q3_snp_acc_1',
+          label: "I'll meet Huntmaster Cael and take the duel!",
+          playerLine: "One true shot decides a sniper duel—I'm heading to Valenhold now.",
+          npcReaction: "Sidestep its Piercing Starbolt line, and True-Sight Volley will belong to you!"
+        },
+        {
+          id: 'q3_snp_acc_2',
+          label: "What does Starlight Marksman bring to raids?",
+          playerLine: "What new abilities unlock at 3rd Job?",
+          npcReaction: "True-Sight Volley paints an 8-player Raid Mark (+10% Crit, +15% Weak-Point DMG), Piercing Starbolt guarantees Crits on marked targets, plus Ballistic Cadence!"
+        }
+      ]
+    }
+  ],
+  'accept:quest_3rd_job_warden': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Desert wind and twilight shadow answer your Warden stride, {playerName}! Meet Huntmaster Cael in Valenhold to open the Starloom Mirror, best your Eclipse Pathfinder Phantom in single combat, then return to me to claim your 3rd Job.",
+      replies: [
+        {
+          id: 'q3_wrd_acc_1',
+          label: "Let's test my agility against the Eclipse Pathfinder Phantom!",
+          playerLine: "I'll consult Huntmaster Cael and bring back the Mirror Seal.",
+          npcReaction: "Stay nimble against its Blightstorm Arrows—Gale Banner and Shadow-Step Reflex await!"
+        },
+        {
+          id: 'q3_wrd_acc_2',
+          label: "What defines the Eclipse Pathfinder?",
+          playerLine: "What does 3rd Job Awakening add to Shadow Warden?",
+          npcReaction: "Blightstorm Arrows spreads poison across packs, Gale Banner grants 8-player haste and dash CDR, and Shadow-Step Reflex fires twin bolts on every dodge!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_paladin:attune_gareth_templar': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sir Gareth! Nomad Sage Zahra sent me to attune my Paladin oath to the Starloom Monolith."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Your shield has weathered every battle from Starfall Isle to the Sunscorched Dunes, {playerName}! Take this Starloom Mirror Crest—enter the Mirror Sanctum Trial and best your Starloom Templar Phantom!",
+      replies: [
+        {
+          id: 'q3_pld_st1_1',
+          label: "Entering the Starloom Mirror Trial!",
+          playerLine: "I won't flinch before my own shadow, Sir Gareth.",
+          npcReaction: "Block its Hammerfall and strike back with sacred steel!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_paladin:rite_zahra_templar': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Starloom Templar Phantom yielded inside the Mirror Sanctum, Sage Zahra!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Rise, {playerName}, Starloom Templar! Solar Hammerfall, your 8-player Sanctuary Dome, Unbreakable Bulwark, and +5 bonus Ability Points are yours!",
+      replies: [
+        {
+          id: 'q3_pld_fin_1',
+          label: "Ascend as Starloom Templar!",
+          playerLine: "I'll carry this radiance into every raid ahead!",
+          npcReaction: "May the golden shield never falter!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_berserker:attune_gareth_warlord': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Sir Gareth! Zahra bade me attune my Berserker steel for the Crimson Warlord Mirror Trial."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Few knights survive the fury you've tamed, {playerName}. Here is your Starloom Mirror Crest—step into the Mirror Sanctum and shatter the Crimson Warlord Phantom!",
+      replies: [
+        {
+          id: 'q3_bsk_st1_1',
+          label: "Time to duel the Crimson Warlord Phantom!",
+          playerLine: "I'll cleave straight through that phantom!",
+          npcReaction: "Keep your guard up when it sunders the stone!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_berserker:rite_zahra_warlord': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Crimson Warlord Phantom is broken, Sage Zahra—I hold the Mirror Seal!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Stand tall, {playerName}, Crimson Warlord! Sunder Earth, Avatar of Fury, Blood-Forged Momentum, and +5 bonus Ability Points awaken within you!",
+      replies: [
+        {
+          id: 'q3_bsk_fin_1',
+          label: "Ascend as Crimson Warlord!",
+          playerLine: "Let the desert and every raid boss hear our war-cry!",
+          npcReaction: "Unstoppable and unbroken—ride on, Warlord!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_pyromancer:attune_selene_fire': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archmage Selene! Nomad Sage Zahra sent me to attune my Pyromancer flame for the Mirror Sanctum."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Your control over solar fire is breathtaking, {playerName}. Accept this Starloom Mirror Crest—enter your solo Mirror Trial and outburn the Solar Archmage Phantom!",
+      replies: [
+        {
+          id: 'q3_pyro_st1_1',
+          label: "Ready to face the Solar Archmage Phantom!",
+          playerLine: "I'll meet fire with brighter fire inside the Sanctum.",
+          npcReaction: "Blink clear of its Supernova Pillar and strike!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_pyromancer:rite_zahra_fire': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Solar Archmage Phantom faded to embers, Sage Zahra!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Behold your awakening, {playerName}, Solar Archmage! Supernova Pillar, Solar Singularity, Thermal Cascade, and +5 bonus Ability Points ignite at your fingertips!",
+      replies: [
+        {
+          id: 'q3_pyro_fin_1',
+          label: "Ascend as Solar Archmage!",
+          playerLine: "The stars themselves answer my staff now!",
+          npcReaction: "Burn bright across the Sunscorched Desert!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_cryomancer:attune_selene_ice': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archmage Selene! Sage Zahra sent me to attune my Cryomancer weave to the Starloom Mirror."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Even desert sun yields to your crystal clarity, {playerName}. Take this Mirror Crest—enter the Mirror Sanctum and freeze the Glacial Archmage Phantom in its tracks!",
+      replies: [
+        {
+          id: 'q3_cryo_st1_1',
+          label: "Entering the Glacial Mirror Trial!",
+          playerLine: "I'll shatter the phantom with absolute calm.",
+          npcReaction: "Watch its Rime Tempest field and time your Shatter!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_cryomancer:rite_zahra_ice': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Glacial Archmage Phantom shattered into starlight, Sage Zahra!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Awaken, {playerName}, Glacial Archmage! Absolute Zero Lance, 8-player Rime Tempest, Shatter Resonance, and +5 bonus Ability Points are yours!",
+      replies: [
+        {
+          id: 'q3_cryo_fin_1',
+          label: "Ascend as Glacial Archmage!",
+          playerLine: "No raid tempest will outlast my frost!",
+          npcReaction: "Walk serene as winter starlight!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_sniper:attune_cael_marksman': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Huntmaster Cael! Sage Zahra sent me to attune my bowstring for the Starlight Marksman Trial."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Steady hands and eagle sight—you've outgrown every range in Valenhold, {playerName}. Take this Starloom Crest and best your Starlight Marksman Phantom inside the Mirror Sanctum!",
+      replies: [
+        {
+          id: 'q3_snp_st1_1',
+          label: "Entering the Starlight Marksman duel!",
+          playerLine: "I'll draw first and aim true.",
+          npcReaction: "Sidestep its Piercing Starbolt line!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_sniper:rite_zahra_marksman': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "My arrow found its mark—the Starlight Marksman Phantom has fallen, Sage Zahra!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Step forth, {playerName}, Starlight Marksman! Piercing Starbolt, 8-player True-Sight Volley, Ballistic Cadence, and +5 bonus Ability Points are yours!",
+      replies: [
+        {
+          id: 'q3_snp_fin_1',
+          label: "Ascend as Starlight Marksman!",
+          playerLine: "Every raid target is painted—not a shot wasted!",
+          npcReaction: "May your quiver never run dry!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_warden:attune_cael_pathfinder': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Huntmaster Cael! Zahra sent me to attune my Warden trailcraft for the Eclipse Pathfinder Trial."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Swift as desert wind and silent as twilight, {playerName}. Take this Mirror Crest—enter the Mirror Sanctum and outmaneuver your Eclipse Pathfinder Phantom!",
+      replies: [
+        {
+          id: 'q3_wrd_st1_1',
+          label: "Entering the Eclipse Pathfinder Trial!",
+          playerLine: "I'll outpace my own shadow and claim the seal.",
+          npcReaction: "Dodge its Blightstorm volley and counter-strike!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_3rd_job_warden:rite_zahra_pathfinder': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The Eclipse Pathfinder Phantom could not keep pace—here is the Mirror Seal, Sage Zahra!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Rise, {playerName}, Eclipse Pathfinder! Blightstorm Arrows, 8-player Gale Banner, Shadow-Step Reflex, and +5 bonus Ability Points are yours!",
+      replies: [
+        {
+          id: 'q3_wrd_fin_1',
+          label: "Ascend as Eclipse Pathfinder!",
+          playerLine: "We'll carry the whole raid's momentum across the dunes!",
+          npcReaction: "Swift steps and sharp arrows, Pathfinder!"
+        }
+      ]
+    }
   ]
 };
 

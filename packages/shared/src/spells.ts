@@ -9,6 +9,7 @@ import type {
   SpellHitShape,
   SpellWeaponRequirement,
   SubClassId,
+  ThirdJobId,
   WeaponArchetype
 } from './types.js';
 
@@ -998,18 +999,334 @@ export const SPELLS: Record<string, SpellDef> = {
     color: '#10b981',
     icon: 'leaf',
     critBonus: 20
+  },
+
+  // ==================== 3RD JOB AWAKENING ABILITIES (Lv.70+) ====================
+  // Starloom Templar (Paladin -> templar)
+  templar_solar_hammerfall: {
+    id: 'templar_solar_hammerfall',
+    classId: 'knight',
+    jobTier: 3,
+    requiredSubClass: 'paladin',
+    requiredThirdJob: 'templar',
+    name: 'Solar Hammerfall',
+    unlockLevel: 70,
+    mpCost: 28,
+    cooldownMs: 6200,
+    range: 2.6,
+    aoeRadius: 2.85,
+    hitShape: 'circle',
+    powerMultiplier: 2.55,
+    shieldAmount: 95,
+    critBonus: 18,
+    kind: 'aoe',
+    description:
+      '[Starloom Templar] Slams a consecrated solar hammer (255% ATK + DEF scaling AoE) that crushes nearby foes and refreshes your Aegis Shield.',
+    color: '#fde047',
+    icon: 'cleave'
+  },
+  templar_sanctuary_dome: {
+    id: 'templar_sanctuary_dome',
+    classId: 'knight',
+    jobTier: 3,
+    requiredSubClass: 'paladin',
+    requiredThirdJob: 'templar',
+    raidWide: true,
+    name: 'Sanctuary Dome',
+    unlockLevel: 70,
+    mpCost: 34,
+    cooldownMs: 22000,
+    range: 0,
+    aoeRadius: 4.5,
+    auraRadius: 4.5,
+    auraDurationMs: 6000,
+    powerMultiplier: 0,
+    shieldAmount: 110,
+    kind: 'aura_circle',
+    description:
+      '[Starloom Templar] Raises a 6s 8-player Raid Sanctuary Dome: -25% damage taken + radiant HoT pulse (+48 HP/2s) for every ally inside!',
+    color: '#fef08a',
+    icon: 'shield_circle',
+    buffSpec: {
+      id: 'aura_templar_sanctuary_dome',
+      name: 'Sanctuary Dome',
+      iconKey: 'shield_circle',
+      description: 'Starloom Templar 8-player Raid Dome: -25% incoming damage & +48 HP/2s radiant heal pulse.',
+      damageReductionPct: 0.25,
+      hpRegenPerTick: 48,
+      defenseBonus: 18
+    }
+  },
+
+  // Crimson Warlord (Berserker -> warlord)
+  warlord_sunder_earth: {
+    id: 'warlord_sunder_earth',
+    classId: 'knight',
+    jobTier: 3,
+    requiredSubClass: 'berserker',
+    requiredThirdJob: 'warlord',
+    raidWide: true,
+    name: 'Sunder Earth',
+    unlockLevel: 70,
+    mpCost: 26,
+    cooldownMs: 7400,
+    range: 3.2,
+    aoeRadius: 3.2,
+    hitShape: 'cone',
+    coneAngleDeg: 130,
+    powerMultiplier: 2.8,
+    critBonus: 22,
+    kind: 'aoe',
+    description:
+      '[Crimson Warlord] Splits the ground in a 3.2-tile shockwave (280% ATK) applying 15% Armor Shatter to hit foes for 8s!',
+    color: '#f43f5e',
+    icon: 'bash'
+  },
+  warlord_avatar_of_fury: {
+    id: 'warlord_avatar_of_fury',
+    classId: 'knight',
+    jobTier: 3,
+    requiredSubClass: 'berserker',
+    requiredThirdJob: 'warlord',
+    name: 'Avatar of Fury',
+    unlockLevel: 70,
+    mpCost: 30,
+    cooldownMs: 24000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'self_buff',
+    buffDurationMs: 10000,
+    description:
+      '[Crimson Warlord] 10s raid-burn window: +28% Attack Speed, +20% Lifesteal on all hits, +28 ATK, and unstoppable vs slows & knockback!',
+    color: '#fb7185',
+    icon: 'flame_aura',
+    buffSpec: {
+      id: 'self_avatar_of_fury',
+      name: 'Avatar of Fury',
+      iconKey: 'flame_aura',
+      description: 'Crimson Warlord overdrive: +28% Attack Speed, +20% Lifesteal, +28 ATK, Unstoppable.',
+      speedBonus: 28,
+      attackBonus: 28,
+      lifeLeechPct: 0.2,
+      unstoppable: true
+    }
+  },
+
+  // Solar Archmage (Pyromancer -> archmage_fire)
+  fire_supernova_pillar: {
+    id: 'fire_supernova_pillar',
+    classId: 'wizard',
+    jobTier: 3,
+    requiredSubClass: 'pyromancer',
+    requiredThirdJob: 'archmage_fire',
+    name: 'Supernova Pillar',
+    unlockLevel: 70,
+    mpCost: 32,
+    cooldownMs: 7200,
+    range: 7.4,
+    aoeRadius: 2.75,
+    powerMultiplier: 2.85,
+    critBonus: 20,
+    kind: 'aimed_aoe',
+    description:
+      '[Solar Archmage] Ignites a towering solar pillar (285% MAG AoE) that detonates active Burn stacks for massive bonus eruption damage!',
+    color: '#fb923c',
+    icon: 'meteor'
+  },
+  fire_solar_singularity: {
+    id: 'fire_solar_singularity',
+    classId: 'wizard',
+    jobTier: 3,
+    requiredSubClass: 'pyromancer',
+    requiredThirdJob: 'archmage_fire',
+    raidWide: true,
+    name: 'Solar Singularity',
+    unlockLevel: 70,
+    mpCost: 34,
+    cooldownMs: 11000,
+    range: 7.2,
+    aoeRadius: 3.3,
+    powerMultiplier: 1.95,
+    critBonus: 14,
+    kind: 'aimed_aoe',
+    description:
+      '[Solar Archmage] Collapses a gravity star (195% MAG) that pulls nearby adds inward and applies +12% Magic Vulnerability for 8s!',
+    color: '#f97316',
+    icon: 'flame_aura'
+  },
+
+  // Glacial Archmage (Cryomancer -> archmage_ice)
+  ice_absolute_zero_lance: {
+    id: 'ice_absolute_zero_lance',
+    classId: 'wizard',
+    jobTier: 3,
+    requiredSubClass: 'cryomancer',
+    requiredThirdJob: 'archmage_ice',
+    name: 'Absolute Zero Lance',
+    unlockLevel: 70,
+    mpCost: 28,
+    cooldownMs: 6000,
+    range: 9.2,
+    aoeRadius: 0,
+    powerMultiplier: 2.65,
+    critBonus: 22,
+    kind: 'skillshot',
+    description:
+      '[Glacial Archmage] Fires a piercing absolute-zero frost beam (265% MAG) dealing +40% bonus damage to Chilled or Frozen targets!',
+    color: '#38bdf8',
+    icon: 'frost',
+    projectileStyle: 'frost_orb',
+    projectileSpeed: 18.5,
+    projectileRadius: 0.56,
+    pierce: true
+  },
+  ice_rime_tempest: {
+    id: 'ice_rime_tempest',
+    classId: 'wizard',
+    jobTier: 3,
+    requiredSubClass: 'cryomancer',
+    requiredThirdJob: 'archmage_ice',
+    raidWide: true,
+    name: 'Rime Tempest',
+    unlockLevel: 70,
+    mpCost: 36,
+    cooldownMs: 20000,
+    range: 0,
+    aoeRadius: 4.2,
+    auraRadius: 4.2,
+    auraDurationMs: 8000,
+    powerMultiplier: 1.85,
+    kind: 'aura_circle',
+    description:
+      '[Glacial Archmage] Conjures an 8s 8-player Rime Tempest: chills adds (-45% speed) and boosts all raid allies inside by +12% Crit Damage!',
+    color: '#7dd3fc',
+    icon: 'frost_armor',
+    buffSpec: {
+      id: 'aura_ice_rime_tempest',
+      name: 'Rime Tempest',
+      iconKey: 'frost_armor',
+      description: 'Glacial Archmage 8-player Raid Field: +12% Crit Damage & +14 MAG while standing inside.',
+      critDamageBonus: 0.12,
+      magicBonus: 14
+    }
+  },
+
+  // Starlight Marksman (Sniper -> marksman)
+  marksman_piercing_starbolt: {
+    id: 'marksman_piercing_starbolt',
+    classId: 'ranger',
+    jobTier: 3,
+    requiredSubClass: 'sniper',
+    requiredThirdJob: 'marksman',
+    name: 'Piercing Starbolt',
+    unlockLevel: 70,
+    mpCost: 28,
+    cooldownMs: 6400,
+    range: 11.2,
+    aoeRadius: 0,
+    powerMultiplier: 2.9,
+    critBonus: 35,
+    kind: 'skillshot',
+    description:
+      '[Starlight Marksman] Fires a hypersonic piercing railbolt (290% ATK) across 11.2 tiles — guaranteed Critical Strike on Marked targets!',
+    color: '#bef264',
+    icon: 'arrow',
+    projectileStyle: 'arrow',
+    projectileSpeed: 21.5,
+    projectileRadius: 0.56,
+    pierce: true
+  },
+  marksman_true_sight_volley: {
+    id: 'marksman_true_sight_volley',
+    classId: 'ranger',
+    jobTier: 3,
+    requiredSubClass: 'sniper',
+    requiredThirdJob: 'marksman',
+    raidWide: true,
+    name: 'True-Sight Volley',
+    unlockLevel: 70,
+    mpCost: 30,
+    cooldownMs: 14000,
+    range: 10.6,
+    aoeRadius: 2.6,
+    powerMultiplier: 2.25,
+    critBonus: 25,
+    kind: 'skillshot',
+    description:
+      '[Starlight Marksman] Paints targets with 8-player Raid Mark for 10s: all raiders gain +10% Crit Chance & +15% Weak-Point Damage!',
+    color: '#a3e635',
+    icon: 'hawk_eye',
+    projectileStyle: 'arrow',
+    projectileSpeed: 19.5,
+    projectileRadius: 0.54,
+    pierce: false
+  },
+
+  // Eclipse Pathfinder (Warden -> pathfinder)
+  pathfinder_blightstorm_arrows: {
+    id: 'pathfinder_blightstorm_arrows',
+    classId: 'ranger',
+    jobTier: 3,
+    requiredSubClass: 'warden',
+    requiredThirdJob: 'pathfinder',
+    name: 'Blightstorm Arrows',
+    unlockLevel: 70,
+    mpCost: 28,
+    cooldownMs: 6800,
+    range: 7.8,
+    aoeRadius: 3.1,
+    powerMultiplier: 2.45,
+    critBonus: 18,
+    kind: 'aimed_aoe',
+    description:
+      '[Eclipse Pathfinder] Unleashes venomous eclipse arrows (245% ATK AoE) spreading active Venom/Shadow DoTs to up to 5 nearby foes with an instant tick!',
+    color: '#2dd4bf',
+    icon: 'volley'
+  },
+  pathfinder_gale_banner: {
+    id: 'pathfinder_gale_banner',
+    classId: 'ranger',
+    jobTier: 3,
+    requiredSubClass: 'warden',
+    requiredThirdJob: 'pathfinder',
+    raidWide: true,
+    name: 'Gale Banner',
+    unlockLevel: 70,
+    mpCost: 32,
+    cooldownMs: 22000,
+    range: 0,
+    aoeRadius: 5.0,
+    auraRadius: 5.0,
+    auraDurationMs: 12000,
+    powerMultiplier: 0,
+    kind: 'aura_circle',
+    description:
+      '[Eclipse Pathfinder] Plants a 12s 8-player Raid Gale Banner granting all raiders +18% Move Speed, +15% Attack Speed & -15% Dash CD!',
+    color: '#14b8a6',
+    icon: 'war_banner',
+    buffSpec: {
+      id: 'aura_pathfinder_gale_banner',
+      name: 'Gale Banner',
+      iconKey: 'war_banner',
+      description: 'Eclipse Pathfinder 8-player Raid Banner: +18% Move Speed, +15% Attack Speed, -15% Dash Cooldown.',
+      moveSpeedBonus: 0.18,
+      speedBonus: 15,
+      dashCdrPct: 0.15
+    }
   }
 };
 
 export function getSpellJobTier(spell: SpellDef): JobTier {
   if (typeof spell.jobTier === 'number') return spell.jobTier;
   if (spell.classId === 'beginner') return 0;
+  if (spell.requiredThirdJob) return 3;
   if (spell.requiredSubClass) return 2;
   return 1;
 }
 
 export function isSpellUnlockedForPlayer(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'> & Partial<Pick<PlayerState, 'thirdJob'>>,
   spell: SpellDef
 ): boolean {
   if (spell.classId !== 'beginner' && spell.classId !== player.classId) return false;
@@ -1017,6 +1334,7 @@ export function isSpellUnlockedForPlayer(
   const playerTier = getPlayerJobTier(player);
   if (playerTier < tier) return false;
   if (spell.requiredSubClass && player.subClass !== spell.requiredSubClass) return false;
+  if (spell.requiredThirdJob && player.thirdJob !== spell.requiredThirdJob) return false;
   return player.level >= spell.unlockLevel;
 }
 
@@ -1043,16 +1361,36 @@ export function getSecondJobSpellsForClass(classId: ClassId, subClass?: SubClass
     .sort((a, b) => a.unlockLevel - b.unlockLevel);
 }
 
-export function getSpellsForClass(classId: ClassId, subClass?: SubClassId | null): SpellDef[] {
+export function getThirdJobSpellsForClass(classId: ClassId, thirdJob?: ThirdJobId | null): SpellDef[] {
+  return Object.values(SPELLS)
+    .filter(
+      (s) =>
+        s.classId === classId &&
+        getSpellJobTier(s) === 3 &&
+        (!thirdJob || s.requiredThirdJob === thirdJob)
+    )
+    .sort((a, b) => a.unlockLevel - b.unlockLevel);
+}
+
+export function getSpellsForClass(
+  classId: ClassId,
+  subClass?: SubClassId | null,
+  thirdJob?: ThirdJobId | null
+): SpellDef[] {
   return [
     ...getBeginnerSpells(),
     ...getFirstJobSpellsForClass(classId),
-    ...(subClass ? getSubClassSpells(subClass) : [])
+    ...(subClass ? getSubClassSpells(subClass) : []),
+    ...(thirdJob ? getThirdJobSpells(thirdJob) : [])
   ];
 }
 
 export function getSubClassSpells(subClass: SubClassId): SpellDef[] {
-  return Object.values(SPELLS).filter((s) => s.requiredSubClass === subClass);
+  return Object.values(SPELLS).filter((s) => s.requiredSubClass === subClass && !s.requiredThirdJob);
+}
+
+export function getThirdJobSpells(thirdJob: ThirdJobId): SpellDef[] {
+  return Object.values(SPELLS).filter((s) => s.requiredThirdJob === thirdJob);
 }
 
 /**
@@ -1254,6 +1592,16 @@ export function resolveEffectiveSpellGeometry(
     color = '#86efac';
   } else if (spell.id === 'warden_eclipse_snare' && has('wrd_mut_snare_bloom')) {
     reach += 1.0;
+  } else if (spell.id === 'templar_solar_hammerfall') {
+    shape = 'circle';
+    castDist = 1.1;
+    reach = spell.aoeRadius + aoeRadiusBonus;
+    coneAngleDeg = 360;
+  } else if (spell.id === 'warlord_sunder_earth') {
+    shape = 'cone';
+    castDist = 0;
+    reach = spell.aoeRadius + aoeRadiusBonus;
+    coneAngleDeg = spell.coneAngleDeg ?? 130;
   }
 
   return {
@@ -1674,7 +2022,21 @@ const SPELL_WEAPON_REQUIREMENTS: Record<string, SpellWeaponRequirement> = {
   sniper_marked_barrage: 'ranged_weapon',
   warden_venom_barrage: 'ranged_weapon',
   warden_shadow_veil: 'none',
-  warden_eclipse_snare: 'ranged_weapon'
+  warden_eclipse_snare: 'ranged_weapon',
+
+  // 3rd Job Awakening (Lv.70+)
+  templar_solar_hammerfall: 'melee_weapon',
+  templar_sanctuary_dome: 'none',
+  warlord_sunder_earth: 'melee_weapon',
+  warlord_avatar_of_fury: 'none',
+  fire_supernova_pillar: 'magic_weapon',
+  fire_solar_singularity: 'magic_weapon',
+  ice_absolute_zero_lance: 'magic_weapon',
+  ice_rime_tempest: 'magic_weapon',
+  marksman_piercing_starbolt: 'ranged_weapon',
+  marksman_true_sight_volley: 'ranged_weapon',
+  pathfinder_blightstorm_arrows: 'ranged_weapon',
+  pathfinder_gale_banner: 'none'
 };
 
 export function getSpellWeaponRequirement(spell: Pick<SpellDef, 'id' | 'requiredWeapon'>): SpellWeaponRequirement {
@@ -1817,7 +2179,7 @@ export function getBasicAttacksForClass(classId: ClassId, subClass?: SubClassId 
 }
 
 export function isBasicAttackUnlockedForPlayer(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'> & Partial<Pick<PlayerState, 'thirdJob'>>,
   atk: BasicAttackDef
 ): boolean {
   if (atk.classId !== 'any' && atk.classId !== player.classId) return false;
@@ -1828,7 +2190,8 @@ export function isBasicAttackUnlockedForPlayer(
 }
 
 export function getEquippedBasicAttack(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'>
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'> &
+    Partial<Pick<PlayerState, 'thirdJob'>>
 ): BasicAttackDef {
   if (player.basicAttackId) {
     const cur = BASIC_ATTACKS[player.basicAttackId];
@@ -1847,7 +2210,8 @@ export function getEquippedBasicAttack(
  * - Armed with class weapon (or skilling tool) -> class basic attack
  */
 export function getEffectiveBasicAttack(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'>
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'> &
+    Partial<Pick<PlayerState, 'thirdJob'>>
 ): BasicAttackDef {
   if (isPlayerUnarmed(player)) {
     return BASIC_ATTACKS.basic_unarmed_punch;
@@ -1875,7 +2239,8 @@ export function isSpellBindableToMainAttack(spell: SpellDef | undefined | null):
  * returns that SpellDef; otherwise returns null (meaning a standard BasicAttackDef is equipped).
  */
 export function getEquippedMainSpell(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'>
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'> &
+    Partial<Pick<PlayerState, 'thirdJob'>>
 ): SpellDef | null {
   if (!player.basicAttackId) return null;
   const sp = SPELLS[player.basicAttackId];
@@ -1889,7 +2254,8 @@ export function getEquippedMainSpell(
  * its weapon requirement (e.g., an unarmed Knight with Flurry slotted falls back to Punch!).
  */
 export function getEffectiveMainSpell(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'>
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'> &
+    Partial<Pick<PlayerState, 'thirdJob'>>
 ): SpellDef | null {
   const sp = getEquippedMainSpell(player);
   if (!sp) return null;

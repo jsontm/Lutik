@@ -120,6 +120,7 @@ import {
   createPqMapTemplate,
   createWarfrontStageMap,
   createAshenRaidStageMap,
+  createThirdJobMirrorTrialMap,
   distanceToPortal,
   findBestResourceGatherSpot,
   getResourceNodeCollider,
@@ -334,7 +335,12 @@ import {
   PARAGON_NODE_MAP,
   SKILL_NODE_MAP,
   SUBCLASS_DEFS,
-  SUBCLASS_UNLOCK_LEVEL
+  SUBCLASS_UNLOCK_LEVEL,
+  THIRD_JOB_BONUS_SP,
+  THIRD_JOB_BY_SUBCLASS,
+  THIRD_JOB_DEFS,
+  THIRD_JOB_UNLOCK_LEVEL,
+  getThirdJobForSubClass
 } from './skillTree.js';
 import {
   DAMAGE_SKINS,
@@ -374,6 +380,7 @@ import {
   getSpellJobTier,
   getSpellRuneCost,
   getSubClassSpells,
+  getThirdJobSpells,
   isBasicAttackUnlockedForPlayer,
   isMovementSlotSpell,
   isPlayerUnarmed,
@@ -524,6 +531,7 @@ import {
   type SpellDef,
   type StatBlock,
   type SubClassId,
+  type ThirdJobId,
   type ToolBeltSlot,
   type TradeSessionState,
   type TradeSideState,
@@ -625,6 +633,9 @@ function getGroupHpMultiplier(participantCount: number): number {
   return Math.min(3.8, Number((2.2 + (n - 4) * 0.3).toFixed(2)));
 }
 
+/** Maximum combined multiplicative damage amplification from raid boss debuffs (+35% cap). */
+export const MAX_RAID_DEBUFF_AMP = 1.35;
+
 const INTERRUPT_SPELLS = new Set<string>([
   'beginner_wild_swing',
   'knight_mystic_taunt',
@@ -632,7 +643,11 @@ const INTERRUPT_SPELLS = new Set<string>([
   'knight_crushing_breaker',
   'wizard_frost_nova',
   'ranger_piercing_shot',
-  'paladin_holy_smite'
+  'paladin_holy_smite',
+  'templar_solar_hammerfall',
+  'warlord_sunder_earth',
+  'ice_absolute_zero_lance',
+  'marksman_piercing_starbolt'
 ]);
 
 const FIRE_COMBO_SPELLS = new Set<string>([
@@ -640,34 +655,41 @@ const FIRE_COMBO_SPELLS = new Set<string>([
   'pyro_cinder_nova',
   'wizard_starfall',
   'basic_wizard_firebolt',
-  'basic_pyro_flare'
+  'basic_pyro_flare',
+  'fire_supernova_pillar',
+  'fire_solar_singularity'
 ]);
 
 const FROST_COMBO_SPELLS = new Set<string>([
   'wizard_frost_nova',
   'cryo_glacial_blizzard',
   'cryo_shatter_lance',
-  'basic_cryo_lance'
+  'basic_cryo_lance',
+  'ice_absolute_zero_lance',
+  'ice_rime_tempest'
 ]);
 
 const POISON_COMBO_SPELLS = new Set<string>([
   'warden_venom_barrage',
   'warden_eclipse_snare',
   'ranger_volley',
-  'basic_warden_twinshot'
+  'basic_warden_twinshot',
+  'pathfinder_blightstorm_arrows'
 ]);
 
 const RADIANT_COMBO_SPELLS = new Set<string>([
   'paladin_holy_smite',
   'paladin_aegis_consecration',
   'knight_radiant_cleave',
-  'basic_paladin_smite'
+  'basic_paladin_smite',
+  'templar_solar_hammerfall'
 ]);
 
 const BLEED_COMBO_SPELLS = new Set<string>([
   'berserker_crimson_rend',
   'berserker_whirlwind',
-  'basic_berserker_cleave'
+  'basic_berserker_cleave',
+  'warlord_sunder_earth'
 ]);
 
 const ARROW_BURST_SPELLS = new Set<string>([
@@ -676,7 +698,10 @@ const ARROW_BURST_SPELLS = new Set<string>([
   'ranger_piercing_shot',
   'ranger_volley',
   'ranger_thorn_rain',
-  'warden_venom_barrage'
+  'warden_venom_barrage',
+  'marksman_piercing_starbolt',
+  'marksman_true_sight_volley',
+  'pathfinder_blightstorm_arrows'
 ]);
 
 interface ServerProjectile extends ProjectileState {
@@ -790,6 +815,18 @@ interface TrialRuntime {
 
 interface ServerGroundAura extends GroundAuraState {
   buffSpec: SpellBuffSpec;
+  raidWide?: boolean;
+  enemyDotPower?: number;
+  enemySlowPct?: number;
+  lastEnemyTickAt?: number;
+}
+
+interface ThirdJobTrialRuntime {
+  ownerPlayerId: string;
+  subClass: SubClassId;
+  thirdJobId: ThirdJobId;
+  phantomTemplateId: string;
+  cleared: boolean;
 }
 
 interface FishingSpotRuntimeState {
@@ -818,6 +855,7 @@ interface ZoneRuntime {
   pqStageIdx?: number;
   rift: RiftRuntime | null;
   trial: TrialRuntime | null;
+  thirdJobTrial?: ThirdJobTrialRuntime | null;
   emptySinceMs?: number;
 }
 
@@ -915,6 +953,13 @@ interface ServerPlayer {
   lastPetAutoFeedAt?: number;
   lastOutOfAmmoToastAt?: number;
   starlightEmpoweredUntil?: number;
+  /** Lv.70 Starloom Templar Keystone: Unbreakable Bulwark stacks (0..3) */
+  starlightCharges?: number;
+  /** Lv.70 Solar Archmage Keystone: Thermal Cascade fire spell counter */
+  fireCastCounter?: number;
+  /** Lv.70 Starlight Marksman Keystone: Ballistic Cadence stacks (0..5) */
+  cadenceStacks?: number;
+  cadenceExpiresAt?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
   consecutiveFishEscapes?: number;
@@ -971,11 +1016,12 @@ const GUILD_HALL_EMPTY_REAP_MS = 60_000;
 const MAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CLAIMED_MAIL_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-const AURA_BUFF_IDS = new Set<string>(
-  Object.values(SPELLS)
+const AURA_BUFF_IDS = new Set<string>([
+  ...Object.values(SPELLS)
     .filter((spell) => spell.kind === 'aura_circle' && spell.buffSpec)
-    .map((spell) => spell.buffSpec!.id)
-);
+    .map((spell) => spell.buffSpec!.id),
+  'aura_fire_thermal_cascade'
+]);
 
 const MAX_FRIENDS_LIST = 40;
 const MAX_TRADE_ITEMS = 8;
@@ -2514,6 +2560,12 @@ export class GameWorld {
       case 'respec_subclass':
         this.handleRespecSubClass(sp, msg.subClass, nowMs);
         return;
+      case 'start_third_job_trial':
+        this.handleStartThirdJobTrial(sp, nowMs);
+        return;
+      case 'awaken_third_job':
+        this.handleAwakenThirdJob(sp, nowMs);
+        return;
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
         return;
@@ -3484,7 +3536,9 @@ export class GameWorld {
         text:
           reqTier === 1
             ? `Requires 1st Job (${clsName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}).`
-            : `Requires 2nd Job Specialization (Lv.${SUBCLASS_UNLOCK_LEVEL}).`,
+            : reqTier === 2
+              ? `Requires 2nd Job Specialization (Lv.${SUBCLASS_UNLOCK_LEVEL}).`
+              : `Requires 3rd Job Awakening (Lv.${THIRD_JOB_UNLOCK_LEVEL}).`,
         tone: 'warning'
       });
       return;
@@ -3494,6 +3548,15 @@ export class GameWorld {
       sp.send({
         type: 'toast',
         text: `Requires 2nd Job Specialization: ${reqDef?.name ?? spell.requiredSubClass}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (spell.requiredThirdJob && sp.state.thirdJob !== spell.requiredThirdJob) {
+      const reqThird = THIRD_JOB_DEFS[spell.requiredThirdJob];
+      sp.send({
+        type: 'toast',
+        text: `Requires 3rd Job Awakening: ${reqThird?.name ?? spell.requiredThirdJob}.`,
         tone: 'warning'
       });
       return;
@@ -3604,6 +3667,9 @@ export class GameWorld {
           color: '#7be08a',
           timestamp: nowMs
         });
+      }
+      if (getSkillRank(sp.state, 'key_templar_bulwark') > 0) {
+        sp.starlightCharges = Math.min(3, (sp.starlightCharges ?? 0) + 1);
       }
       this.emitEffect(zone.id, {
         kind: 'block',
@@ -3811,6 +3877,9 @@ export class GameWorld {
             this.applyDamageToMonster(sp, zone, mon, 1.35, 0, '#7be08a', nowMs, false, true);
           }
         }
+      }
+      if (getSkillRank(sp.state, 'key_pathfinder_reflex') > 0) {
+        this.triggerPathfinderShadowReflex(sp, zone, aimX, aimY, nowMs);
       }
       return;
     }
@@ -4129,13 +4198,14 @@ export class GameWorld {
       return;
     }
 
-    // 4b. Dedicated Self-Buff Abilities (2nd Job mantles, armors, veils, frenzies)
+    // 4b. Dedicated Self-Buff Abilities (2nd & 3rd Job mantles, armors, veils, frenzies)
     if (spell.kind === 'self_buff' && spell.buffSpec) {
       const selfMasteryMap: Record<string, { nodeId: string; extraDurMsPerRank: number }> = {
         berserker_bloodlust: { nodeId: 'bsk_bloodlust_mastery', extraDurMsPerRank: 3000 },
         pyro_flame_aura: { nodeId: 'pyro_mantle_mastery', extraDurMsPerRank: 4000 },
         cryo_frost_armor: { nodeId: 'cryo_armor_mastery', extraDurMsPerRank: 3000 },
-        warden_shadow_veil: { nodeId: 'wrd_veil_mastery', extraDurMsPerRank: 3000 }
+        warden_shadow_veil: { nodeId: 'wrd_veil_mastery', extraDurMsPerRank: 3000 },
+        warlord_avatar_of_fury: { nodeId: 'wld_avatar_mastery', extraDurMsPerRank: 1500 }
       };
       const sm = selfMasteryMap[spell.id];
       const sRank = sm ? getSkillRank(sp.state, sm.nodeId) : 0;
@@ -4217,7 +4287,7 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        radius: spell.id === 'berserker_bloodlust' ? 2.15 : 1.5,
+        radius: spell.id === 'berserker_bloodlust' || spell.id === 'warlord_avatar_of_fury' ? 2.15 : 1.5,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
         sourcePlayerId: sp.state.id,
@@ -4226,6 +4296,11 @@ export class GameWorld {
         mutatorId: activeMutatorId,
         timestamp: nowMs
       });
+
+      // Pathfinder Keystone: Shadow-Step Reflex fires twin shadow bolts on Shadow Veil!
+      if (spell.id === 'warden_shadow_veil' && getSkillRank(sp.state, 'key_pathfinder_reflex') > 0) {
+        this.triggerPathfinderShadowReflex(sp, zone, aimX, aimY, nowMs);
+      }
 
       // AoE burst mutators on self-buff cast (Sunfire Nova / Glacier Shatter)
       if (
@@ -4246,7 +4321,7 @@ export class GameWorld {
       return;
     }
 
-    // 4c. Auto-Applied Party-Wide Buff Abilities (applies to ALL party members in the same zone!)
+    // 4c. Auto-Applied Party/Raid-Wide Buff Abilities (applies to ALL party/raid members in the same zone!)
     if (spell.kind === 'party_buff' && spell.buffSpec) {
       const partyMasteryMap: Record<string, { nodeId: string; extraDurMsPerRank: number; cdPerRank: number }> = {
         knight_war_cry: { nodeId: 'kn_warcry_mastery', extraDurMsPerRank: 5000, cdPerRank: 0.07 },
@@ -4301,14 +4376,15 @@ export class GameWorld {
         }
       }
 
-      const recipients = this.getXpRecipients(sp, zone.id);
+      const maxAllies = spell.raidWide || zone.pq?.def.isRaid ? 8 : 4;
+      const recipients = this.getFriendlyAlliesInZone(sp, zone, maxAllies);
       const durationMs = (spell.buffDurationMs ?? 30_000) + pRank * (pm?.extraDurMsPerRank ?? 0);
       for (const ally of recipients) {
         this.applySpellBuffToPlayer(
           ally,
           spec,
           durationMs,
-          `Party Buff • ${sp.state.name}`,
+          `${zone.pq?.def.isRaid ? 'Raid' : 'Party'} Buff • ${sp.state.name}`,
           nowMs
         );
         if (spell.id === 'knight_war_cry' && hasMutator(sp.state, 'kn_mut_warcry_rally')) {
@@ -4337,7 +4413,7 @@ export class GameWorld {
         if (ally.state.id !== sp.state.id) {
           ally.send({
             type: 'toast',
-            text: `${sp.state.name} buffed the party with ${spell.name}!`,
+            text: `${sp.state.name} buffed allies with ${spell.name}!`,
             tone: 'success'
           });
         }
@@ -4347,8 +4423,8 @@ export class GameWorld {
         type: 'toast',
         text:
           allyCount > 0
-            ? `${spell.name} blessed you & ${allyCount} party teammate${allyCount === 1 ? '' : 's'}!`
-            : `${spell.name} active! (Join a party to auto-buff allies in your zone.)`,
+            ? `${spell.name} blessed you & ${allyCount} ${zone.pq?.def.isRaid ? 'raid' : 'party'} teammate${allyCount === 1 ? '' : 's'}!`
+            : `${spell.name} active! (Join a party or raid to auto-buff allies in your zone.)`,
         tone: 'success'
       });
       return;
@@ -4356,10 +4432,13 @@ export class GameWorld {
 
     // 4d. Positional Ground-Circle Aura Abilities (teammates must stand INSIDE the glowing circle!)
     if (spell.kind === 'aura_circle' && spell.buffSpec) {
-      const auraMasteryMap: Record<string, { nodeId: string; cdPerRank: number }> = {
+      const auraMasteryMap: Record<string, { nodeId: string; cdPerRank: number; durPerRankMs?: number }> = {
         knight_circle_of_protection: { nodeId: 'kn_circle_mastery', cdPerRank: 0.07 },
         wizard_mana_well: { nodeId: 'wz_well_mastery', cdPerRank: 0.07 },
-        paladin_divine_aegis: { nodeId: 'pld_aegis_mastery', cdPerRank: 0.06 }
+        paladin_divine_aegis: { nodeId: 'pld_aegis_mastery', cdPerRank: 0.06 },
+        templar_sanctuary_dome: { nodeId: 'tmp_dome_mastery', cdPerRank: 0.06, durPerRankMs: 1500 },
+        ice_rime_tempest: { nodeId: 'glc_tempest_mastery', cdPerRank: 0.06, durPerRankMs: 1500 },
+        pathfinder_gale_banner: { nodeId: 'pth_banner_mastery', cdPerRank: 0.06, durPerRankMs: 1500 }
       };
       const am = auraMasteryMap[spell.id];
       const aRank = am ? getSkillRank(sp.state, am.nodeId) : 0;
@@ -4379,12 +4458,17 @@ export class GameWorld {
       let extraRadius = 0;
       let extraShield = 0;
       let pulseDmgMult = 0;
+      let enemySlowPct: number | undefined;
+      const auraBuffSpec: SpellBuffSpec = { ...spell.buffSpec };
       if (spell.id === 'knight_circle_of_protection') {
         if (hasMutator(sp.state, 'kn_mut_circle_wide')) {
           extraRadius += 0.8;
           extraShield += 35;
         }
         if (hasMutator(sp.state, 'kn_mut_circle_pulse')) pulseDmgMult = 1.4;
+        if (getSkillRank(sp.state, 'key_templar_bulwark') > 0) {
+          sp.starlightCharges = Math.min(3, (sp.starlightCharges ?? 0) + 1);
+        }
       } else if (spell.id === 'wizard_mana_well') {
         if (hasMutator(sp.state, 'wz_mut_well_wide')) {
           extraRadius += 0.7;
@@ -4398,6 +4482,19 @@ export class GameWorld {
           extraShield += 60;
         }
         if (hasMutator(sp.state, 'pld_mut_aegis_wrath')) pulseDmgMult = 2.15;
+        if (getSkillRank(sp.state, 'key_templar_bulwark') > 0) {
+          sp.starlightCharges = Math.min(3, (sp.starlightCharges ?? 0) + 1);
+        }
+      } else if (spell.id === 'templar_sanctuary_dome') {
+        if (auraBuffSpec.hpRegenPerTick) {
+          auraBuffSpec.hpRegenPerTick = Math.round(auraBuffSpec.hpRegenPerTick * (1 + aRank * 0.15));
+        }
+        if (getSkillRank(sp.state, 'key_templar_bulwark') > 0) {
+          sp.starlightCharges = Math.min(3, (sp.starlightCharges ?? 0) + 1);
+        }
+      } else if (spell.id === 'ice_rime_tempest') {
+        pulseDmgMult = 1.85 * (1 + aRank * 0.12);
+        enemySlowPct = 0.45;
       }
 
       if (spell.shieldAmount || extraShield > 0) {
@@ -4408,7 +4505,7 @@ export class GameWorld {
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
       }
       const auraRadius = Number(((spell.auraRadius ?? 2.8) + extraRadius + stats.aoeRadiusBonus * 0.5).toFixed(2));
-      const auraDurationMs = (spell.auraDurationMs ?? 12_000) + aRank * 2000;
+      const auraDurationMs = (spell.auraDurationMs ?? 12_000) + aRank * (am?.durPerRankMs ?? 2000);
       zone.groundAuras = zone.groundAuras.filter(
         (a) => !(a.ownerId === sp.state.id && a.kind === spell.id)
       );
@@ -4426,7 +4523,9 @@ export class GameWorld {
         mutatorId: activeMutatorId,
         createdAt: nowMs,
         expiresAt: nowMs + auraDurationMs,
-        buffSpec: spell.buffSpec
+        buffSpec: auraBuffSpec,
+        raidWide: Boolean(spell.raidWide),
+        enemySlowPct
       });
       this.emitEffect(zone.id, {
         kind: 'aoe',
@@ -4447,6 +4546,9 @@ export class GameWorld {
         for (const mon of zone.monsters.values()) {
           if (mon.hp <= 0) continue;
           if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= auraRadius + (mon.isBoss ? 0.5 : 0.25)) {
+            if (spell.id === 'ice_rime_tempest') {
+              mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 8000);
+            }
             this.applyDamageToMonster(sp, zone, mon, pulseDmgMult, 0, spell.color, nowMs, false, true, false, spell.id);
           }
         }
@@ -4561,7 +4663,15 @@ export class GameWorld {
       sniper_deadeye_shot: { nodeId: 'snp_deadeye_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
       sniper_marked_barrage: { nodeId: 'snp_mark_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
       warden_venom_barrage: { nodeId: 'wrd_barrage_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
-      warden_eclipse_snare: { nodeId: 'wrd_snare_mastery', powerPerRank: 0.14, cdPerRank: 0.05 }
+      warden_eclipse_snare: { nodeId: 'wrd_snare_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
+      templar_solar_hammerfall: { nodeId: 'tmp_hammerfall_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      warlord_sunder_earth: { nodeId: 'wld_sunder_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      fire_supernova_pillar: { nodeId: 'sol_supernova_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      fire_solar_singularity: { nodeId: 'sol_singularity_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      ice_absolute_zero_lance: { nodeId: 'glc_lance_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      marksman_piercing_starbolt: { nodeId: 'mkm_starbolt_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      marksman_true_sight_volley: { nodeId: 'mkm_truesight_mastery', powerPerRank: 0.12, cdPerRank: 0.06 },
+      pathfinder_blightstorm_arrows: { nodeId: 'pth_blightstorm_mastery', powerPerRank: 0.14, cdPerRank: 0.06 }
     };
     const mCfg = masteryNodeForSpell[spell.id];
     const masteryRank = mCfg ? getSkillRank(sp.state, mCfg.nodeId) : 0;
@@ -4604,6 +4714,57 @@ export class GameWorld {
       sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(baseShield * (1 + stats.shieldPowerPct)));
     }
     this.grantPrimarySkillXp(sp, zone, 2, nowMs);
+
+    // Solar Archmage Keystone: Thermal Cascade — every 3rd Fire cast leaves a 4s ember pool!
+    const cascadeRank = getSkillRank(sp.state, 'key_fire_cascade');
+    if (cascadeRank > 0 && FIRE_COMBO_SPELLS.has(spell.id)) {
+      sp.fireCastCounter = (sp.fireCastCounter ?? 0) + 1;
+      if (sp.fireCastCounter % 3 === 0) {
+        const poolDist = Math.min(2.5, Math.max(1.2, spell.range * 0.45));
+        const rawPx = sp.state.x + aimX * poolDist;
+        const rawPy = sp.state.y + aimY * poolDist;
+        const poolX = Math.max(1, Math.min(zone.map.width - 2, rawPx));
+        const poolY = Math.max(1, Math.min(zone.map.height - 2, rawPy));
+        zone.groundAuras = zone.groundAuras.filter(
+          (a) => !(a.ownerId === sp.state.id && a.kind === 'thermal_cascade_ember')
+        );
+        zone.groundAuras.push({
+          id: `aura_${generateId().slice(0, 8)}`,
+          kind: 'thermal_cascade_ember',
+          name: 'Thermal Cascade',
+          ownerId: sp.state.id,
+          ownerName: sp.state.name,
+          partyId: sp.state.partyId,
+          x: poolX,
+          y: poolY,
+          radius: 2.4,
+          color: '#fb923c',
+          createdAt: nowMs,
+          expiresAt: nowMs + 4000,
+          buffSpec: {
+            id: 'aura_fire_thermal_cascade',
+            name: 'Thermal Cascade',
+            iconKey: 'burn',
+            critBonus: 8,
+            description: 'Thermal Cascade: +8% Crit Chance while standing in your ember pool.'
+          },
+          enemyDotPower: 0.65 * (1 + (cascadeRank - 1) * 0.2),
+          lastEnemyTickAt: nowMs - 1000
+        });
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: poolX,
+          toY: poolY,
+          radius: 2.4,
+          text: 'THERMAL CASCADE!',
+          color: '#fb923c',
+          sourcePlayerId: sp.state.id,
+          timestamp: nowMs
+        });
+      }
+    }
 
     if (spell.kind === 'skillshot' || spell.kind === 'damage') {
       const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
@@ -4710,6 +4871,9 @@ export class GameWorld {
           burstOnHitMultiplier = effectivePower * 0.6;
         }
       } else if (spell.id === 'sniper_deadeye_shot') {
+        if (getSkillRank(sp.state, 'key_marksman_cadence') > 0) {
+          maxRange += 1.0;
+        }
         if (hasMutator(sp.state, 'snp_mut_deadeye_rail')) {
           maxRange += 3.0;
           effectiveExtraCrit += 25;
@@ -4729,6 +4893,12 @@ export class GameWorld {
           pierce = true;
           maxRange += 1.6;
         }
+      } else if (spell.id === 'marksman_true_sight_volley') {
+        // Raid-wide weak-point marker splashes across boss + adds around impact!
+        explodeAoeRadius = undefined;
+        burstOnHitRadius = 2.6 + stats.aoeRadiusBonus;
+        burstOnHitColor = '#a3e635';
+        burstOnHitMultiplier = effectivePower * 0.65;
       }
 
       const proj = this.spawnProjectile(zone, {
@@ -4839,6 +5009,12 @@ export class GameWorld {
       const isBloodReaver = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_reave');
       const isVortex = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex');
       const geom = resolveEffectiveSpellGeometry(spell, sp.state, stats.aoeRadiusBonus);
+      const bulwarkRank = getSkillRank(sp.state, 'key_templar_bulwark');
+      const bulwarkSmiteProc =
+        spell.id === 'paladin_holy_smite' && bulwarkRank > 0 && (sp.starlightCharges ?? 0) >= 3;
+      if (bulwarkSmiteProc) {
+        sp.starlightCharges = 0;
+      }
 
       if (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_crushing')) {
         effectiveExtraCrit += 25;
@@ -4862,6 +5038,12 @@ export class GameWorld {
         if (hasMutator(sp.state, 'pld_mut_smite_grace')) {
           const graceWard = Math.round(60 * (1 + stats.shieldPowerPct));
           sp.state.shieldHp = Math.max(sp.state.shieldHp, graceWard);
+        }
+      } else if (spell.id === 'templar_solar_hammerfall') {
+        // Scales extra hammerfall damage from Defense so Starloom Templar tank gear packs a punch!
+        effectivePower *= 1 + Math.min(0.65, stats.defense / Math.max(80, stats.attackPower * 1.4));
+        if (bulwarkRank > 0) {
+          sp.starlightCharges = Math.min(3, (sp.starlightCharges ?? 0) + 1);
         }
       } else if (isVortex) {
         effectiveExtraCrit += 20;
@@ -4972,7 +5154,12 @@ export class GameWorld {
         lineLength: geom.shape === 'line' ? geom.reach : undefined,
         lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
         crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
-        text: spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing' ? 'BONK!' : undefined,
+        text:
+          bulwarkSmiteProc
+            ? 'STARLIGHT BULWARK!'
+            : spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing'
+              ? 'BONK!'
+              : undefined,
         timestamp: nowMs
       });
 
@@ -4980,6 +5167,7 @@ export class GameWorld {
       let furthestBeamAlong = -1;
       let solarTipX = endX;
       let solarTipY = endY;
+      const blightstormHits: ServerMonster[] = [];
 
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0) continue;
@@ -5006,6 +5194,23 @@ export class GameWorld {
             false,
             spell.id
           );
+          if (spell.id === 'pathfinder_blightstorm_arrows') {
+            blightstormHits.push(mon);
+          }
+          if (bulwarkSmiteProc && mon.hp > 0 && !mon.isWorldBoss && !mon.isTrainingDummy) {
+            mon.stunnedUntil = Math.max(mon.stunnedUntil ?? 0, nowMs + 1800);
+            mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + 1800);
+            this.emitEffect(zone.id, {
+              kind: 'warning',
+              fromX: sp.state.x,
+              fromY: sp.state.y,
+              toX: mon.x,
+              toY: mon.y - 0.5,
+              text: 'BULWARK STUN!',
+              color: '#fde047',
+              timestamp: nowMs
+            });
+          }
           // Berserker Whirlwind Vortex mutator: physically pulls nearby non-boss foes inward!
           if (
             isVortex &&
@@ -5025,6 +5230,62 @@ export class GameWorld {
               mon.movePath.length = 0;
             }
           }
+          // Solar Archmage Solar Singularity: vacuum pulls non-boss adds toward the singularity core!
+          if (
+            spell.id === 'fire_solar_singularity' &&
+            mon.hp > 0 &&
+            !mon.isBoss &&
+            !mon.isWorldBoss &&
+            !mon.isTrainingDummy
+          ) {
+            const dxIn = centerX - mon.x;
+            const dyIn = centerY - mon.y;
+            const dIn = Math.hypot(dxIn, dyIn);
+            if (dIn > 0.6) {
+              const pullStep = Math.min(1.35, dIn - 0.45);
+              const pulled = moveContinuous(zone.map, mon.x, mon.y, dxIn / dIn, dyIn / dIn, 1, pullStep);
+              mon.x = pulled.x;
+              mon.y = pulled.y;
+              mon.movePath.length = 0;
+            }
+          }
+        }
+      }
+
+      // Pathfinder Blightstorm Arrows: spread 7s poison & trigger an instant venom tick to up to 5 nearby enemies!
+      if (spell.id === 'pathfinder_blightstorm_arrows' && blightstormHits.length > 0) {
+        const spreadIds = new Set<string>();
+        const venomTick = Math.max(12, Math.round(stats.attackPower * 0.45));
+        for (const anchor of blightstormHits) {
+          for (const other of zone.monsters.values()) {
+            if (other.hp <= 0 || other.isTrainingDummy || spreadIds.has(other.id)) continue;
+            if (Math.hypot(other.x - anchor.x, other.y - anchor.y) <= 4.5) {
+              spreadIds.add(other.id);
+              other.poisonedUntil = Math.max(other.poisonedUntil ?? 0, nowMs + 7000);
+              other.poisonSourcePlayerId = sp.state.id;
+              other.poisonDamage = Math.max(other.poisonDamage ?? 0, Math.max(8, Math.round(venomTick * 0.35)));
+              other.hp = Math.max(0, other.hp - venomTick);
+              if (other.isWorldBoss) this.recordWorldBossDamage(sp, venomTick);
+              this.emitEffect(zone.id, {
+                kind: 'damage',
+                fromX: anchor.x,
+                fromY: anchor.y,
+                toX: other.x,
+                toY: other.y,
+                value: venomTick,
+                text: `BLIGHT -${venomTick}`,
+                color: '#2dd4bf',
+                sourcePlayerId: sp.state.id,
+                sourceLabel: 'Blightstorm Venom',
+                timestamp: nowMs
+              });
+              if (other.hp <= 0) {
+                this.handleMonsterDeath(sp, zone, other, nowMs);
+              }
+              if (spreadIds.size >= 5) break;
+            }
+          }
+          if (spreadIds.size >= 5) break;
         }
       }
 
@@ -5091,31 +5352,40 @@ export class GameWorld {
           toY: sp.state.y,
           value: leechHeal,
           text: `+${leechHeal} HP`,
-          color: '#f87171',
+          color: '#ff7b8a',
           timestamp: nowMs
         });
       }
-      if (spell.id === 'paladin_holy_smite' && spell.healAmount) {
+      if (spell.id === 'paladin_holy_smite' && (spell.healAmount || bulwarkSmiteProc)) {
         const extraGraceHeal = hasMutator(sp.state, 'pld_mut_smite_grace') ? 35 : 0;
-        const allyHeal = Math.round(
-          (spell.healAmount * (1 + masteryRank * 0.12) + extraGraceHeal + stats.attackPower * 0.45 + sp.state.level * 3) *
-            (1 + stats.healPowerPct)
-        );
-        const allies = this.getXpRecipients(sp, zone.id);
+        const baseAllyHeal = spell.healAmount
+          ? Math.round(
+              (spell.healAmount * (1 + masteryRank * 0.12) + extraGraceHeal + stats.attackPower * 0.45 + sp.state.level * 3) *
+                (1 + stats.healPowerPct)
+            )
+          : 0;
+        const bulwarkPct = bulwarkSmiteProc ? 0.08 + (bulwarkRank - 1) * 0.02 : 0;
+        const allies = this.getFriendlyAlliesInZone(sp, zone, zone.pq?.def.isRaid || bulwarkSmiteProc ? 8 : 4);
         for (const ally of allies) {
-          if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= 4.2) {
-            ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + allyHeal);
-            this.emitEffect(zone.id, {
-              kind: 'heal',
-              fromX: ally.state.x,
-              fromY: ally.state.y,
-              toX: ally.state.x,
-              toY: ally.state.y,
-              value: allyHeal,
-              text: `+${allyHeal} HP`,
-              color: '#fef08a',
-              timestamp: nowMs
-            });
+          const healRange = bulwarkSmiteProc ? 6.5 : 4.2;
+          if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= healRange) {
+            const totalAllyHeal =
+              baseAllyHeal +
+              (bulwarkPct > 0 ? Math.round(ally.state.maxHp * bulwarkPct * (1 + stats.healPowerPct)) : 0);
+            if (totalAllyHeal > 0) {
+              ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + totalAllyHeal);
+              this.emitEffect(zone.id, {
+                kind: 'heal',
+                fromX: ally.state.x,
+                fromY: ally.state.y,
+                toX: ally.state.x,
+                toY: ally.state.y,
+                value: totalAllyHeal,
+                text: bulwarkSmiteProc ? `BULWARK +${totalAllyHeal} HP` : `+${totalAllyHeal} HP`,
+                color: '#fef08a',
+                timestamp: nowMs
+              });
+            }
           }
         }
       }
@@ -5147,6 +5417,56 @@ export class GameWorld {
         this.applyDamageToMonster(sp, zone, mon, 1.35, 0, '#7dd3fc', nowMs, false, true);
       }
     }
+  }
+
+  private triggerPathfinderShadowReflex(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    aimX: number,
+    aimY: number,
+    nowMs: number
+  ): void {
+    const rank = getSkillRank(sp.state, 'key_pathfinder_reflex');
+    if (rank <= 0) return;
+    const powerMult = 0.75 * (1 + (rank - 1) * 0.15);
+    const baseAngle = Math.atan2(aimY, aimX);
+    const speed = 15.5;
+    for (const offsetRad of [-0.14, 0.14]) {
+      const ang = baseAngle + offsetRad;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      const proj = this.spawnProjectile(zone, {
+        ownerKind: 'player',
+        ownerId: sp.state.id,
+        x: sp.state.x + dx * 0.35,
+        y: sp.state.y + dy * 0.35,
+        vx: dx * speed,
+        vy: dy * speed,
+        radius: 0.42,
+        style: 'arrow',
+        color: '#2dd4bf',
+        spellId: 'pathfinder_shadow_reflex',
+        maxRange: 7.5,
+        powerMultiplier: powerMult,
+        extraCrit: 10,
+        attackPower: 0,
+        pierce: false,
+        sourceSpellId: 'pathfinder_shadow_reflex'
+      });
+      this.stepSingleProjectile(zone, proj, 0.025, nowMs);
+    }
+    this.emitEffect(zone.id, {
+      kind: 'aoe',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      radius: 1.15,
+      text: 'SHADOW REFLEX!',
+      color: '#2dd4bf',
+      sourcePlayerId: sp.state.id,
+      timestamp: nowMs
+    });
   }
 
   private tryTriggerCounterWave(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
@@ -5191,10 +5511,20 @@ export class GameWorld {
     const tpl = MONSTER_TEMPLATES[mon.templateId];
     const slayerHelm = getSlayerHelmBonus(sp.state, mon.templateId);
     const vulnMult = mon.vulnerableUntil && mon.vulnerableUntil > nowMs ? 1.25 : 1;
-    const exposedMult = mon.exposedUntil && mon.exposedUntil > nowMs ? 1.18 : 1;
+    let bonusCritFromSynergy = 0;
+    // Raid Debuff Amplification Cap: combine Exposed (+18%), Armor Shatter (+15% phys),
+    // Magic Vulnerability (+12% magic), and True-Sight Mark (+15% & +10% Crit) strictly <= 1.35x!
+    let raidDebuffSum = 0;
+    if ((mon.exposedUntil ?? 0) > nowMs) raidDebuffSum += 0.18;
+    if ((mon.armorShatterUntil ?? 0) > nowMs && sp.state.classId !== 'wizard') raidDebuffSum += 0.15;
+    if ((mon.magicVulnUntil ?? 0) > nowMs && sp.state.classId === 'wizard') raidDebuffSum += 0.12;
+    if ((mon.markedRaidUntil ?? 0) > nowMs) {
+      raidDebuffSum += 0.15;
+      bonusCritFromSynergy += 10;
+    }
+    const raidDebuffMult = Math.min(MAX_RAID_DEBUFF_AMP, 1 + raidDebuffSum);
     const actionKeyForBonus = sourceSpellId ?? getEffectiveBasicAttack(sp.state).id;
     let aspectDmgMult = 1;
-    let bonusCritFromSynergy = 0;
 
     if (
       hasEquippedAspect(sp.state.equipment, 'aspect_thermal_echo') &&
@@ -5235,12 +5565,32 @@ export class GameWorld {
     if (sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.25;
     }
+    if (sourceSpellId === 'ice_absolute_zero_lance' && (mon.chilledUntil ?? 0) > nowMs) {
+      aspectDmgMult *= 1.4;
+    }
     if (sourceSpellId === 'pyro_cinder_nova' && (mon.burningUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.12;
     }
     if (sourceSpellId === 'sniper_deadeye_shot' && (mon.exposedUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.10;
     }
+    // Starlight Marksman Keystone: Ballistic Cadence — hitting from >4.5 tiles stacks +4% damage (up to 5 stacks = +20%)!
+    const cadenceRank = getSkillRank(sp.state, 'key_marksman_cadence');
+    if (cadenceRank > 0) {
+      if ((sp.cadenceExpiresAt ?? 0) <= nowMs) {
+        sp.cadenceStacks = 0;
+      }
+      if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) > 4.5) {
+        sp.cadenceStacks = Math.min(5, (sp.cadenceStacks ?? 0) + 1);
+        sp.cadenceExpiresAt = nowMs + 8000;
+      }
+      if ((sp.cadenceStacks ?? 0) > 0 && (sp.cadenceExpiresAt ?? 0) > nowMs) {
+        aspectDmgMult *= 1 + (sp.cadenceStacks ?? 0) * 0.04;
+      }
+    }
+    const guaranteedCrit =
+      sourceSpellId === 'marksman_piercing_starbolt' &&
+      ((mon.markedRaidUntil ?? 0) > nowMs || (mon.exposedUntil ?? 0) > nowMs);
     if (mon.isBoss || mon.isElite || mon.isSuperior) {
       const slayerBossBonus = computePlayerStats(sp.state, nowMs).skillMilestones.bossDamageBonusPct;
       if (slayerBossBonus > 0) {
@@ -5320,11 +5670,12 @@ export class GameWorld {
       : evaluateMonsterDamageAffinity(mon.templateId, attackAffinityTags);
 
     const effectivePower =
-      powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * exposedMult * aspectDmgMult * affinityCheck.mult;
+      powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * raidDebuffMult * aspectDmgMult * affinityCheck.mult;
     const effectiveExtraCrit = extraCrit + (slayerHelm?.critBonus ?? 0) + bonusCritFromSynergy;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
       powerMultiplier: effectivePower,
       extraCritChance: effectiveExtraCrit,
+      guaranteedCrit,
       isFallbackRanged,
       targetLevel: tpl.level,
       nowMs,
@@ -5644,6 +5995,44 @@ export class GameWorld {
         const rimeWard = Math.round(45 * (1 + derived.shieldPowerPct));
         sp.state.shieldHp = Math.max(sp.state.shieldHp, rimeWard);
       }
+      // Lv.70 3rd Job on-hit raid debuffs & detonations
+      if (sourceSpellId === 'warlord_sunder_earth') {
+        const sunderRank = getSkillRank(sp.state, 'wld_sunder_mastery');
+        mon.armorShatterUntil = Math.max(mon.armorShatterUntil ?? 0, nowMs + 8000 + sunderRank * 1000);
+      }
+      if (sourceSpellId === 'fire_solar_singularity') {
+        const singRank = getSkillRank(sp.state, 'sol_singularity_mastery');
+        mon.magicVulnUntil = Math.max(mon.magicVulnUntil ?? 0, nowMs + 8000 + singRank * 1000);
+      }
+      if (sourceSpellId === 'marksman_true_sight_volley') {
+        const tsRank = getSkillRank(sp.state, 'mkm_truesight_mastery');
+        mon.markedRaidUntil = Math.max(mon.markedRaidUntil ?? 0, nowMs + 10000 + tsRank * 1000);
+      }
+      if (sourceSpellId === 'fire_supernova_pillar' && (mon.burningUntil ?? 0) > nowMs && mon.hp > 0) {
+        mon.burningUntil = 0;
+        const eruptDmg = Math.max(24, Math.round(roll.damage * 0.45));
+        mon.hp = Math.max(0, mon.hp - eruptDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, eruptDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.4,
+          radius: 2.4,
+          value: eruptDmg,
+          text: `SUPERNOVA DETONATION! -${eruptDmg}`,
+          color: '#fb923c',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Supernova Detonation',
+          timestamp: nowMs
+        });
+      }
+      if (sourceSpellId === 'pathfinder_shadow_reflex') {
+        mon.poisonedUntil = Math.max(mon.poisonedUntil ?? 0, nowMs + 6000);
+        mon.poisonSourcePlayerId = sp.state.id;
+        mon.poisonDamage = Math.max(mon.poisonDamage ?? 0, Math.max(8, Math.round(roll.damage * 0.14)));
+      }
     }
 
     // Elemental & Class Party Combos (Thermal Shatter, Venom Rupture, Radiant Retribution, Hemorrhage Burst, Ice Shatter)
@@ -5662,9 +6051,11 @@ export class GameWorld {
       const comboReady = nowMs - (mon.lastComboAt ?? 0) >= 1100;
 
       let triggeredCombo = false;
+      let iceShatterTriggered = false;
       if (comboReady && ((isFire && (mon.chilledUntil ?? 0) > nowMs) || (isFrost && (mon.burningUntil ?? 0) > nowMs))) {
         // Combo 1: Fire + Chill -> THERMAL SHATTER!
         triggeredCombo = true;
+        iceShatterTriggered = true;
         mon.lastComboAt = nowMs;
         mon.chilledUntil = 0;
         mon.burningUntil = 0;
@@ -5706,9 +6097,14 @@ export class GameWorld {
             if (other.hp <= 0) this.handleMonsterDeath(sp, zone, other, nowMs);
           }
         }
-      } else if (comboReady && sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
-        // Combo 1b: Shatter Lance + Chilled -> ICE SHATTER!
+      } else if (
+        comboReady &&
+        (sourceSpellId === 'cryo_shatter_lance' || sourceSpellId === 'ice_absolute_zero_lance') &&
+        (mon.chilledUntil ?? 0) > nowMs
+      ) {
+        // Combo 1b: Shatter Lance / Absolute Zero Lance + Chilled -> ICE SHATTER!
         triggeredCombo = true;
+        iceShatterTriggered = true;
         mon.lastComboAt = nowMs;
         if (!hasMutator(sp.state, 'cryo_mut_lance_permafrost')) {
           mon.chilledUntil = 0;
@@ -5913,6 +6309,30 @@ export class GameWorld {
             });
           }
         }
+      }
+
+      // Glacial Archmage Keystone: Shatter Resonance — Shatter combos or boss Frost hits restore MP & trim Frost Nova CD!
+      const resonanceRank = getSkillRank(sp.state, 'key_ice_resonance');
+      if (resonanceRank > 0 && (iceShatterTriggered || ((mon.isBoss || mon.isWorldBoss) && isFrost))) {
+        const mpRestore = Math.max(4, Math.round(sp.state.maxMp * (0.06 + (resonanceRank - 1) * 0.01)));
+        sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + mpRestore);
+        if (sp.state.spellCooldowns.wizard_frost_nova && sp.state.spellCooldowns.wizard_frost_nova > nowMs) {
+          sp.state.spellCooldowns.wizard_frost_nova = Math.max(
+            nowMs,
+            sp.state.spellCooldowns.wizard_frost_nova - 1500
+          );
+        }
+        this.emitEffect(zone.id, {
+          kind: 'heal',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          value: mpRestore,
+          text: `RESONANCE +${mpRestore} MP`,
+          color: '#7dd3fc',
+          timestamp: nowMs
+        });
       }
 
       // Legendary Aspect: Siphon Ward (Triggering any Elemental or Party Combo grants a 12% Max HP protective ward)
@@ -6183,6 +6603,22 @@ export class GameWorld {
           timestamp: nowMs
         });
       }
+      // Crimson Warlord Keystone: Blood-Forged Momentum — boss crits below 35% HP refund 30%+ Whirlwind & Rend CD!
+      const momentumRank = getSkillRank(sp.state, 'key_warlord_momentum');
+      if (
+        momentumRank > 0 &&
+        (mon.isBoss || mon.isWorldBoss) &&
+        mon.hp / Math.max(1, mon.maxHp) < 0.35
+      ) {
+        const refundFrac = 0.3 + (momentumRank - 1) * 0.05;
+        for (const cdKey of ['berserker_whirlwind', 'berserker_crimson_rend']) {
+          const readyAt = sp.state.spellCooldowns[cdKey];
+          if (readyAt && readyAt > nowMs) {
+            const rem = readyAt - nowMs;
+            sp.state.spellCooldowns[cdKey] = Math.max(nowMs, readyAt - Math.round(rem * refundFrac));
+          }
+        }
+      }
       // Legendary Aspect: Deadeye Surge (Crit against Exposed or far enemy 5+ tiles refunds 1.2s cooldowns)
       if (
         !suppressAspects &&
@@ -6194,6 +6630,33 @@ export class GameWorld {
             sp.state.spellCooldowns[cdKey] = Math.max(nowMs, sp.state.spellCooldowns[cdKey] - 1200);
           }
         }
+      }
+    }
+
+    // Active Lifesteal Buffs (e.g. Warlord Avatar of Fury)
+    if (roll.damage > 0 && sp.state.hp < sp.state.maxHp) {
+      let buffLeechPct = 0;
+      for (const b of sp.state.buffs) {
+        if (b.expiresAt > nowMs && b.lifeLeechPct) {
+          buffLeechPct += b.lifeLeechPct;
+        }
+      }
+      if (buffLeechPct > 0) {
+        const furyHeal = Math.max(1, Math.round(roll.damage * Math.min(0.4, buffLeechPct)));
+        sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + furyHeal);
+        this.emitEffect(zone.id, {
+          kind: 'heal',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          value: furyHeal,
+          text: `+${furyHeal}`,
+          color: '#fb7185',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Avatar Lifesteal',
+          timestamp: nowMs
+        });
       }
     }
 
@@ -6312,6 +6775,9 @@ export class GameWorld {
     mon.poisonedUntil = 0;
     mon.bleedingUntil = 0;
     mon.exposedUntil = 0;
+    mon.armorShatterUntil = 0;
+    mon.magicVulnUntil = 0;
+    mon.markedRaidUntil = 0;
     mon.lastStatusDotAt = 0;
     mon.burnSourcePlayerId = null;
     mon.burnDamage = 0;
@@ -6620,7 +7086,15 @@ export class GameWorld {
     mon.targetPlayerId = null;
     this.resetMonsterCombatState(mon);
 
-    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !zone.trial && !mon.isSuperior && !mon.isWorldBoss) {
+    if (
+      tpl.respawnMs > 0 &&
+      !zone.pq &&
+      !zone.rift &&
+      !zone.trial &&
+      !zone.thirdJobTrial &&
+      !mon.isSuperior &&
+      !mon.isWorldBoss
+    ) {
       mon.respawnAt = nowMs + tpl.respawnMs;
     } else {
       zone.monsters.delete(mon.id);
@@ -6629,6 +7103,19 @@ export class GameWorld {
     for (const p of this.players.values()) {
       if (p.state.targetId === mon.id) {
         this.clearTarget(p);
+      }
+    }
+
+    // Crimson Warlord Keystone: Blood-Forged Momentum — kills refund 30%+ Whirlwind & Rend remaining CD!
+    const killMomentumRank = getSkillRank(killer.state, 'key_warlord_momentum');
+    if (killMomentumRank > 0 && !mon.isTrainingDummy) {
+      const refundFrac = 0.3 + (killMomentumRank - 1) * 0.05;
+      for (const cdKey of ['berserker_whirlwind', 'berserker_crimson_rend']) {
+        const readyAt = killer.state.spellCooldowns[cdKey];
+        if (readyAt && readyAt > nowMs) {
+          const rem = readyAt - nowMs;
+          killer.state.spellCooldowns[cdKey] = Math.max(nowMs, readyAt - Math.round(rem * refundFrac));
+        }
       }
     }
 
@@ -6759,6 +7246,17 @@ export class GameWorld {
           member.send({
             type: 'toast',
             text: `2nd Job Ready! Visit ${mentor} inside the ${hall} to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
+            tone: 'success'
+          });
+        } else if (
+          member.state.level === THIRD_JOB_UNLOCK_LEVEL &&
+          member.state.subClass &&
+          !member.state.thirdJob
+        ) {
+          const thirdDef = getThirdJobForSubClass(member.state.subClass);
+          member.send({
+            type: 'toast',
+            text: `✦ 3rd Job Awakening Ready! Visit Nomad Sage Zahra or open Abilities to challenge your ${thirdDef?.name ?? '3rd Job'} Mirror Trial!`,
             tone: 'success'
           });
         }
@@ -7078,6 +7576,40 @@ export class GameWorld {
       this.checkTrialWaveCleared(zone, nowMs);
     }
 
+    if (
+      zone.thirdJobTrial &&
+      !zone.thirdJobTrial.cleared &&
+      mon.templateId === zone.thirdJobTrial.phantomTemplateId
+    ) {
+      zone.thirdJobTrial.cleared = true;
+      const thirdDef = THIRD_JOB_DEFS[zone.thirdJobTrial.thirdJobId];
+      killer.state.questFlags = {
+        ...(killer.state.questFlags ?? {}),
+        third_job_mirror_cleared: true,
+        [`third_job_mirror_cleared_${zone.thirdJobTrial.subClass}`]: true
+      };
+      killer.dirtySave = true;
+      for (const portal of zone.map.portals) {
+        portal.locked = false;
+      }
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: killer.state.x,
+        fromY: killer.state.y,
+        toX: killer.state.x,
+        toY: killer.state.y,
+        text: 'MIRROR TRIAL CLEARED!',
+        color: thirdDef?.color ?? '#fde047',
+        timestamp: nowMs
+      });
+      killer.send({
+        type: 'toast',
+        text: `✦ Victory! You bested your ${thirdDef?.name ?? '3rd Job'} Mirror Phantom! Exit portal unsealed — Awaken your 3rd Job in Abilities or return to Nomad Sage Zahra!`,
+        tone: 'success'
+      });
+      this.sendZoneSnapshotToPlayer(killer, nowMs);
+    }
+
     if (!mon.isTrainingDummy) {
       this.progressDailyBounty(killer, 'slay_monsters', 1, nowMs);
       if (
@@ -7289,6 +7821,39 @@ export class GameWorld {
       }
     }
     return members.length > 0 ? members : [killer];
+  }
+
+  private getFriendlyAlliesInZone(
+    caster: ServerPlayer,
+    zone: ZoneRuntime,
+    maxTargets = 4
+  ): ServerPlayer[] {
+    const allies: ServerPlayer[] = [caster];
+    const seen = new Set<string>([caster.state.id]);
+    if (zone.pq?.def.isRaid) {
+      for (const other of this.players.values()) {
+        if (allies.length >= maxTargets) break;
+        if (other.state.zoneId !== zone.id || seen.has(other.state.id)) continue;
+        if (other.state.hp <= 0) continue;
+        seen.add(other.state.id);
+        allies.push(other);
+      }
+      return allies;
+    }
+    if (caster.state.partyId) {
+      const party = this.parties.get(caster.state.partyId);
+      if (party) {
+        for (const m of party.members) {
+          if (allies.length >= maxTargets) break;
+          const p = this.players.get(m.id);
+          if (p && p.state.zoneId === zone.id && !seen.has(p.state.id) && p.state.hp > 0) {
+            seen.add(p.state.id);
+            allies.push(p);
+          }
+        }
+      }
+    }
+    return allies;
   }
 
   private spawnGroundLoot(
@@ -8136,6 +8701,200 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
+  private handleStartThirdJobTrial(sp: ServerPlayer, nowMs: number): void {
+    if (getPlayerJobTier(sp.state) < 2 || !sp.state.subClass) {
+      sp.send({
+        type: 'toast',
+        text: `Advance to a 2nd Job Specialization (Lv.${SUBCLASS_UNLOCK_LEVEL}) before challenging the 3rd Job Mirror Trial.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (sp.state.level < THIRD_JOB_UNLOCK_LEVEL) {
+      sp.send({
+        type: 'toast',
+        text: `The 3rd Job Mirror Trial unlocks at Level ${THIRD_JOB_UNLOCK_LEVEL}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (sp.state.thirdJob) {
+      const thirdName = THIRD_JOB_DEFS[sp.state.thirdJob]?.name ?? '3rd Job';
+      sp.send({
+        type: 'toast',
+        text: `You have already awakened as ${thirdName}.`,
+        tone: 'info'
+      });
+      return;
+    }
+    const thirdDef = getThirdJobForSubClass(sp.state.subClass);
+    if (!thirdDef) return;
+
+    const curZone = this.getZoneForPlayer(sp);
+    if (curZone.pq || curZone.rift || curZone.trial) {
+      sp.send({
+        type: 'toast',
+        text: 'Finish or leave your current instance before entering the Starloom Mirror Trial.',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const instanceId = `mirror_trial_${generateId().slice(0, 8)}`;
+    const bp = createThirdJobMirrorTrialMap(
+      instanceId,
+      sp.state.subClass,
+      thirdDef.phantomTemplateId,
+      thirdDef.name
+    );
+    const runtime: ZoneRuntime = {
+      id: instanceId,
+      map: bp.map,
+      monsters: new Map(),
+      projectiles: new Map(),
+      loot: new Map(),
+      obelisks: [],
+      shrines: [],
+      resourceNodes: [],
+      pqBonusChests: [],
+      groundAuras: [],
+      pq: null,
+      rift: null,
+      trial: null,
+      thirdJobTrial: {
+        ownerPlayerId: sp.state.id,
+        subClass: sp.state.subClass,
+        thirdJobId: thirdDef.id,
+        phantomTemplateId: thirdDef.phantomTemplateId,
+        cleared: false
+      }
+    };
+    for (const spawn of bp.spawns) {
+      const mon = this.spawnMonsterInZone(runtime, spawn.templateId, spawn.x, spawn.y);
+      if (mon) {
+        mon.respawnAt = null;
+      }
+    }
+    this.zones.set(instanceId, runtime);
+    this.recomputeVitals(sp.state, nowMs);
+    sp.state.hp = sp.state.maxHp;
+    sp.state.mp = sp.state.maxMp;
+    this.teleportPlayer(sp, instanceId, bp.map.spawnX, bp.map.spawnY, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `✦ Entered the Mirror Sanctum! Defeat your ${thirdDef.name} Phantom to awaken your Lv.${THIRD_JOB_UNLOCK_LEVEL} 3rd Job!`,
+      tone: 'info'
+    });
+  }
+
+  private handleAwakenThirdJob(sp: ServerPlayer, nowMs: number): void {
+    if (getPlayerJobTier(sp.state) < 2 || !sp.state.subClass) {
+      sp.send({
+        type: 'toast',
+        text: `Advance to a 2nd Job Specialization (Lv.${SUBCLASS_UNLOCK_LEVEL}) before 3rd Job Awakening.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (sp.state.level < THIRD_JOB_UNLOCK_LEVEL) {
+      sp.send({
+        type: 'toast',
+        text: `3rd Job Awakening unlocks at Level ${THIRD_JOB_UNLOCK_LEVEL}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (sp.state.thirdJob) {
+      const thirdName = THIRD_JOB_DEFS[sp.state.thirdJob]?.name ?? '3rd Job';
+      sp.send({ type: 'toast', text: `Already awakened as ${thirdName}.`, tone: 'info' });
+      return;
+    }
+    const thirdDef = getThirdJobForSubClass(sp.state.subClass);
+    if (!thirdDef) return;
+
+    const clearedTrial = Boolean(
+      sp.state.questFlags?.third_job_mirror_cleared ||
+        sp.state.questFlags?.[`third_job_mirror_cleared_${sp.state.subClass}`]
+    );
+    if (!clearedTrial) {
+      sp.send({
+        type: 'toast',
+        text: `Defeat your ${thirdDef.name} Phantom in the Starloom Mirror Trial first!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    sp.state.jobTier = 3;
+    sp.state.thirdJob = thirdDef.id;
+    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + THIRD_JOB_BONUS_SP;
+
+    // Auto-bind both newly awakened Lv.70 3rd Job active spells into open Action Bar slots!
+    const thirdSpells = getThirdJobSpells(thirdDef.id);
+    const bars = normalizeActionBars(sp.state);
+    for (const ts of thirdSpells) {
+      if (isSpellBoundOnAnyBar(sp.state, ts.id)) continue;
+      let placed = false;
+      const barOrder =
+        bars.length > 1 ? [1, 0, ...bars.map((_, idx) => idx).filter((i) => i > 1)] : [0];
+      for (const bi of barOrder) {
+        const emptySlot = bars[bi].findIndex((entry) => !entry);
+        if (emptySlot !== -1) {
+          bars[bi][emptySlot] = ts.id;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed && bars.length < MAX_ACTION_BARS) {
+        bars.push([ts.id, '', '', '', '']);
+      }
+    }
+    sp.state.actionBars = bars;
+    syncEquippedFromActiveBar(sp.state);
+
+    this.recomputeVitals(sp.state, nowMs);
+    sp.state.hp = sp.state.maxHp;
+    sp.state.mp = sp.state.maxMp;
+    sp.dirtySave = true;
+
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `3RD JOB: ${thirdDef.name.toUpperCase()}!`,
+      color: thirdDef.color,
+      timestamp: nowMs
+    });
+    const unlockedNames = thirdSpells.map((s) => s.name).join(' & ');
+    sp.send({
+      type: 'toast',
+      text: `✦ Awakened as ${thirdDef.name} (${thirdDef.title})! +${THIRD_JOB_BONUS_SP} Ability Points & unlocked ${unlockedNames}!`,
+      tone: 'success'
+    });
+    this.broadcastChat({
+      id: generateId(),
+      channel: 'system',
+      sender: 'Realm',
+      text: `✦ ${sp.state.name} has awakened to 3rd Job: ${thirdDef.name} (${thirdDef.title})!`,
+      timestamp: nowMs
+    });
+    this.emitTelemetry(
+      'third_job_awakened',
+      sp.state,
+      {
+        classId: sp.state.classId,
+        subClass: sp.state.subClass,
+        thirdJob: thirdDef.id,
+        level: sp.state.level
+      },
+      nowMs
+    );
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleRespecSubClass(sp: ServerPlayer, subClass: SubClassId, nowMs: number): void {
     const def = SUBCLASS_DEFS[subClass];
     if (!def) return;
@@ -8156,6 +8915,7 @@ export class GameWorld {
       return;
     }
     const prevSubClass = sp.state.subClass;
+    const prevThirdJob = sp.state.thirdJob ?? null;
     if (prevSubClass === def.id) {
       sp.send({ type: 'toast', text: `You are already a ${def.name}.`, tone: 'info' });
       return;
@@ -8182,11 +8942,15 @@ export class GameWorld {
       paidLabel = `${SUBCLASS_RESPEC_GOLD_COST.toLocaleString()}g`;
     }
 
-    // Refund ability points invested exclusively in the previous 2nd Job's nodes
+    // Refund ability points invested exclusively in the previous 2nd & 3rd Job's nodes
     let refundedSp = 0;
     const ranks = sp.state.skillRanks ?? {};
     for (const node of Object.values(SKILL_NODE_MAP)) {
-      if (SKILL_BRANCH_MAP[node.branchId]?.requiredSubClass === prevSubClass) {
+      const br = SKILL_BRANCH_MAP[node.branchId];
+      if (
+        br?.requiredSubClass === prevSubClass ||
+        (prevThirdJob && br?.requiredThirdJob === prevThirdJob)
+      ) {
         const pts = ranks[node.id] ?? 0;
         if (pts > 0) {
           refundedSp += pts;
@@ -8197,7 +8961,7 @@ export class GameWorld {
     sp.state.skillRanks = ranks;
     sp.state.unspentSp = (sp.state.unspentSp ?? 0) + refundedSp;
 
-    // Swap out old subclass spells on action bars for the new subclass's spells
+    // Swap out old 2nd Job (and 3rd Job, if awakened) spells on action bars for the new branch's spells
     const oldSpellIds = new Set(getSubClassSpells(prevSubClass).map((s) => s.id));
     const newSpells = getSubClassSpells(def.id);
     const bars = normalizeActionBars(sp.state);
@@ -8221,6 +8985,34 @@ export class GameWorld {
         }
       }
     }
+
+    const nextThirdDef = prevThirdJob ? THIRD_JOB_BY_SUBCLASS[def.id] : null;
+    if (prevThirdJob && nextThirdDef) {
+      const oldThirdIds = new Set(getThirdJobSpells(prevThirdJob).map((s) => s.id));
+      const newThirdSpells = getThirdJobSpells(nextThirdDef.id);
+      let thirdCursor = 0;
+      for (const bar of bars) {
+        for (let idx = 0; idx < bar.length; idx++) {
+          if (oldThirdIds.has(bar[idx])) {
+            bar[idx] = newThirdSpells[thirdCursor]?.id ?? '';
+            thirdCursor += 1;
+          }
+        }
+      }
+      for (; thirdCursor < newThirdSpells.length; thirdCursor++) {
+        const nextSpell = newThirdSpells[thirdCursor];
+        if (!nextSpell || bars.some((b) => b.includes(nextSpell.id))) continue;
+        for (const bar of bars) {
+          const emptyIdx = bar.findIndex((entry) => !entry);
+          if (emptyIdx !== -1) {
+            bar[emptyIdx] = nextSpell.id;
+            break;
+          }
+        }
+      }
+      sp.state.thirdJob = nextThirdDef.id;
+      sp.state.jobTier = 3;
+    }
     sp.state.actionBars = bars;
 
     // Update main attack if the hero had the previous 2nd-job main attack equipped
@@ -8237,19 +9029,20 @@ export class GameWorld {
     sp.dirtySave = true;
 
     const zone = this.getZoneForPlayer(sp);
+    const displayLabel = nextThirdDef ? `${def.name} / ${nextThirdDef.name}` : def.name;
     this.emitEffect(zone.id, {
       kind: 'levelup',
       fromX: sp.state.x,
       fromY: sp.state.y,
       toX: sp.state.x,
       toY: sp.state.y,
-      text: `RESPEC: ${def.name.toUpperCase()}!`,
-      color: def.color,
+      text: `RESPEC: ${(nextThirdDef?.name ?? def.name).toUpperCase()}!`,
+      color: nextThirdDef?.color ?? def.color,
       timestamp: nowMs
     });
     sp.send({
       type: 'toast',
-      text: `Reawakened as ${def.name} (${paidLabel})!${refundedSp > 0 ? ` Refunded ${refundedSp} Ability Point${refundedSp === 1 ? '' : 's'}.` : ''}`,
+      text: `Reawakened as ${displayLabel} (${paidLabel})!${refundedSp > 0 ? ` Refunded ${refundedSp} Ability Point${refundedSp === 1 ? '' : 's'}.` : ''}`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -12347,6 +13140,24 @@ export class GameWorld {
         sp.state.tutorial.step = 'depart';
       }
       unlockLabels.push('Valenhold Sailboat unlocked on the East Pier!');
+    }
+
+    if (
+      quest.id.startsWith('quest_3rd_job_') &&
+      !sp.state.thirdJob &&
+      sp.state.level >= THIRD_JOB_UNLOCK_LEVEL &&
+      sp.state.subClass
+    ) {
+      sp.state.questFlags = {
+        ...(sp.state.questFlags ?? {}),
+        third_job_mirror_cleared: true,
+        [`third_job_mirror_cleared_${sp.state.subClass}`]: true
+      };
+      const thirdDef = getThirdJobForSubClass(sp.state.subClass);
+      if (thirdDef) {
+        unlockLabels.push(`✦ 3rd Job Awakened: ${thirdDef.name} (+${THIRD_JOB_BONUS_SP} Ability Points)`);
+      }
+      this.handleAwakenThirdJob(sp, nowMs);
     }
 
     const event: QuestCompleteEvent = {
@@ -19052,6 +19863,7 @@ export class GameWorld {
         level: sp.state.level,
         classId: sp.state.classId,
         subClass: sp.state.subClass ?? null,
+        thirdJob: sp.state.thirdJob ?? null,
         guildTag: guild?.tag ?? sp.state.guildTag ?? undefined,
         partyId: sp.state.partyId ?? undefined,
         ready: Boolean(lobby.readyByPlayerId.get(pid)),
@@ -19655,6 +20467,7 @@ export class GameWorld {
     member.name = state.name;
     member.classId = state.classId;
     member.subClass = state.subClass ?? null;
+    member.thirdJob = state.thirdJob ?? null;
     member.level = state.level;
     member.online = isOnline;
     member.zoneId = isOnline ? state.zoneId : undefined;
@@ -19673,6 +20486,7 @@ export class GameWorld {
         m.name = online.state.name;
         m.classId = online.state.classId;
         m.subClass = online.state.subClass ?? null;
+        m.thirdJob = online.state.thirdJob ?? null;
         m.level = online.state.level;
         m.online = true;
         m.zoneId = online.state.zoneId;
@@ -19848,6 +20662,7 @@ export class GameWorld {
           name: sp.state.name,
           classId: sp.state.classId,
           subClass: sp.state.subClass ?? null,
+          thirdJob: sp.state.thirdJob ?? null,
           level: sp.state.level,
           rank: 'leader',
           contributionXp: 0,
@@ -19968,6 +20783,7 @@ export class GameWorld {
       name: sp.state.name,
       classId: sp.state.classId,
       subClass: sp.state.subClass ?? null,
+      thirdJob: sp.state.thirdJob ?? null,
       level: sp.state.level,
       rank: 'member',
       contributionXp: 0,
@@ -21807,6 +22623,7 @@ export class GameWorld {
       classId: target.state.classId,
       jobTier: getPlayerJobTier(target.state),
       subClass: target.state.subClass ?? null,
+      thirdJob: target.state.thirdJob ?? null,
       level: target.state.level,
       zoneId: target.state.zoneId,
       zoneName,
@@ -22422,6 +23239,7 @@ export class GameWorld {
       classId: p.classId,
       jobTier: getPlayerJobTier(p),
       subClass: p.subClass ?? null,
+      thirdJob: p.thirdJob ?? null,
       level: p.level,
       hp: p.hp,
       maxHp: p.maxHp,
@@ -23796,12 +24614,13 @@ export class GameWorld {
       }
     }
 
-    // Reap empty private Guild Hall zones after 60s of inactivity to prevent unbounded zone memory leaks
-    if (zone.id.startsWith('guild_hall_')) {
+    // Reap empty private Guild Hall or 3rd Job Mirror Trial zones to prevent unbounded zone memory leaks
+    if (zone.id.startsWith('guild_hall_') || zone.thirdJobTrial) {
+      const reapMs = zone.thirdJobTrial ? 20_000 : GUILD_HALL_EMPTY_REAP_MS;
       if (zonePlayers.length === 0) {
         if (!zone.emptySinceMs) {
           zone.emptySinceMs = nowMs;
-        } else if (nowMs - zone.emptySinceMs >= GUILD_HALL_EMPTY_REAP_MS) {
+        } else if (nowMs - zone.emptySinceMs >= reapMs) {
           this.zones.delete(zone.id);
           return;
         }
@@ -23816,6 +24635,7 @@ export class GameWorld {
       !zone.pq &&
       !zone.rift &&
       !zone.trial &&
+      !zone.thirdJobTrial &&
       zone.projectiles.size === 0 &&
       zone.groundAuras.length === 0 &&
       zone.loot.size === 0
@@ -24984,10 +25804,15 @@ export class GameWorld {
       magicBonus: spec.magicBonus,
       defenseBonus: spec.defenseBonus,
       critBonus: spec.critBonus,
+      critDamageBonus: spec.critDamageBonus,
+      speedBonus: spec.speedBonus,
       moveSpeedBonus: spec.moveSpeedBonus,
       hpRegenPerTick: spec.hpRegenPerTick,
       mpRegenPerTick: spec.mpRegenPerTick,
       damageReductionPct: spec.damageReductionPct,
+      lifeLeechPct: spec.lifeLeechPct,
+      unstoppable: spec.unstoppable,
+      dashCdrPct: spec.dashCdrPct,
       iconKey: spec.iconKey,
       description: spec.description,
       sourceName
@@ -24997,6 +25822,8 @@ export class GameWorld {
   private applyGroundAurasToZone(zone: ZoneRuntime, nowMs: number, zonePlayers?: ServerPlayer[]): void {
     const iter = zonePlayers ?? Array.from(this.players.values()).filter((p) => p.state.zoneId === zone.id);
     const hasAuras = zone.groundAuras.length > 0;
+    const isRaidZone = Boolean(zone.pq?.def.isRaid);
+    const raidAuraCounts = new Map<string, number>();
     for (const sp of iter) {
       if (!hasAuras) {
         if (sp.state.buffs.length > 0 && sp.state.buffs.some((b) => AURA_BUFF_IDS.has(b.id))) {
@@ -25010,17 +25837,23 @@ export class GameWorld {
         if (aura.expiresAt <= nowMs) continue;
         const isEligible =
           sp.state.id === aura.ownerId ||
-          (aura.partyId !== null && sp.state.partyId === aura.partyId);
+          (aura.partyId !== null && sp.state.partyId === aura.partyId) ||
+          (Boolean(aura.raidWide) && isRaidZone);
         if (!isEligible) continue;
         const dist = Math.hypot(sp.state.x - aura.x, sp.state.y - aura.y);
         if (dist <= aura.radius + 0.15) {
+          if (aura.raidWide && isRaidZone) {
+            const count = raidAuraCounts.get(aura.id) ?? 0;
+            if (count >= 8) continue;
+            raidAuraCounts.set(aura.id, count + 1);
+          }
           coveredBuffIds.add(aura.buffSpec.id);
           const remainingMs = Math.max(250, aura.expiresAt - nowMs);
           this.applySpellBuffToPlayer(
             sp,
             aura.buffSpec,
             remainingMs,
-            `Circle Aura • ${aura.ownerName}`,
+            `${aura.raidWide && isRaidZone ? 'Raid Aura' : 'Circle Aura'} • ${aura.ownerName}`,
             nowMs
           );
         }
@@ -25030,6 +25863,41 @@ export class GameWorld {
         sp.state.buffs = sp.state.buffs.filter(
           (b) => !AURA_BUFF_IDS.has(b.id) || coveredBuffIds.has(b.id)
         );
+      }
+    }
+
+    // Enemy hazard ticks inside offensive ground auras (e.g. Thermal Cascade ember pool & Rime Tempest slow)
+    if (hasAuras) {
+      for (const aura of zone.groundAuras) {
+        if (aura.expiresAt <= nowMs) continue;
+        if (!aura.enemyDotPower && !aura.enemySlowPct) continue;
+        const lastTick = aura.lastEnemyTickAt ?? 0;
+        if (nowMs - lastTick < 1000) continue;
+        aura.lastEnemyTickAt = nowMs;
+        const owner = this.players.get(aura.ownerId);
+        for (const mon of Array.from(zone.monsters.values())) {
+          if (mon.hp <= 0 || mon.isTrainingDummy) continue;
+          if (Math.hypot(mon.x - aura.x, mon.y - aura.y) <= aura.radius + (mon.isBoss ? 0.5 : 0.25)) {
+            if (aura.enemySlowPct) {
+              mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 2200);
+            }
+            if (aura.enemyDotPower && owner && owner.state.zoneId === zone.id) {
+              this.applyDamageToMonster(
+                owner,
+                zone,
+                mon,
+                aura.enemyDotPower,
+                0,
+                aura.color,
+                nowMs,
+                false,
+                true,
+                true,
+                aura.kind
+              );
+            }
+          }
+        }
       }
     }
   }
@@ -25490,6 +26358,7 @@ export class GameWorld {
         classId: sp.state.classId,
         jobTier: getPlayerJobTier(sp.state),
         subClass: sp.state.subClass ?? null,
+        thirdJob: sp.state.thirdJob ?? null,
         x: sp.state.x,
         y: sp.state.y,
         dir: sp.state.dir,
@@ -25600,7 +26469,10 @@ export class GameWorld {
         burningUntil: mon.burningUntil,
         poisonedUntil: mon.poisonedUntil,
         bleedingUntil: mon.bleedingUntil,
-        exposedUntil: mon.exposedUntil
+        exposedUntil: mon.exposedUntil,
+        armorShatterUntil: mon.armorShatterUntil,
+        magicVulnUntil: mon.magicVulnUntil,
+        markedRaidUntil: mon.markedRaidUntil
       });
     }
 
@@ -25949,7 +26821,8 @@ export class GameWorld {
       (s.friends ?? []).join(','),
       (s.quickConsumables ?? []).join(','),
       s.cosmetics ? `${s.cosmetics.hairStyle ?? ''}:${s.cosmetics.hairColor ?? ''}:${s.cosmetics.cloakTint ?? ''}:${s.cosmetics.titleId ?? ''}` : '',
-      s.tutorial ? (s.tutorial.completed ? '1' : JSON.stringify(s.tutorial)) : ''
+      s.tutorial ? (s.tutorial.completed ? '1' : JSON.stringify(s.tutorial)) : '',
+      `${s.jobTier ?? 0}:${s.subClass ?? ''}:${s.thirdJob ?? ''}:${s.questFlags?.third_job_mirror_cleared ? '1' : '0'}`
     ].join('|');
     return `${ranks}#${bars}#${slayer}#${unlocks}`;
   }

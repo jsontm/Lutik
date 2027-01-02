@@ -37,6 +37,7 @@ import {
   RARITY_TABLE,
   resolveEffectiveSpellGeometry,
   SPELLS,
+  THIRD_JOB_DEFS,
   WORLD_MAP_ZONE_MAP,
   type ActiveCombatAction,
   type ChatMessage,
@@ -1135,6 +1136,7 @@ export class WorldRenderer {
   public connected = true;
   public showMinimap = true;
   public showWeather = true;
+  public showThirdJobAura = true;
   public showProximitySigns = true;
   public dayNightCycle = false;
   public minimapScale = 1.0;
@@ -11513,6 +11515,34 @@ export class WorldRenderer {
             ctx.restore();
           }
 
+          if (this.showThirdJobAura && p.thirdJob && THIRD_JOB_DEFS[p.thirdJob]) {
+            const thirdDef = THIRD_JOB_DEFS[p.thirdJob];
+            const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+            const ringR = ts * 0.48 + pulse * 1.8;
+            ctx.save();
+            ctx.globalAlpha = 0.36 + pulse * 0.24;
+            ctx.strokeStyle = thirdDef.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(heroBaseX + ts / 2, heroBaseY + ts - 1, ringR, ringR * 0.42, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 0.22 + pulse * 0.16;
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.ellipse(
+              heroBaseX + ts / 2,
+              heroBaseY + ts - 1,
+              ringR * 0.78,
+              ringR * 0.32,
+              0,
+              0,
+              Math.PI * 2
+            );
+            ctx.stroke();
+            ctx.restore();
+          }
+
           if (p.weaponUpgrade >= 5) {
             const auraR = ts * 0.42 + Math.sin(now / 210) * 2;
             ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
@@ -13194,10 +13224,11 @@ export class WorldRenderer {
 
         const nameColor = isSelf ? '#f7e1a0' : isPartyMate ? '#82d7ff' : '#e8dfd0';
         const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
+        const thirdCrest = p.thirdJob && THIRD_JOB_DEFS[p.thirdJob] ? `${THIRD_JOB_DEFS[p.thirdJob].crestGlyph} ` : '';
         const isDuelOpp = Boolean(this.self?.activeDuelOpponentId && p.id === this.self.activeDuelOpponentId);
         this.drawWorldLabel(
           ctx,
-          `${p.name} [${p.level}]${upgradeSuffix}`,
+          `${thirdCrest}${p.name} [${p.level}]${upgradeSuffix}`,
           heroBaseX + ts / 2,
           nameLabelY,
           isDuelOpp ? '#fb923c' : p.isModerator && !isSelf ? '#fde047' : nameColor,

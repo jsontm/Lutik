@@ -65,6 +65,7 @@ import {
   STARFALL_FINAL_QUEST_ID,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  THIRD_JOB_DEFS,
   TOWN_QUEST_BOARDS,
   TUTORIAL_ATTACK_GOAL,
   TUTORIAL_COMBAT_ABILITY_GOAL,
@@ -527,6 +528,25 @@ function setShowWeatherPref(enabled: boolean): void {
   }
 }
 
+const SHOW_THIRD_JOB_AURA_STORAGE_KEY = 'lutik.settings.showThirdJobAura';
+
+function readShowThirdJobAuraPref(): boolean {
+  try {
+    return window.localStorage.getItem(SHOW_THIRD_JOB_AURA_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function setShowThirdJobAuraPref(enabled: boolean): void {
+  renderer.showThirdJobAura = enabled;
+  try {
+    window.localStorage.setItem(SHOW_THIRD_JOB_AURA_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const SHOW_PROXIMITY_SIGNS_STORAGE_KEY = 'lutik.settings.showProximitySigns';
 
 function readShowProximitySignsPref(): boolean {
@@ -812,6 +832,7 @@ function applyUiFontScale(scale: 1 | 1.15 | 1.3): void {
 
 renderer.showMinimap = readShowMinimapPref();
 renderer.showWeather = readShowWeatherPref();
+renderer.showThirdJobAura = readShowThirdJobAuraPref();
 renderer.showProximitySigns = readShowProximitySignsPref();
 renderer.dayNightCycle = readDayNightPref();
 renderer.minimapScale = readMinimapScalePref();
@@ -4485,7 +4506,8 @@ function renderCharacterSelect(): void {
       const jobShort = getPlayerJobDisplayName({
         classId: ch.classId,
         jobTier: ch.jobTier,
-        subClass: ch.subClass ?? null
+        subClass: ch.subClass ?? null,
+        thirdJob: ch.thirdJob ?? null
       });
       pill.innerHTML = `
         <span class="char-strip-pill-name">${escapeHudHtml(ch.name)}</span>
@@ -6357,6 +6379,8 @@ function showPlayerActionPopover(target: PublicPlayer): void {
   actionPopoverPlayer = target;
   const cls = CLASS_DEFS[target.classId];
   const sub = target.subClass ? SUBCLASS_DEFS[target.subClass] : null;
+  const third = target.thirdJob ? THIRD_JOB_DEFS[target.thirdJob] : null;
+  const popoverJobColor = third ? third.color : sub ? sub.color : (target.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor;
   const isFriend = currentFriends.some((f) => f.name.toLowerCase() === target.name.toLowerCase());
   const guildTag = target.guildTag
     ? `<span class="popover-guild-tag" style="color:${escapeHudHtml(target.guildColor ?? '#f5c85c')}">[${escapeHudHtml(target.guildTag)}]</span> `
@@ -6369,7 +6393,7 @@ function showPlayerActionPopover(target: PublicPlayer): void {
     <div class="player-popover-head">
       <div class="player-popover-identity">
         <div class="player-popover-name">${modIcon}${guildTag}<strong>${escapeHudHtml(target.name)}</strong>${modPill} <span class="lvl-tag">Lv.${target.level}</span></div>
-        <div class="player-popover-class" style="color:${sub ? sub.color : (target.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}">${escapeHudHtml(getPlayerJobDisplayName(target))}</div>
+        <div class="player-popover-class" style="color:${popoverJobColor}">${third ? `${escapeHudHtml(third.crestGlyph)} ` : ''}${escapeHudHtml(getPlayerJobDisplayName(target))}</div>
       </div>
       <button type="button" class="window-x-btn" data-popover-close="1" aria-label="Close">✕</button>
     </div>
@@ -9011,6 +9035,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
+    showThirdJobAura: renderer.showThirdJobAura,
     showProximitySigns: renderer.showProximitySigns,
     dayNightCycle: renderer.dayNightCycle,
     reducedScreenShake: renderer.reducedScreenShake,
@@ -9162,6 +9187,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onToggleWeather: (enabled: boolean) => {
       setShowWeatherPref(enabled);
+      hapticTap(false);
+    },
+    onToggleThirdJobAura: (enabled: boolean) => {
+      setShowThirdJobAuraPref(enabled);
       hapticTap(false);
     },
     onToggleProximitySigns: (enabled: boolean) => {

@@ -27,7 +27,8 @@ import {
   getTotalSpentSp,
   SKILL_NODE_MAP,
   STARTING_SP,
-  SUBCLASS_DEFS
+  SUBCLASS_DEFS,
+  THIRD_JOB_DEFS
 } from './skillTree.js';
 import {
   getDefaultBasicAttackId,
@@ -726,11 +727,21 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   } else {
     parsed.subClass = null;
   }
-  parsed.jobTier = parsed.subClass
-    ? 2
-    : parsed.jobTier === 1 || parsed.jobTier === 2
-      ? parsed.jobTier
-      : 0;
+  if (parsed.thirdJob) {
+    const thirdDef = THIRD_JOB_DEFS[parsed.thirdJob];
+    if (!thirdDef || thirdDef.classId !== cls.id || thirdDef.requiredSubClass !== parsed.subClass) {
+      parsed.thirdJob = null;
+    }
+  } else {
+    parsed.thirdJob = null;
+  }
+  parsed.jobTier = parsed.thirdJob
+    ? 3
+    : parsed.subClass
+      ? 2
+      : parsed.jobTier === 1 || parsed.jobTier === 2
+        ? parsed.jobTier
+        : 0;
   const expectedAp = Math.max(0, getTotalEarnedAp(parsed.level) - getTotalSpentAp(parsed));
   parsed.unspentAp =
     typeof parsed.unspentAp === 'number' && Number.isFinite(parsed.unspentAp)
@@ -886,6 +897,7 @@ export function createNewPlayer(
     unspentSp: STARTING_SP,
     skillRanks: {},
     subClass: null,
+    thirdJob: null,
     highestRiftTier: 0,
     collectionLog: {},
     claimedDiaries: [],

@@ -26,7 +26,8 @@ import {
   getPlayerJobTier,
   SP_PER_LEVEL,
   SUBCLASS_DEFS,
-  SUBCLASS_UNLOCK_LEVEL
+  SUBCLASS_UNLOCK_LEVEL,
+  THIRD_JOB_UNLOCK_LEVEL
 } from './skillTree.js';
 import { getEffectiveBasicAttack, getEquippedWeaponArchetype } from './spells.js';
 import type {
@@ -35,6 +36,7 @@ import type {
   CoreStatKey,
   ItemInstance,
   ItemTemplate,
+  JobTier,
   PlayerState,
   SkillProgress,
   SubClassId,
@@ -164,12 +166,25 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 
   let buffGatherSpeed = 0;
   let buffDoubleHarvest = 0;
+  let buffCritDamage = 0;
+  let buffDashCdr = 0;
+  let hasBuffSpeed = false;
   for (const buff of player.buffs) {
     if (buff.expiresAt <= nowMs) continue;
     bonusCrit += buff.critBonus ?? 0;
     bonusDefense += buff.defenseBonus ?? 0;
     bonusAttack += buff.attackBonus ?? 0;
     bonusMagic += buff.magicBonus ?? 0;
+    if (buff.speedBonus) {
+      bonusSpeed += buff.speedBonus;
+      if (buff.speedBonus > 0) hasBuffSpeed = true;
+    }
+    if (buff.critDamageBonus) {
+      buffCritDamage += buff.critDamageBonus;
+    }
+    if (buff.dashCdrPct) {
+      buffDashCdr += buff.dashCdrPct;
+    }
     if (buff.damageReductionPct) {
       damageReductionPct += buff.damageReductionPct;
     }
@@ -250,7 +265,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const effectiveCrit = rawCrit <= 35 ? rawCrit : 35 + (rawCrit - 35) * 0.3;
   const critChance = Math.min(65, Math.max(2, Math.round(effectiveCrit)));
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
-  const speedFactor = Math.max(0.68, 1 - totalSpeedBonus * 0.0065) * (isBeginner ? 1.08 : 1);
+  const speedFloor = player.thirdJob || hasBuffSpeed ? 0.6 : 0.68;
+  const speedFactor = Math.max(speedFloor, 1 - totalSpeedBonus * 0.0065) * (isBeginner ? 1.08 : 1);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
   const weaponArchetype = getEquippedWeaponArchetype(player);
@@ -269,10 +285,12 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const rawCritDmg =
     1.5 +
     (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 +
+    buffCritDamage +
     (hasFrostpeakDiary ? 0.08 : 0) +
     (hasIronfangFortressDiary ? 0.04 : 0) +
     (hasSlagTrenchesDiary ? 0.05 : 0);
-  const critDamageMultiplier = Number(Math.min(2.15, rawCritDmg).toFixed(2));
+  const critDmgCap = player.thirdJob || buffCritDamage > 0 ? 2.3 : 2.15;
+  const critDamageMultiplier = Number(Math.min(critDmgCap, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
@@ -303,7 +321,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     isUnarmed,
     weaponArchetype,
     cooldownMultiplier,
-    moveSkillCooldownMultiplier: Number(Math.max(0.55, 1 - milestones.moveSkillCdrPct).toFixed(2)),
+    moveSkillCooldownMultiplier: Number(Math.max(0.5, 1 - milestones.moveSkillCdrPct - buffDashCdr).toFixed(2)),
     shieldPowerPct: Number((talents.shieldPowerPct + setBonus.shieldPowerPct + milestones.enchantPowerBonusPct).toFixed(2)),
     healPowerPct: Number((talents.healPowerPct + setBonus.healPowerPct).toFixed(2)),
     aoeRadiusBonus: Number((talents.aoeRadiusBonus + setBonus.aoeRadiusBonus).toFixed(2)),
@@ -341,6 +359,7 @@ export function getPlayerMoveSpeedMultiplier(
         | 'skills'
         | 'skillRanks'
         | 'subClass'
+        | 'thirdJob'
         | 'equipment'
         | 'activeMountId'
         | 'activePetId'
@@ -351,9 +370,11 @@ export function getPlayerMoveSpeedMultiplier(
     >,
   nowMs = Date.now()
 ): number {
+  const isUnstoppable = player.buffs.some((b) => b.expiresAt > nowMs && b.unstoppable);
   let bonus = 0;
   for (const buff of player.buffs) {
     if (buff.expiresAt > nowMs && buff.moveSpeedBonus) {
+      if (isUnstoppable && buff.moveSpeedBonus < 0) continue;
       bonus += buff.moveSpeedBonus;
     }
   }
@@ -367,7 +388,8 @@ export function getPlayerMoveSpeedMultiplier(
     const talents = computeTalentModifiers({
       classId: player.classId,
       skillRanks: player.skillRanks,
-      subClass: player.subClass
+      subClass: player.subClass,
+      thirdJob: player.thirdJob
     });
     bonus += talents.moveSpeedBonus;
   }
@@ -424,6 +446,7 @@ export function rollPlayerDamage(
   options: {
     powerMultiplier?: number;
     extraCritChance?: number;
+    guaranteedCrit?: boolean;
     isFallbackRanged?: boolean;
     targetLevel?: number;
     nowMs?: number;
@@ -439,7 +462,7 @@ export function rollPlayerDamage(
   const heldTool = getEquippedSkillingTool(player);
   if (heldTool) {
     const mult = options.powerMultiplier ?? 1;
-    const isCrit = rng() * 100 < Math.min(20, Math.round(stats.critChance * 0.4));
+    const isCrit = options.guaranteedCrit || rng() * 100 < Math.min(20, Math.round(stats.critChance * 0.4));
     const baseToolDmg = 1 + (heldTool.tier >= 3 ? 1 : 0) + (rng() < 0.35 ? 1 : 0);
     const scaled = Math.round(baseToolDmg * Math.min(1.5, Math.max(0.75, mult)) * (isCrit ? 1.45 : 1));
     const damage = Math.max(1, Math.min(isCrit ? 5 : 3, scaled));
@@ -484,7 +507,7 @@ export function rollPlayerDamage(
   // High-level enemies also resist critical weakpoint strikes from significantly under-leveled attackers
   const critPenalty = levelGap >= 5 ? (levelGap - 4) * 5 : 0;
   const critRate = Math.min(75, Math.max(2, stats.critChance + (options.extraCritChance ?? 0) - critPenalty));
-  const isCrit = rng() * 100 < critRate;
+  const isCrit = Boolean(options.guaranteedCrit) || rng() * 100 < critRate;
   const damage = Math.max(1, Math.round(isCrit ? raw * stats.critDamageMultiplier : raw));
 
   return { damage, isCrit, missed: false, glancing };
@@ -629,7 +652,7 @@ export interface ItemEquipRequirementCheck {
   isEquippable: boolean;
   requiredClass: ClassId | null;
   requiredSubClass?: SubClassId | null;
-  requiredJobTier: 0 | 1 | 2;
+  requiredJobTier: JobTier;
   minLevel: number;
   requiredSkill: { key: keyof PlayerState['skills']; label: string; level: number; have: number } | null;
   missingStats: Array<{ stat: CoreStatKey; need: number; have: number }>;
@@ -643,11 +666,11 @@ export interface ItemEquipRequirementCheck {
 
 /**
  * Unified equip requirement checker used by both server validation and client UI tags/popups.
- * Evaluates class, job tier (Beginner/1st Job/2nd Job), subclass, character level, skilling tool level,
+ * Evaluates class, job tier (Beginner/1st Job/2nd Job/3rd Job), subclass, character level, skilling tool level,
  * and core stat requirements, returning every unmet reason clearly.
  */
 export function checkItemEquipRequirements(
-  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'baseStats' | 'skills'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'thirdJob' | 'baseStats' | 'skills'>,
   itemOrTpl:
     | string
     | Pick<ItemInstance, 'templateId' | 'name' | 'kind' | 'slot' | 'classRestriction' | 'requiredJobTier' | 'minLevel' | 'reqStats'>
@@ -684,7 +707,7 @@ export function checkItemEquipRequirements(
     kind,
     slot,
     classRestriction,
-    requiredJobTier: subClassRestriction ? 2 : rawReqJobTier
+    requiredJobTier: subClassRestriction ? Math.max(2, rawReqJobTier ?? 2) as JobTier : rawReqJobTier
   });
 
   const isEquippable = (kind === 'equipment' || kind === 'tool') && Boolean(slot);
@@ -703,7 +726,9 @@ export function checkItemEquipRequirements(
     reasons.push(
       requiredJobTier === 1
         ? `Requires 1st Job (${jobClassName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) — visit your Class Master in Valenhold.`
-        : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) — visit your Class Master in Valenhold.`
+        : requiredJobTier === 3
+          ? `Requires 3rd Job Awakening (Lv.${THIRD_JOB_UNLOCK_LEVEL}) — complete the Mirror Trial via Nomad Sage Zahra.`
+          : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) — visit your Class Master in Valenhold.`
     );
   }
 

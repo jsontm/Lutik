@@ -139,6 +139,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  THIRD_JOB_DEFS,
   TOOL_SKILL_MAP,
   TRIAL_MIN_LEVEL,
   TRIAL_MODIFIER_LIST,
@@ -2605,6 +2606,8 @@ export function renderInspect(container: HTMLElement, ctx: ModalContext): void {
 
   const cls = CLASS_DEFS[snap.classId];
   const sub = snap.subClass ? SUBCLASS_DEFS[snap.subClass] : null;
+  const third = snap.thirdJob ? THIRD_JOB_DEFS[snap.thirdJob] : null;
+  const jobAccentColor = third ? third.color : sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor;
   const isSelf = snap.id === ctx.player.id;
   const isFriend = ctx.friends.some((f) => f.name.toLowerCase() === snap.name.toLowerCase());
   const sameZone = snap.zoneId === ctx.player.zoneId;
@@ -2732,8 +2735,8 @@ export function renderInspect(container: HTMLElement, ctx: ModalContext): void {
             <strong>${esc(snap.name)}</strong>
             ${snap.isModerator ? '<span class="mod-pill" title="Lutik Moderator">MOD</span>' : ''}
             <span class="lvl-tag">Lv.${snap.level}</span>
-            <span class="inspect-class-pill" style="border-color:${sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}; color:${sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}">
-              ${esc(getPlayerJobDisplayName(snap))}
+            <span class="inspect-class-pill" style="border-color:${jobAccentColor}; color:${jobAccentColor}">
+              ${third ? `${esc(third.crestGlyph)} ` : ''}${esc(getPlayerJobDisplayName(snap))}
             </span>
           </div>
           <div class="inspect-badges-row">

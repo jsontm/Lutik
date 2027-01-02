@@ -215,6 +215,7 @@ export function computeHiscoresSnapshot(params: {
     classId: item.player.classId,
     jobTier: getPlayerJobTier(item.player),
     subClass: item.player.subClass,
+    thirdJob: item.player.thirdJob ?? null,
     guildTag: item.player.guildTag,
     guildColor: item.player.guildColor,
     primaryValue: item.primaryValue,

@@ -537,6 +537,36 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     weaknesses: ['radiant', 'fire'],
     resistances: ['frost'],
     tacticTip: 'Watch for its Shadow Slam telegraph ring and punish during its recovery window.'
+  },
+  phantom_templar: {
+    weaknesses: ['radiant', 'heavy'],
+    resistances: [],
+    tacticTip: 'Interrupt its Solar Hammerfall telegraph and keep Aegis uptime steady through Phase 2.'
+  },
+  phantom_warlord: {
+    weaknesses: ['bleed', 'heavy'],
+    resistances: [],
+    tacticTip: 'Sidestep Sunder Earth shockwaves and punish during its brief recovery window.'
+  },
+  phantom_archmage_fire: {
+    weaknesses: ['fire', 'magic'],
+    resistances: [],
+    tacticTip: 'Blink clear of Supernova Pillars and weave between triple fireballs.'
+  },
+  phantom_archmage_ice: {
+    weaknesses: ['frost', 'magic'],
+    resistances: [],
+    tacticTip: 'Interrupt Rime Tempest channels and shatter its frost barrier cleanly.'
+  },
+  phantom_marksman: {
+    weaknesses: ['piercing', 'heavy'],
+    resistances: [],
+    tacticTip: 'Dodge Roll through True-Sight Barrage telegraphs and maintain long-range crit cadence.'
+  },
+  phantom_pathfinder: {
+    weaknesses: ['poison', 'piercing'],
+    resistances: [],
+    tacticTip: 'Weave between its 4-arrow venom fan and out-tempo its Blightstorm bursts.'
   }
 };
 
@@ -591,19 +621,58 @@ export function getAttackAffinityTags(params: {
   const tags = new Set<CombatAffinityTag>();
   const key = actionKey.toLowerCase();
 
-  if (key.includes('fire') || key.includes('pyro') || key.includes('cinder') || key.includes('inferno') || key.includes('starfall')) {
+  if (
+    key.includes('fire') ||
+    key.includes('pyro') ||
+    key.includes('cinder') ||
+    key.includes('inferno') ||
+    key.includes('starfall') ||
+    key.includes('supernova') ||
+    key.includes('singularity')
+  ) {
     tags.add('fire');
   }
-  if (key.includes('frost') || key.includes('cryo') || key.includes('glacial') || key.includes('shatter') || key.includes('snare')) {
+  if (
+    key.includes('frost') ||
+    key.includes('cryo') ||
+    key.includes('glacial') ||
+    key.includes('shatter') ||
+    key.includes('snare') ||
+    key.includes('ice_') ||
+    key.includes('rime')
+  ) {
     tags.add('frost');
   }
-  if (key.includes('holy') || key.includes('radiant') || key.includes('paladin') || key.includes('aegis') || key.includes('smite')) {
+  if (
+    key.includes('holy') ||
+    key.includes('radiant') ||
+    key.includes('paladin') ||
+    key.includes('aegis') ||
+    key.includes('smite') ||
+    key.includes('templar') ||
+    key.includes('hammerfall')
+  ) {
     tags.add('radiant');
   }
-  if (key.includes('venom') || key.includes('poison') || key.includes('warden') || key === 'ranger_volley') {
+  if (
+    key.includes('venom') ||
+    key.includes('poison') ||
+    key.includes('warden') ||
+    key.includes('blightstorm') ||
+    key.includes('pathfinder') ||
+    key === 'ranger_volley'
+  ) {
     tags.add('poison');
   }
-  if (key.includes('bleed') || key.includes('rend') || key.includes('whirlwind') || key.includes('cleave') || key.includes('berserker')) {
+  if (
+    key.includes('bleed') ||
+    key.includes('rend') ||
+    key.includes('whirlwind') ||
+    key.includes('cleave') ||
+    key.includes('berserker') ||
+    key.includes('warlord') ||
+    key.includes('sunder')
+  ) {
     tags.add('bleed');
   }
   if (
@@ -613,6 +682,8 @@ export function getAttackAffinityTags(params: {
     key.includes('barrage') ||
     key.includes('volley') ||
     key.includes('sniper') ||
+    key.includes('marksman') ||
+    key.includes('starbolt') ||
     key.includes('ranger') ||
     key.includes('lance')
   ) {

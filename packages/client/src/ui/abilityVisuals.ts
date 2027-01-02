@@ -458,6 +458,103 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     rim: '#6ee7b7',
     fg: '#ecfdf5',
     iconSvg: SVG_ICONS.leaf
+  },
+  // === 3rd Job Awakened Abilities (Lv.70+) ===
+  templar_solar_hammerfall: {
+    short: 'Solar Hammerfall',
+    bg: '#713f12',
+    bg2: '#facc15',
+    rim: '#fef9c3',
+    fg: '#422006',
+    iconSvg: SVG_ICONS.bash
+  },
+  templar_sanctuary_dome: {
+    short: 'Sanctuary Dome',
+    bg: '#854d0e',
+    bg2: '#fde047',
+    rim: '#fefce8',
+    fg: '#422006',
+    iconSvg: SVG_ICONS.shield_circle
+  },
+  warlord_sunder_earth: {
+    short: 'Sunder Earth',
+    bg: '#7f1d1d',
+    bg2: '#f43f5e',
+    rim: '#fecdd3',
+    fg: '#fff1f2',
+    iconSvg: SVG_ICONS.cleave
+  },
+  warlord_avatar_of_fury: {
+    short: 'Avatar of Fury',
+    bg: '#881337',
+    bg2: '#fb7185',
+    rim: '#ffe4e6',
+    fg: '#fff1f2',
+    iconSvg: SVG_ICONS.flame_aura
+  },
+  fire_supernova_pillar: {
+    short: 'Supernova Pillar',
+    bg: '#7c2d12',
+    bg2: '#fb923c',
+    rim: '#ffedd5',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.meteor
+  },
+  fire_solar_singularity: {
+    short: 'Solar Singularity',
+    bg: '#9a3412',
+    bg2: '#f97316',
+    rim: '#fef08a',
+    fg: '#fffbeb',
+    iconSvg: SVG_ICONS.fireball
+  },
+  ice_absolute_zero_lance: {
+    short: 'Absolute Zero Lance',
+    bg: '#0c4a6e',
+    bg2: '#38bdf8',
+    rim: '#e0f2fe',
+    fg: '#f0f9ff',
+    iconSvg: SVG_ICONS.bolt
+  },
+  ice_rime_tempest: {
+    short: 'Rime Tempest',
+    bg: '#155e75',
+    bg2: '#7dd3fc',
+    rim: '#f0f9ff',
+    fg: '#082f49',
+    iconSvg: SVG_ICONS.frost
+  },
+  marksman_piercing_starbolt: {
+    short: 'Piercing Starbolt',
+    bg: '#365314',
+    bg2: '#bef264',
+    rim: '#f7fee7',
+    fg: '#1a2e05',
+    iconSvg: SVG_ICONS.arrow
+  },
+  marksman_true_sight_volley: {
+    short: 'True-Sight Volley',
+    bg: '#3f6212',
+    bg2: '#a3e635',
+    rim: '#ecfccb',
+    fg: '#1a2e05',
+    iconSvg: SVG_ICONS.hawk_eye
+  },
+  pathfinder_blightstorm_arrows: {
+    short: 'Blightstorm Arrows',
+    bg: '#115e59',
+    bg2: '#2dd4bf',
+    rim: '#ccfbf1',
+    fg: '#042f2e',
+    iconSvg: SVG_ICONS.poison
+  },
+  pathfinder_gale_banner: {
+    short: 'Gale Banner',
+    bg: '#065f46',
+    bg2: '#14b8a6',
+    rim: '#99f6e4',
+    fg: '#f0fdfa',
+    iconSvg: SVG_ICONS.war_banner
   }
 };
 
@@ -1089,6 +1186,31 @@ const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
   wrd_mut_snare_bloom: { short: 'Bramble', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.thorn_caltrops },
   wrd_mut_snare_night: { short: 'Nightfall', bg: '#134e4a', bg2: '#14b8a6', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: SVG_ICONS.volley },
   wrd_pass_eclipse: { short: 'Eclipse', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.quicksilver_draw },
+
+  // ==================== 3RD JOB AWAKENING (LV.70+) ====================
+  tmp_hammerfall_mastery: { short: 'Solar Hammerfall', bg: '#713f12', bg2: '#facc15', rim: '#fef9c3', fg: '#422006', iconSvg: SVG_ICONS.bash },
+  tmp_dome_mastery: { short: 'Sanctuary Dome', bg: '#854d0e', bg2: '#fde047', rim: '#fefce8', fg: '#422006', iconSvg: SVG_ICONS.shield_circle },
+  key_templar_bulwark: { short: 'Unbreakable Bulwark', bg: '#78350f', bg2: '#eab308', rim: '#fef08a', fg: '#fffbeb', iconSvg: SVG_ICONS.shrine_aegis },
+
+  wld_sunder_mastery: { short: 'Sunder Earth', bg: '#7f1d1d', bg2: '#f43f5e', rim: '#fecdd3', fg: '#fff1f2', iconSvg: SVG_ICONS.cleave },
+  wld_avatar_mastery: { short: 'Avatar of Fury', bg: '#881337', bg2: '#fb7185', rim: '#ffe4e6', fg: '#fff1f2', iconSvg: SVG_ICONS.flame_aura },
+  key_warlord_momentum: { short: 'Blood-Forged Momentum', bg: '#991b1b', bg2: '#e11d48', rim: '#fecdd3', fg: '#fff1f2', iconSvg: TREE_NODE_SVGS.bloodletter },
+
+  sol_supernova_mastery: { short: 'Supernova Pillar', bg: '#7c2d12', bg2: '#fb923c', rim: '#ffedd5', fg: '#fff7ed', iconSvg: SVG_ICONS.meteor },
+  sol_singularity_mastery: { short: 'Solar Singularity', bg: '#9a3412', bg2: '#f97316', rim: '#fef08a', fg: '#fffbeb', iconSvg: SVG_ICONS.fireball },
+  key_fire_cascade: { short: 'Thermal Cascade', bg: '#7c2d12', bg2: '#ea580c', rim: '#fed7aa', fg: '#fff7ed', iconSvg: SVG_ICONS.burn },
+
+  glc_lance_mastery: { short: 'Absolute Zero Lance', bg: '#0c4a6e', bg2: '#38bdf8', rim: '#e0f2fe', fg: '#f0f9ff', iconSvg: SVG_ICONS.bolt },
+  glc_tempest_mastery: { short: 'Rime Tempest', bg: '#155e75', bg2: '#7dd3fc', rim: '#f0f9ff', fg: '#082f49', iconSvg: SVG_ICONS.frost },
+  key_ice_resonance: { short: 'Shatter Resonance', bg: '#075985', bg2: '#0284c7', rim: '#bae6fd', fg: '#f0f9ff', iconSvg: TREE_NODE_SVGS.astral_manafont },
+
+  mkm_starbolt_mastery: { short: 'Piercing Starbolt', bg: '#365314', bg2: '#bef264', rim: '#f7fee7', fg: '#1a2e05', iconSvg: SVG_ICONS.arrow },
+  mkm_truesight_mastery: { short: 'True-Sight Volley', bg: '#3f6212', bg2: '#a3e635', rim: '#ecfccb', fg: '#1a2e05', iconSvg: SVG_ICONS.hawk_eye },
+  key_marksman_cadence: { short: 'Ballistic Cadence', bg: '#365314', bg2: '#84cc16', rim: '#d9f99d', fg: '#f7fee7', iconSvg: TREE_NODE_SVGS.railshot },
+
+  pth_blightstorm_mastery: { short: 'Blightstorm Arrows', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#042f2e', iconSvg: SVG_ICONS.poison },
+  pth_banner_mastery: { short: 'Gale Banner', bg: '#065f46', bg2: '#14b8a6', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: SVG_ICONS.war_banner },
+  key_pathfinder_reflex: { short: 'Shadow-Step Reflex', bg: '#064e3b', bg2: '#10b981', rim: '#a7f3d0', fg: '#ecfdf5', iconSvg: TREE_NODE_SVGS.ambush_reload },
 
   // ==================== PARAGON MASTERY (LV.40–200) ====================
   pg_warlord_might: { short: 'Apex Might', bg: '#7c2d12', bg2: '#f97316', rim: '#fed7aa', fg: '#fff7ed', iconSvg: SVG_ICONS.sword },
