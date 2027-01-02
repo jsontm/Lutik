@@ -1,10 +1,15 @@
 /**
- * Procedural chamber-orchestral OST & zone soundtrack coordinator for Lutik.
+ * Hybrid Studio Orchestral & Procedural OST Coordinator for Lutik.
  *
- * Drives 18 multi-section original compositions via the shared Web Audio context
- * (`audioContext.ts`) and `OrchestralSynth` (`musicSynth.ts`), with smooth zone
- * crossfading, tempo-synced stereo echo, concert hall reverb, musical swing &
- * humanization, cozy indoor acoustic filtering, and iOS/mobile lifecycle recovery.
+ * Combines:
+ * 1. Streamed pre-rendered Studio Orchestral stems (`./music/<trackId>.mp3` via FluidR3_GM)
+ *    with 3-track LRU caching, phase-locked seamless upgrade, and zero-click one-shot
+ *    (`loop = false`) overlap looping routed through Lutik's cozy indoor acoustic filter.
+ * 2. Instant physical-modeling & Fourier `PeriodicWave` procedural synthesis fallback
+ *    (`OrchestralSynth`) while stems stream, when offline, or when Live Synth mode is chosen.
+ * 3. Beat-synchronized Dynamic Combat & Boss Intensity Layer (`musicCombatLayer.ts`) that
+ *    smoothly swells rhythmic pizzicato, pitched timpani, concert snare, cymbals, and
+ *    French horn war-calls in exact key and tempo during combat and boss encounters.
  */
 
 import { isBuildingInteriorZone } from '@lutik/shared';
@@ -14,6 +19,8 @@ import {
   onSharedAudioStateChange,
   unlockSharedAudioContext
 } from './audioContext.js';
+import { scheduleCombatIntensityWindow } from './musicCombatLayer.js';
+import { MUSIC_STEM_MANIFEST, type MusicStemEntry } from './musicStemManifest.js';
 import {
   OrchestralSynth,
   type MusicTrackId,
@@ -24,11 +31,18 @@ import {
 } from './musicSynth.js';
 import { TRACKS } from './musicTracks.js';
 
-export type { MusicTrackId, MusicTrackMeta, TrackComposition };
-export { TRACKS };
+export type { MusicTrackId, MusicTrackMeta, TrackComposition, MusicStemEntry };
+export { TRACKS, MUSIC_STEM_MANIFEST };
+
+export type MusicQualityMode = 'studio' | 'synth';
+export type MusicRenderSource = 'studio' | 'synth';
 
 const MUSIC_ENABLED_KEY = 'lutik_music_enabled';
 const MUSIC_VOLUME_KEY = 'lutik_music_volume';
+const MUSIC_QUALITY_KEY = 'lutik_music_quality';
+const MUSIC_DYNAMIC_COMBAT_KEY = 'lutik_music_dynamic_combat';
+const MAX_CACHED_STEMS = 3;
+const COMBAT_HOLD_MS = 4500;
 
 export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrackId {
   if (!zoneId || zoneId === 'lobby') return 'lobby';
@@ -107,7 +121,13 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   ) {
     return 'desert';
   }
-  if (z === 'ironpeak' || z === 'ironpeak_depths' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) {
+  if (
+    z === 'ironpeak' ||
+    z === 'ironpeak_depths' ||
+    z.includes('peak') ||
+    z.includes('mine') ||
+    z.includes('mountain')
+  ) {
     return 'ironpeak';
   }
   if (z === 'ruins' || z === 'ashen_citadel') {
@@ -146,11 +166,39 @@ function humanHash(seed: number): number {
   return (x - Math.floor(x)) * 2 - 1;
 }
 
+interface ActiveStemSource {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
+
+interface TrackSession {
+  gen: number;
+  trackId: MusicTrackId;
+  /** Bus carrying the live procedural synth base composition */
+  synthBus: TrackBus;
+  /** Bus carrying the streamed FluidR3_GM studio orchestral stem */
+  stemGain: GainNode;
+  /** Bus carrying the synchronized Dynamic Combat & Boss intensity layer */
+  combatBus: TrackBus;
+  combatMasterGain: GainNode;
+  /** True once studio orchestral stem is actively sounding for this session */
+  usingStudioStem: boolean;
+  /** Next loop boundary time (in ctx.currentTime seconds) already scheduled for studio stem playback */
+  nextStemCycleTime: number;
+  activeStemSources: ActiveStemSource[];
+}
+
 class ZoneMusicEngine {
   private ctx: AudioContext | null = null;
   private synth: OrchestralSynth | null = null;
   private master: OrchestralMasterGraph | null = null;
-  private trackBus: TrackBus | null = null;
+  private session: TrackSession | null = null;
+  private playbackGen = 0;
+
+  /** Bounded 3-track LRU cache of decoded Studio Orchestra AudioBuffers (mobile RAM safe) */
+  private stemCache = new Map<MusicTrackId, AudioBuffer>();
+  private stemFetches = new Map<MusicTrackId, Promise<AudioBuffer | null>>();
+  private failedStems = new Set<MusicTrackId>();
 
   private schedulerTimer: number | null = null;
   private zoneTrackId: MusicTrackId = 'lobby';
@@ -163,8 +211,16 @@ class ZoneMusicEngine {
   private isPlaying = false;
   private pageHidden = false;
 
+  private activeSource: MusicRenderSource = 'synth';
+  private rawCombatIntensity = 0;
+  private activeCombatIntensity = 0;
+  private combatHoldUntilMs = 0;
+  private combatPreviewActive = false;
+
   public enabled = true;
   public volume = 0.58;
+  public qualityMode: MusicQualityMode = 'studio';
+  public dynamicCombatEnabled = true;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -179,6 +235,14 @@ class ZoneMusicEngine {
           if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
             this.volume = parsed;
           }
+        }
+        const savedQuality = window.localStorage.getItem(MUSIC_QUALITY_KEY);
+        if (savedQuality === 'synth' || savedQuality === 'studio') {
+          this.qualityMode = savedQuality;
+        }
+        const savedDynamic = window.localStorage.getItem(MUSIC_DYNAMIC_COMBAT_KEY);
+        if (savedDynamic === '0' || savedDynamic === 'false') {
+          this.dynamicCombatEnabled = false;
         }
       } catch {
         // Ignore storage errors in restricted contexts
@@ -230,6 +294,107 @@ class ZoneMusicEngine {
     return this.previewTrackId;
   }
 
+  public getActiveRenderSource(): MusicRenderSource {
+    return this.activeSource;
+  }
+
+  public isCombatPreviewActive(): boolean {
+    return this.combatPreviewActive;
+  }
+
+  public getEffectiveCombatIntensity(): number {
+    if (!this.dynamicCombatEnabled) return 0;
+    if (this.combatPreviewActive) return 1.0;
+    return this.activeCombatIntensity;
+  }
+
+  public setQualityMode(mode: MusicQualityMode): void {
+    const next: MusicQualityMode = mode === 'synth' ? 'synth' : 'studio';
+    if (this.qualityMode === next) return;
+    this.qualityMode = next;
+    try {
+      window.localStorage.setItem(MUSIC_QUALITY_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    if (next === 'studio') {
+      this.failedStems.clear();
+    }
+    if (this.isPlaying) {
+      this.crossfadeTo(this.currentTrackId);
+    }
+  }
+
+  public setDynamicCombatEnabled(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.dynamicCombatEnabled === next) return;
+    this.dynamicCombatEnabled = next;
+    if (!next) {
+      this.combatPreviewActive = false;
+    }
+    try {
+      window.localStorage.setItem(MUSIC_DYNAMIC_COMBAT_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    this.applyCombatGainRamp(0.45);
+  }
+
+  public setCombatPreview(active: boolean): void {
+    const next = Boolean(active);
+    this.combatPreviewActive = next;
+    if (next && !this.dynamicCombatEnabled) {
+      this.setDynamicCombatEnabled(true);
+    }
+    this.applyCombatGainRamp(next ? 0.6 : 1.0);
+  }
+
+  /**
+   * Drives the beat-synchronized Dynamic Combat & Boss intensity layer.
+   * - `0`: peaceful exploration
+   * - `0.45–0.65`: active monster combat (rhythmic pizzicato, pitched timpani, shaker)
+   * - `0.75–1.0`: Elite, PQ Miniboss, World Boss, or Trial Boss Wave (adds snare march, French horn, cymbal)
+   */
+  public setCombatIntensity(intensity: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 0));
+    this.rawCombatIntensity = clamped;
+    const nowMs = Date.now();
+
+    if (clamped >= this.activeCombatIntensity) {
+      const prev = this.activeCombatIntensity;
+      this.activeCombatIntensity = clamped;
+      if (clamped > 0.05) {
+        this.combatHoldUntilMs = nowMs + COMBAT_HOLD_MS;
+      }
+      if (Math.abs(clamped - prev) >= 0.04) {
+        this.applyCombatGainRamp(1.0);
+      }
+    } else if (clamped > 0.05) {
+      // Keep hold timer refreshed while still fighting, e.g. switching from boss to add
+      this.combatHoldUntilMs = Math.max(this.combatHoldUntilMs, nowMs + COMBAT_HOLD_MS * 0.6);
+    }
+  }
+
+  private evaluateCombatHysteresis(): void {
+    if (this.combatPreviewActive) return;
+    const nowMs = Date.now();
+    if (this.activeCombatIntensity > this.rawCombatIntensity && nowMs >= this.combatHoldUntilMs) {
+      this.activeCombatIntensity = this.rawCombatIntensity;
+      this.applyCombatGainRamp(2.8);
+    }
+  }
+
+  private applyCombatGainRamp(durationSec: number): void {
+    if (!this.ctx || !this.session) return;
+    const now = this.ctx.currentTime;
+    const eff = this.getEffectiveCombatIntensity();
+    const target = eff <= 0.05 ? 0.0001 : Math.min(0.95, 0.36 + eff * 0.56);
+    const g = this.session.combatMasterGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.linearRampToValueAtTime(target, now + Math.max(0.05, durationSec));
+  }
+
   public previewTrack(trackId: MusicTrackId | null): MusicTrackMeta {
     const nextPreview = trackId && TRACKS[trackId] ? trackId : null;
     this.previewTrackId = nextPreview;
@@ -265,6 +430,11 @@ class ZoneMusicEngine {
     engineVersion: string;
     activeVoices: number;
     physicalSampling: boolean;
+    qualityMode: MusicQualityMode;
+    activeSource: MusicRenderSource;
+    dynamicCombatEnabled: boolean;
+    combatIntensity: number;
+    cachedStems: number;
   } {
     return {
       enabled: this.enabled,
@@ -275,9 +445,14 @@ class ZoneMusicEngine {
       interiorAcoustics: this.interiorAcoustics,
       ctxState: this.ctx?.state ?? 'uninitialized',
       currentTime: this.ctx ? Number(this.ctx.currentTime.toFixed(3)) : 0,
-      engineVersion: 'orchestral-v2',
+      engineVersion: 'studio-orchestral-v3',
       activeVoices: this.synth?.getActiveVoiceCount() ?? 0,
-      physicalSampling: this.synth?.isPhysicalSamplingActive() ?? false
+      physicalSampling: this.synth?.isPhysicalSamplingActive() ?? false,
+      qualityMode: this.qualityMode,
+      activeSource: this.activeSource,
+      dynamicCombatEnabled: this.dynamicCombatEnabled,
+      combatIntensity: Number(this.getEffectiveCombatIntensity().toFixed(2)),
+      cachedStems: this.stemCache.size
     };
   }
 
@@ -328,7 +503,10 @@ class ZoneMusicEngine {
 
     const targetGain = this.effectiveGain();
     this.master.masterGain.gain.cancelScheduledValues(now);
-    this.master.masterGain.gain.setValueAtTime(Math.max(0.0001, this.master.masterGain.gain.value), now);
+    this.master.masterGain.gain.setValueAtTime(
+      Math.max(0.0001, this.master.masterGain.gain.value),
+      now
+    );
     this.master.masterGain.gain.linearRampToValueAtTime(targetGain, now + dur);
   }
 
@@ -336,6 +514,12 @@ class ZoneMusicEngine {
     const nextId = resolveZoneTrackId(zoneId);
     this.zoneTrackId = nextId;
     this.previewTrackId = null;
+    if (nextId === 'lobby' || nextId === 'valenhold') {
+      this.rawCombatIntensity = 0;
+      this.activeCombatIntensity = 0;
+      this.combatHoldUntilMs = 0;
+      this.applyCombatGainRamp(0.8);
+    }
     const changed = nextId !== this.currentTrackId;
     this.currentTrackId = nextId;
     const inferredInterior =
@@ -356,13 +540,87 @@ class ZoneMusicEngine {
     return Math.max(0.0001, this.volume * 0.64 * indoorMult);
   }
 
+  private canStreamStudioStems(ctx: AudioContext): boolean {
+    return (
+      this.qualityMode === 'studio' &&
+      typeof fetch === 'function' &&
+      typeof ctx.decodeAudioData === 'function'
+    );
+  }
+
+  private getCachedStem(trackId: MusicTrackId): AudioBuffer | null {
+    const buf = this.stemCache.get(trackId);
+    if (!buf) return null;
+    // Refresh LRU recency
+    this.stemCache.delete(trackId);
+    this.stemCache.set(trackId, buf);
+    return buf;
+  }
+
+  private storeCachedStem(trackId: MusicTrackId, buf: AudioBuffer): void {
+    this.stemCache.delete(trackId);
+    this.stemCache.set(trackId, buf);
+    while (this.stemCache.size > MAX_CACHED_STEMS) {
+      const oldest = this.stemCache.keys().next().value as MusicTrackId | undefined;
+      if (!oldest) break;
+      this.stemCache.delete(oldest);
+    }
+  }
+
+  private fetchAndDecodeStem(ctx: AudioContext, trackId: MusicTrackId): Promise<AudioBuffer | null> {
+    const cached = this.getCachedStem(trackId);
+    if (cached) return Promise.resolve(cached);
+    if (this.failedStems.has(trackId) || !this.canStreamStudioStems(ctx)) {
+      return Promise.resolve(null);
+    }
+    const existing = this.stemFetches.get(trackId);
+    if (existing) return existing;
+
+    const entry = MUSIC_STEM_MANIFEST[trackId];
+    if (!entry) return Promise.resolve(null);
+
+    const req = fetch(entry.url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = res.headers?.get?.('content-type') ?? '';
+        if (contentType.includes('text/html')) {
+          throw new Error('Unexpected HTML fallback for audio stem');
+        }
+        return res.arrayBuffer();
+      })
+      .then((raw) => {
+        if (this.ctx !== ctx) return null;
+        return ctx.decodeAudioData(raw.slice(0));
+      })
+      .then((decoded) => {
+        if (decoded && this.ctx === ctx) {
+          this.storeCachedStem(trackId, decoded);
+          return decoded;
+        }
+        return null;
+      })
+      .catch(() => {
+        this.failedStems.add(trackId);
+        return null;
+      })
+      .finally(() => {
+        this.stemFetches.delete(trackId);
+      });
+
+    this.stemFetches.set(trackId, req);
+    return req;
+  }
+
   private ensureAudioGraph(): AudioContext | null {
     const ctx = getSharedAudioContext();
     if (!ctx) return null;
 
     if (this.ctx !== ctx) {
       this.ctx = ctx;
-      this.trackBus = null;
+      this.session = null;
+      this.stemCache.clear();
+      this.stemFetches.clear();
+      this.failedStems.clear();
       this.synth = new OrchestralSynth(ctx);
       this.master = this.synth.createMasterGraph(this.effectiveGain(), this.interiorAcoustics);
     }
@@ -408,39 +666,169 @@ class ZoneMusicEngine {
     this.startTrack(nextId, 0.95);
   }
 
-  private disconnectBus(bus: TrackBus): void {
-    for (const node of [bus.dry, bus.hall, bus.delay]) {
-      try {
-        node.disconnect();
-      } catch {
-        // Already disconnected
+  private teardownSession(oldSession: TrackSession, fadeSec: number): void {
+    const ctx = this.ctx;
+    const disconnectAll = (): void => {
+      for (const item of oldSession.activeStemSources) {
+        try {
+          item.src.stop();
+        } catch {
+          // Already stopped
+        }
+        try {
+          item.src.disconnect();
+          item.gain.disconnect();
+        } catch {
+          // Already disconnected
+        }
       }
+      oldSession.activeStemSources.length = 0;
+
+      for (const node of [
+        oldSession.synthBus.dry,
+        oldSession.synthBus.hall,
+        oldSession.synthBus.delay,
+        oldSession.stemGain,
+        oldSession.combatBus.dry,
+        oldSession.combatBus.hall,
+        oldSession.combatBus.delay,
+        oldSession.combatMasterGain
+      ]) {
+        try {
+          node.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      }
+    };
+
+    if (!ctx || fadeSec <= 0 || ctx.state !== 'running') {
+      disconnectAll();
+      return;
     }
+
+    const now = ctx.currentTime;
+    for (const node of [
+      oldSession.synthBus.dry,
+      oldSession.synthBus.hall,
+      oldSession.synthBus.delay,
+      oldSession.stemGain,
+      oldSession.combatMasterGain
+    ]) {
+      node.gain.cancelScheduledValues(now);
+      node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
+      node.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+    }
+
+    window.setTimeout(disconnectAll, Math.ceil((fadeSec + 0.25) * 1000));
   }
 
   private stopPlayback(fadeSec: number): void {
     this.isPlaying = false;
+    this.playbackGen += 1;
     if (this.schedulerTimer !== null) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
     }
-    const ctx = this.ctx;
-    if (ctx && this.trackBus) {
-      const oldBus = this.trackBus;
-      this.trackBus = null;
-      if (fadeSec <= 0 || ctx.state !== 'running') {
-        this.disconnectBus(oldBus);
-      } else {
-        const now = ctx.currentTime;
-        for (const node of [oldBus.dry, oldBus.hall, oldBus.delay]) {
-          node.gain.cancelScheduledValues(now);
-          node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
-          node.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+    if (this.session) {
+      const oldSession = this.session;
+      this.session = null;
+      this.teardownSession(oldSession, fadeSec);
+    }
+  }
+
+  /**
+   * Schedules a single one-shot (`loop = false`) Studio Orchestra cycle starting at `startTime`
+   * from optional `offsetSec`, fading smoothly over the baked Loop-2 reverb overhang so consecutive
+   * cycles join seamlessly with zero click and zero looping buffer sources.
+   */
+  private scheduleStudioStemCycle(
+    ctx: AudioContext,
+    session: TrackSession,
+    buffer: AudioBuffer,
+    entry: MusicStemEntry,
+    startTime: number,
+    offsetSec = 0
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = false;
+
+    const cycleGain = ctx.createGain();
+    const bufDur = Number.isFinite(buffer.duration)
+      ? buffer.duration
+      : buffer.length / Math.max(1, buffer.sampleRate || ctx.sampleRate || 44100);
+    const safeOffset = Math.max(0, Math.min(Math.max(0, entry.loopDurationSec - 0.05), offsetSec));
+    const remainingMusicalSec = Math.max(0.1, entry.loopDurationSec - safeOffset);
+    const overlapOut = Math.min(0.16, Math.max(0.04, bufDur - entry.loopDurationSec - 0.04));
+    const playDur = Math.min(bufDur - safeOffset, remainingMusicalSec + overlapOut);
+    const endTime = startTime + playDur;
+    const fadeIn = safeOffset > 0.01 ? 0.04 : 0.018;
+    const fadeOutStart = Math.max(startTime + fadeIn + 0.02, startTime + remainingMusicalSec);
+
+    cycleGain.gain.setValueAtTime(0.0001, startTime);
+    cycleGain.gain.linearRampToValueAtTime(1.0, startTime + fadeIn);
+    cycleGain.gain.setValueAtTime(1.0, fadeOutStart);
+    cycleGain.gain.linearRampToValueAtTime(0.0001, Math.max(fadeOutStart + 0.02, endTime));
+
+    src.connect(cycleGain);
+    cycleGain.connect(session.stemGain);
+
+    const record: ActiveStemSource = { src, gain: cycleGain };
+    session.activeStemSources.push(record);
+    try {
+      src.onended = () => {
+        const idx = session.activeStemSources.indexOf(record);
+        if (idx >= 0) session.activeStemSources.splice(idx, 1);
+        try {
+          cycleGain.disconnect();
+        } catch {
+          // Already disconnected
         }
-        window.setTimeout(() => {
-          this.disconnectBus(oldBus);
-        }, Math.ceil((fadeSec + 0.25) * 1000));
-      }
+      };
+    } catch {
+      // Mock BufferSourceNode without onended
+    }
+
+    src.start(startTime, safeOffset, playDur + 0.03);
+    src.stop(endTime + 0.04);
+  }
+
+  private engageStudioStemPhaseLocked(
+    ctx: AudioContext,
+    session: TrackSession,
+    buffer: AudioBuffer,
+    track: TrackComposition
+  ): void {
+    if (!this.isPlaying || this.session !== session || session.usingStudioStem) return;
+    const entry = MUSIC_STEM_MANIFEST[track.id];
+    if (!entry) return;
+
+    const now = ctx.currentTime;
+    const loopDur = entry.loopDurationSec;
+    const startAt = now + 0.04;
+    // Align exact musical phase with the running beat clock so the transition from Live Synth
+    // to Studio Orchestra happens seamlessly mid-phrase and stays locked to the Combat Layer!
+    const rawElapsed = startAt - this.nextLoopStartTime;
+    const offsetSec = ((rawElapsed % loopDur) + loopDur) % loopDur;
+    const cycleBoundaryAfterCurrent = startAt + (loopDur - offsetSec);
+
+    session.usingStudioStem = true;
+    session.nextStemCycleTime = cycleBoundaryAfterCurrent;
+    this.activeSource = 'studio';
+
+    this.scheduleStudioStemCycle(ctx, session, buffer, entry, startAt, offsetSec);
+
+    // Smooth 0.75s equal-feel crossfade from Live Synth bus into Studio Orchestra stem
+    const xfade = 0.75;
+    session.stemGain.gain.cancelScheduledValues(now);
+    session.stemGain.gain.setValueAtTime(Math.max(0.0001, session.stemGain.gain.value), now);
+    session.stemGain.gain.linearRampToValueAtTime(1.0, now + xfade);
+
+    for (const node of [session.synthBus.dry, session.synthBus.hall, session.synthBus.delay]) {
+      node.gain.cancelScheduledValues(now);
+      node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
+      node.gain.linearRampToValueAtTime(0.0001, now + xfade);
     }
   }
 
@@ -454,10 +842,12 @@ class ZoneMusicEngine {
     }
 
     const track = TRACKS[trackId];
+    const entry = MUSIC_STEM_MANIFEST[trackId];
     const now = ctx.currentTime;
     const secPerBeat = 60 / track.bpm;
     const targetMaster = this.effectiveGain();
     const fade = Math.max(0.08, fadeInSec);
+    const gen = ++this.playbackGen;
 
     this.master.masterGain.gain.cancelScheduledValues(now);
     this.master.masterGain.gain.setValueAtTime(
@@ -487,26 +877,95 @@ class ZoneMusicEngine {
     );
     this.master.setDelayTime((track.delayBeats ?? 0.75) * secPerBeat, now);
 
-    const bus: TrackBus = {
+    // 1. Live procedural synth base bus
+    const synthBus: TrackBus = {
       dry: ctx.createGain(),
       hall: ctx.createGain(),
       delay: ctx.createGain()
     };
-    for (const node of [bus.dry, bus.hall, bus.delay]) {
-      node.gain.setValueAtTime(0.0001, now);
-      node.gain.linearRampToValueAtTime(1.0, now + fade);
+    synthBus.dry.connect(this.master.dryMix);
+    synthBus.hall.connect(this.master.hallSend);
+    synthBus.delay.connect(this.master.delaySend);
+
+    // 2. Streamed FluidR3_GM Studio Orchestra bus (routed straight through master EQ & indoor filter)
+    const stemGain = ctx.createGain();
+    stemGain.gain.setValueAtTime(0.0001, now);
+    stemGain.connect(this.master.dryMix);
+
+    // 3. Synchronized Dynamic Combat & Boss Intensity bus
+    const combatMasterGain = ctx.createGain();
+    const initialCombatEff = this.getEffectiveCombatIntensity();
+    const initialCombatLevel =
+      initialCombatEff <= 0.05 ? 0.0001 : Math.min(0.95, 0.36 + initialCombatEff * 0.56);
+    combatMasterGain.gain.setValueAtTime(initialCombatLevel, now);
+    combatMasterGain.connect(this.master.dryMix);
+
+    const combatHallGain = ctx.createGain();
+    combatHallGain.gain.value = 0.45;
+    combatMasterGain.connect(combatHallGain);
+    combatHallGain.connect(this.master.hallSend);
+
+    const combatBus: TrackBus = {
+      dry: ctx.createGain(),
+      hall: ctx.createGain(),
+      delay: ctx.createGain()
+    };
+    combatBus.dry.gain.value = 1.0;
+    combatBus.hall.gain.value = 0.35;
+    combatBus.delay.gain.value = 0.1;
+    combatBus.dry.connect(combatMasterGain);
+    combatBus.hall.connect(combatMasterGain);
+    combatBus.delay.connect(combatMasterGain);
+
+    const cachedStem = this.canStreamStudioStems(ctx) ? this.getCachedStem(trackId) : null;
+    const startWithStudio = Boolean(cachedStem && entry);
+
+    if (startWithStudio) {
+      for (const node of [synthBus.dry, synthBus.hall, synthBus.delay]) {
+        node.gain.setValueAtTime(0.0001, now);
+      }
+      stemGain.gain.setValueAtTime(0.0001, now);
+      stemGain.gain.linearRampToValueAtTime(1.0, now + fade);
+      this.activeSource = 'studio';
+    } else {
+      for (const node of [synthBus.dry, synthBus.hall, synthBus.delay]) {
+        node.gain.setValueAtTime(0.0001, now);
+        node.gain.linearRampToValueAtTime(1.0, now + fade);
+      }
+      this.activeSource = 'synth';
     }
-    bus.dry.connect(this.master.dryMix);
-    bus.hall.connect(this.master.hallSend);
-    bus.delay.connect(this.master.delaySend);
-    this.trackBus = bus;
+
+    const anchorTime = now + 0.06;
+    const session: TrackSession = {
+      gen,
+      trackId,
+      synthBus,
+      stemGain,
+      combatBus,
+      combatMasterGain,
+      usingStudioStem: startWithStudio,
+      nextStemCycleTime: startWithStudio && entry ? anchorTime + entry.loopDurationSec : anchorTime,
+      activeStemSources: []
+    };
+    this.session = session;
 
     this.isPlaying = true;
-    this.nextLoopStartTime = now + 0.06;
+    this.nextLoopStartTime = anchorTime;
     this.scheduledUntilBeat = 0;
     this.loopCount = 0;
 
-    const tick = () => this.scheduleAhead(track, bus);
+    if (startWithStudio && cachedStem && entry) {
+      this.scheduleStudioStemCycle(ctx, session, cachedStem, entry, anchorTime, 0);
+    } else if (this.canStreamStudioStems(ctx)) {
+      // Stream the Studio Orchestra MP3 asynchronously and crossfade into it phase-locked once decoded
+      void this.fetchAndDecodeStem(ctx, trackId).then((decoded) => {
+        if (!decoded) return;
+        if (this.playbackGen !== gen || this.session !== session || !this.ctx) return;
+        this.engageStudioStemPhaseLocked(this.ctx, session, decoded, track);
+      });
+    }
+
+    const tick = () => this.scheduleAhead(track, session);
     tick();
     this.schedulerTimer = window.setInterval(tick, 160);
   }
@@ -514,23 +973,39 @@ class ZoneMusicEngine {
   private computeSwingOffsetBeats(beat: number, swing?: number): number {
     if (!swing || swing <= 0) return 0;
     const frac = beat - Math.floor(beat);
-    // Gently swing offbeat 8th notes (around x.5 beats) for lilting town/storybook bounce
     if (Math.abs(frac - 0.5) < 0.04) {
       return swing;
     }
     return 0;
   }
 
-  private scheduleAhead(track: TrackComposition, bus: TrackBus): void {
+  private scheduleAhead(track: TrackComposition, session: TrackSession): void {
     const ctx = this.ctx;
     const synth = this.synth;
-    if (!ctx || !synth || !this.isPlaying || this.trackBus !== bus) return;
+    if (!ctx || !synth || !this.isPlaying || this.session !== session) return;
     if (ctx.state !== 'running') return;
+
+    this.evaluateCombatHysteresis();
 
     const secPerBeat = 60 / track.bpm;
     const lookaheadSec = 0.58;
     const now = ctx.currentTime;
     const horizonTime = now + lookaheadSec;
+
+    // Schedule upcoming Studio Orchestra seamless overlap cycle if needed
+    if (session.usingStudioStem) {
+      const entry = MUSIC_STEM_MANIFEST[track.id];
+      const stemBuf = this.getCachedStem(track.id);
+      if (entry && stemBuf) {
+        if (session.nextStemCycleTime < now - 0.2) {
+          session.nextStemCycleTime = now + 0.05;
+        }
+        while (session.nextStemCycleTime < horizonTime + 0.35) {
+          this.scheduleStudioStemCycle(ctx, session, stemBuf, entry, session.nextStemCycleTime, 0);
+          session.nextStemCycleTime += entry.loopDurationSec;
+        }
+      }
+    }
 
     // If timers were throttled or audio slept briefly, re-anchor cleanly forward so we
     // never burst-schedule stale notes in the past.
@@ -539,37 +1014,57 @@ class ZoneMusicEngine {
       this.scheduledUntilBeat = 0;
     }
 
+    const combatIntensity = this.getEffectiveCombatIntensity();
+
     while (this.nextLoopStartTime + this.scheduledUntilBeat * secPerBeat < horizonTime) {
       const windowStartBeat = this.scheduledUntilBeat;
       const windowEndBeat = Math.min(track.loopBeats, windowStartBeat + 2);
 
-      for (let i = 0; i < track.notes.length; i++) {
-        const n = track.notes[i];
-        if (n.beat >= windowStartBeat && n.beat < windowEndBeat) {
-          const swingBeats = this.computeSwingOffsetBeats(n.beat, track.swing);
-          const jitterSec = humanHash(this.loopCount * 1009 + i * 17 + n.midi) * 0.0045;
-          const velBreath = 1 + humanHash(this.loopCount * 521 + i * 31) * 0.04;
-          const when = Math.max(
-            now + 0.005,
-            this.nextLoopStartTime + (n.beat + swingBeats) * secPerBeat + jitterSec
-          );
-          const durSec = Math.max(0.08, n.dur * secPerBeat);
-          synth.triggerNote(bus, n, when, durSec, (n.vel ?? 0.35) * velBreath);
+      // Only schedule the live procedural base composition when Studio Orchestra isn't active
+      if (!session.usingStudioStem) {
+        for (let i = 0; i < track.notes.length; i++) {
+          const n = track.notes[i];
+          if (n.beat >= windowStartBeat && n.beat < windowEndBeat) {
+            const swingBeats = this.computeSwingOffsetBeats(n.beat, track.swing);
+            const jitterSec = humanHash(this.loopCount * 1009 + i * 17 + n.midi) * 0.0045;
+            const velBreath = 1 + humanHash(this.loopCount * 521 + i * 31) * 0.04;
+            const when = Math.max(
+              now + 0.005,
+              this.nextLoopStartTime + (n.beat + swingBeats) * secPerBeat + jitterSec
+            );
+            const durSec = Math.max(0.08, n.dur * secPerBeat);
+            synth.triggerNote(session.synthBus, n, when, durSec, (n.vel ?? 0.35) * velBreath);
+          }
+        }
+
+        for (let i = 0; i < track.perc.length; i++) {
+          const p = track.perc[i];
+          if (p.beat >= windowStartBeat && p.beat < windowEndBeat) {
+            const swingBeats = this.computeSwingOffsetBeats(p.beat, track.swing);
+            const jitterSec = humanHash(this.loopCount * 733 + i * 29) * 0.002;
+            const velBreath = 1 + humanHash(this.loopCount * 389 + i * 19) * 0.05;
+            const when = Math.max(
+              now + 0.005,
+              this.nextLoopStartTime + (p.beat + swingBeats) * secPerBeat + jitterSec
+            );
+            synth.triggerPerc(session.synthBus, p, when, (p.vel ?? 0.2) * velBreath);
+          }
         }
       }
 
-      for (let i = 0; i < track.perc.length; i++) {
-        const p = track.perc[i];
-        if (p.beat >= windowStartBeat && p.beat < windowEndBeat) {
-          const swingBeats = this.computeSwingOffsetBeats(p.beat, track.swing);
-          const jitterSec = humanHash(this.loopCount * 733 + i * 29) * 0.002;
-          const velBreath = 1 + humanHash(this.loopCount * 389 + i * 19) * 0.05;
-          const when = Math.max(
-            now + 0.005,
-            this.nextLoopStartTime + (p.beat + swingBeats) * secPerBeat + jitterSec
-          );
-          synth.triggerPerc(bus, p, when, (p.vel ?? 0.2) * velBreath);
-        }
+      // Layer beat-synchronized Dynamic Combat & Boss Intensity Stem whenever combat is active
+      if (combatIntensity > 0.05) {
+        scheduleCombatIntensityWindow(
+          synth,
+          session.combatBus,
+          track,
+          windowStartBeat,
+          windowEndBeat,
+          this.nextLoopStartTime,
+          secPerBeat,
+          now,
+          combatIntensity
+        );
       }
 
       this.scheduledUntilBeat = windowEndBeat;

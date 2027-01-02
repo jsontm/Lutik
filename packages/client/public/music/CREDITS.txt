@@ -1,0 +1,6 @@
+Lutik Original Soundtrack — Studio Orchestral Stems
+All 18 musical compositions are original works created for Lutik.
+
+Orchestral instrument samples rendered via FluidSynth using the FluidR3_GM SoundFont:
+  Fluid (R3) General MIDI SoundFont — Copyright (c) 2000-2002, 2008 Frank Wen
+  Released under the MIT License.

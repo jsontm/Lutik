@@ -5649,7 +5649,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
               <div class="settings-range-head">
                 <div class="settings-toggle-info">
                   <strong>Soundtrack Jukebox</strong>
-                  <span class="settings-toggle-desc">Audition any realm&apos;s chamber-orchestral theme, or follow your current zone automatically.</span>
+                  <span class="settings-toggle-desc">Audition any realm&apos;s theme, or follow your current zone automatically.</span>
                 </div>
               </div>
               <div class="music-jukebox-controls">
@@ -5667,7 +5667,42 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
                     ? '<button type="button" id="modal-music-jukebox-reset" class="btn-secondary btn-xs">Zone Auto</button>'
                     : ''
                 }
+                ${
+                  ctx.onToggleCombatPreview
+                    ? `<button type="button" id="modal-music-boss-preview" class="btn-secondary btn-xs${ctx.combatPreviewActive ? ' is-boss-preview-active' : ''}" title="Preview synchronized orchestral boss percussion &amp; brass intensity layer">${ctx.combatPreviewActive ? 'Boss Layer: ON' : 'Test Boss Layer'}</button>`
+                    : ''
+                }
               </div>
+            </div>`
+          : ''
+      }
+      ${
+        ctx.onChangeMusicQuality
+          ? `<div class="settings-range-row${ctx.musicEnabled ? '' : ' settings-row-disabled'}">
+              <div class="settings-range-head">
+                <div class="settings-toggle-info">
+                  <strong>Orchestral Audio Engine</strong>
+                  <span class="settings-toggle-desc">Stream pre-rendered studio orchestral stems per zone (auto-falls back offline) or use live real-time Web Audio synthesis.</span>
+                </div>
+              </div>
+              <div class="settings-size-presets" role="group" aria-label="Orchestral Audio Engine">
+                <button type="button" class="settings-preset-btn${(ctx.musicQualityMode ?? 'studio') === 'studio' ? ' active' : ''}" data-music-quality="studio" ${ctx.musicEnabled ? '' : 'disabled'}>Studio Orchestra</button>
+                <button type="button" class="settings-preset-btn${ctx.musicQualityMode === 'synth' ? ' active' : ''}" data-music-quality="synth" ${ctx.musicEnabled ? '' : 'disabled'}>Live Synth</button>
+              </div>
+            </div>`
+          : ''
+      }
+      ${
+        ctx.onToggleDynamicCombatMusic
+          ? `<div class="settings-toggle-row${ctx.musicEnabled ? '' : ' settings-row-disabled'}">
+              <div class="settings-toggle-info">
+                <strong>Dynamic Combat &amp; Boss Music</strong>
+                <span class="settings-toggle-desc">Smoothly swell synchronized orchestral timpani, urgent strings, and brass horns during combat and boss fights.</span>
+              </div>
+              <label class="settings-switch" aria-label="Toggle Dynamic Combat Music">
+                <input id="modal-toggle-dynamic-combat-music" type="checkbox" ${ctx.dynamicCombatMusic !== false ? 'checked' : ''} ${ctx.musicEnabled ? '' : 'disabled'} />
+                <span class="settings-switch-slider"></span>
+              </label>
             </div>`
           : ''
       }
@@ -6084,6 +6119,24 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector<HTMLButtonElement>('#modal-music-jukebox-reset')?.addEventListener('click', () => {
     ctx.onPreviewMusicTrack?.(null);
   });
+
+  container.querySelector<HTMLButtonElement>('#modal-music-boss-preview')?.addEventListener('click', () => {
+    ctx.onToggleCombatPreview?.(!ctx.combatPreviewActive);
+  });
+
+  Array.from(container.querySelectorAll<HTMLButtonElement>('[data-music-quality]')).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.musicQuality === 'synth' ? 'synth' : 'studio';
+      ctx.onChangeMusicQuality?.(mode);
+    });
+  });
+
+  container
+    .querySelector<HTMLInputElement>('#modal-toggle-dynamic-combat-music')
+    ?.addEventListener('change', (ev) => {
+      const enabled = (ev.currentTarget as HTMLInputElement).checked;
+      ctx.onToggleDynamicCombatMusic?.(enabled);
+    });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-minimap')?.addEventListener('change', (ev) => {
     const enabled = (ev.currentTarget as HTMLInputElement).checked;
