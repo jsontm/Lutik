@@ -139,7 +139,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z.includes('warfront')) {
     return 'warfront';
   }
-  if (z.startsWith('pq_ashen_citadel_raid')) {
+  if (z.startsWith('pq_ashen_citadel_raid') || z.startsWith('pq_sunspire_vault_raid')) {
     return 'ashen_raid';
   }
   if (z === 'ironfang_fortress') {
@@ -198,12 +198,19 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   }
   if (
     z === 'sunscorched_dunes' ||
+    z === 'oasis_haven' ||
+    z === 'dune_caravan_road' ||
     z === 'mirage_canyon' ||
+    z === 'sunken_obelisk_basin' ||
+    z === 'sunspire_approaches' ||
     z.includes('desert') ||
     z.includes('sand') ||
     z.includes('dune') ||
     z.includes('mirage') ||
-    z.includes('oasis')
+    z.includes('oasis') ||
+    z.includes('sunspire') ||
+    z.includes('obelisk') ||
+    z.includes('scarab')
   ) {
     return 'desert';
   }

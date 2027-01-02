@@ -660,6 +660,158 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  oasis_nomad: {
+    id: 'oasis_nomad',
+    name: 'Oasis Nomad',
+    color: '#fbbf24',
+    reqLevel: 62,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'accessible',
+    roleTag: 'Era 4 Desert Vanguard & Oasis Sustain',
+    howToObtain: 'Act 4 Sunscorched Desert Story Quests & Sunscorched Dunes Drops',
+    pieceIds: ['oasis_nomad_tunic', 'oasis_nomad_turban', 'oasis_nomad_sandals'],
+    tiers: [
+      { pieces: 2, label: '+24 ATK/MAG, +26 DEF, +220 Max HP', stats: { attack: 24, magic: 24, defense: 26, maxHp: 220 } },
+      { pieces: 3, label: '+8% Move Speed, +14 HP/2s Regen & +10% Heal Power', stats: {}, moveSpeedBonus: 0.08, passiveHpRegen: 14, healPowerPct: 0.1 }
+    ]
+  },
+  caravan_outrider: {
+    id: 'caravan_outrider',
+    name: 'Caravan Outrider',
+    color: '#f97316',
+    reqLevel: 66,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Desert Highway Crit & Speed',
+    howToObtain: 'Dune Caravan Road Outlaws & Caravan Master Rashid Quests',
+    pieceIds: ['caravan_outrider_coat', 'caravan_outrider_gloves', 'caravan_outrider_ring'],
+    tiers: [
+      { pieces: 2, label: '+28 ATK/MAG, +12 Speed, +240 Max HP', stats: { attack: 28, magic: 28, speed: 12, maxHp: 240 } },
+      { pieces: 3, label: '+9% Crit, +16% Crit Dmg & +8% Move Speed', stats: { critChance: 9 }, critDamageBonus: 0.16, moveSpeedBonus: 0.08 }
+    ]
+  },
+  scarab_carapace: {
+    id: 'scarab_carapace',
+    name: 'Gilded Scarab Carapace',
+    color: '#eab308',
+    reqLevel: 68,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Heavy Desert Bulwark & Ward Power',
+    howToObtain: 'Hidden Scarab Vault Lair & Scarab Broodmother Drops',
+    pieceIds: ['scarab_carapace_plate', 'scarab_carapace_helm', 'scarab_carapace_greaves'],
+    tiers: [
+      { pieces: 2, label: '+42 DEF, +320 Max HP & +18 ATK/MAG', stats: { defense: 42, maxHp: 320, attack: 18, magic: 18 } },
+      { pieces: 3, label: '+10% Damage Reduction & +22% Shield Power', stats: {}, damageReductionPct: 0.1, shieldPowerPct: 0.22 }
+    ]
+  },
+  mirage_weaver: {
+    id: 'mirage_weaver',
+    name: 'Mirage Cistern Weaver',
+    color: '#2dd4bf',
+    reqLevel: 72,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Arcane Mirage Tempo & Cooldown Reduction',
+    howToObtain: 'Mirage Canyon & Hidden Mirage Cistern Lair',
+    pieceIds: ['mirage_weaver_robe', 'mirage_weaver_veil', 'mirage_weaver_wrists'],
+    tiers: [
+      { pieces: 2, label: '+36 MAG/ATK, +240 Max MP & +22 DEF', stats: { magic: 36, attack: 36, maxMp: 240, defense: 22 } },
+      { pieces: 3, label: '-10% Cooldowns, +0.45t AoE Radius & +9% Crit', stats: { critChance: 9 }, cooldownReduction: 0.1, aoeRadiusBonus: 0.45 }
+    ]
+  },
+  obelisk_warden: {
+    id: 'obelisk_warden',
+    name: 'Starloom Obelisk Warden',
+    color: '#38bdf8',
+    reqLevel: 74,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Starloom Resonance Hybrid Battlemage',
+    howToObtain: 'Sunken Obelisk Basin Sentinels & Scholar Farid Quests',
+    pieceIds: ['obelisk_warden_cuirass', 'obelisk_warden_crown', 'obelisk_warden_amulet'],
+    tiers: [
+      { pieces: 2, label: '+38 ATK/MAG, +34 DEF & +310 Max HP', stats: { attack: 38, magic: 38, defense: 34, maxHp: 310 } },
+      { pieces: 3, label: '+10% Crit, +18% Crit Dmg & +18% Shield Power', stats: { critChance: 10 }, critDamageBonus: 0.18, shieldPowerPct: 0.18 }
+    ]
+  },
+  sandstorm_stalker: {
+    id: 'sandstorm_stalker',
+    name: 'Sandstorm Stalker',
+    color: '#fb923c',
+    reqLevel: 76,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'masterwork',
+    roleTag: 'Apex Desert Skirmisher & Crit Leech',
+    howToObtain: 'Sunspire Approaches & Hidden Sunspire Crypt Lair',
+    pieceIds: ['sandstorm_stalker_jerkin', 'sandstorm_stalker_hood', 'sandstorm_stalker_boots'],
+    tiers: [
+      { pieces: 2, label: '+42 ATK/MAG, +14 Speed & +320 Max HP', stats: { attack: 42, magic: 42, speed: 14, maxHp: 320 } },
+      { pieces: 3, label: '+11% Crit, +10% Crit Leech & +10% Move Speed', stats: { critChance: 11 }, lifeLeechOnCrit: 0.1, moveSpeedBonus: 0.1 }
+    ]
+  },
+  sunspire_templar: {
+    id: 'sunspire_templar',
+    name: 'Sunspire Templar',
+    color: '#fde047',
+    reqLevel: 77,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'masterwork',
+    roleTag: 'Lv.70+ 3rd Job Frontline Raid Bastion',
+    howToObtain: 'Sunspire Approaches Jackal-Guards & Hierophants',
+    pieceIds: ['sunspire_templar_plate', 'sunspire_templar_gauntlets', 'sunspire_templar_signet'],
+    tiers: [
+      { pieces: 2, label: '+44 ATK/MAG, +46 DEF & +380 Max HP', stats: { attack: 44, magic: 44, defense: 46, maxHp: 380 } },
+      { pieces: 3, label: '+11% Damage Reduction, +22% Heal & Shield Power', stats: {}, damageReductionPct: 0.11, healPowerPct: 0.22, shieldPowerPct: 0.22 }
+    ]
+  },
+  sunspire_archon: {
+    id: 'sunspire_archon',
+    name: 'Sunspire Archon (Raid Masterwork)',
+    color: '#facc15',
+    reqLevel: 78,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'masterwork',
+    roleTag: '8-Player Sunspire Vault Raid Apex Regalia',
+    howToObtain: '8-Player Sunspire Vault Guild Raid (Archon Solarius) & Raid Core Sunforge Masterworks',
+    pieceIds: [
+      'sunspire_archon_crown',
+      'sunspire_archon_plate',
+      'sunspire_archon_mantle',
+      'sunspire_archon_signet'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+54 ATK/MAG, +48 DEF, +420 Max HP, +180 Max MP',
+        stats: { attack: 54, magic: 54, defense: 48, maxHp: 420, maxMp: 180 }
+      },
+      {
+        pieces: 3,
+        label: '+13% Crit, +24% Crit Dmg, +12% Dmg Reduction, +12% Crit Leech',
+        stats: { critChance: 13 },
+        critDamageBonus: 0.24,
+        damageReductionPct: 0.12,
+        lifeLeechOnCrit: 0.12
+      },
+      {
+        pieces: 4,
+        label: '+62 ATK/MAG, -14% Cooldowns, +0.75t AoE Radius & +14% Move Speed',
+        stats: { attack: 62, magic: 62 },
+        cooldownReduction: 0.14,
+        aoeRadiusBonus: 0.75,
+        moveSpeedBonus: 0.14
+      }
+    ]
+  },
   mithril_sanctuary: {
     id: 'mithril_sanctuary',
     name: 'Masterwork Mithril Sanctuary',
@@ -10498,6 +10650,600 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 355,
     stackable: false,
     defaultRarity: 'epic'
+  },
+
+  // ============================================================================
+  // ERA 4 SUNSCORCHED DESERT PARITY GEAR, 8-PLAYER SUNSPIRE VAULT RAID #2 & SKILLING (LV.61–80)
+  // ============================================================================
+  sunspire_vault_raid_core: {
+    id: 'sunspire_vault_raid_core',
+    name: 'Heart of the Sunspire Archon',
+    kind: 'material',
+    minLevel: 75,
+    baseStats: {},
+    icon: 'ore',
+    description:
+      'Radiant 8-Player Raid Masterwork Core claimed from Sunspire Archon Solarius. Forges Lv.78 Sunspire Archon Regalia & Sunspire Masterwork Weapons at the Tier 3 Desert Sunforge.',
+    sellValue: 1650,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  // Set 1: Oasis Nomad (Lv.62, 3pc)
+  oasis_nomad_tunic: {
+    id: 'oasis_nomad_tunic',
+    name: 'Oasis Nomad Silk Tunic',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 62,
+    baseStats: { attack: 48, magic: 48, defense: 78, maxHp: 465, maxMp: 160, critChance: 7 },
+    icon: 'armor',
+    description: 'Sun-bleached turquoise desert mail tailored in Sunspire Oasis for desert trailblazers.',
+    sellValue: 820,
+    stackable: false,
+    setId: 'oasis_nomad',
+    defaultRarity: 'rare'
+  },
+  oasis_nomad_turban: {
+    id: 'oasis_nomad_turban',
+    name: 'Oasis Nomad Crestwrap',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 62,
+    baseStats: { attack: 34, magic: 34, defense: 52, maxHp: 285, maxMp: 110, critChance: 6 },
+    icon: 'helm',
+    description: 'Woven oasis headwrap with golden Starloom clasp that shields against sandstorms.',
+    sellValue: 740,
+    stackable: false,
+    setId: 'oasis_nomad',
+    defaultRarity: 'rare'
+  },
+  oasis_nomad_sandals: {
+    id: 'oasis_nomad_sandals',
+    name: 'Oasis Nomad Dune-Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 62,
+    baseStats: { attack: 26, magic: 26, defense: 46, maxHp: 245, speed: 9, critChance: 6 },
+    icon: 'boots',
+    description: 'Light leather-and-brass treads engineered for effortless dune sprints.',
+    sellValue: 710,
+    stackable: false,
+    setId: 'oasis_nomad',
+    defaultRarity: 'rare'
+  },
+  // Set 2: Caravan Outrider (Lv.66, 3pc)
+  caravan_outrider_coat: {
+    id: 'caravan_outrider_coat',
+    name: 'Caravan Outrider Mantle-Coat',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 66,
+    baseStats: { attack: 54, magic: 54, defense: 84, maxHp: 510, speed: 8, critChance: 8 },
+    icon: 'armor',
+    description: 'Saffron-dyed spice-road riding coat worn by elite Dune Caravan guards.',
+    sellValue: 910,
+    stackable: false,
+    setId: 'caravan_outrider',
+    defaultRarity: 'rare'
+  },
+  caravan_outrider_gloves: {
+    id: 'caravan_outrider_gloves',
+    name: 'Caravan Outrider Bracers',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 66,
+    baseStats: { attack: 38, magic: 38, defense: 44, maxHp: 240, speed: 10, critChance: 8 },
+    icon: 'gloves',
+    description: 'Reinforced desert leather grips that steady sword, staff, and bow on shifting sands.',
+    sellValue: 820,
+    stackable: false,
+    setId: 'caravan_outrider',
+    defaultRarity: 'rare'
+  },
+  caravan_outrider_ring: {
+    id: 'caravan_outrider_ring',
+    name: 'Caravan Guild Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 66,
+    baseStats: { attack: 40, magic: 40, defense: 30, maxHp: 260, critChance: 9, speed: 7 },
+    icon: 'ring',
+    description: 'Amber-set merchant seal granted by Caravan Master Rashid to road defenders.',
+    sellValue: 860,
+    stackable: false,
+    setId: 'caravan_outrider',
+    defaultRarity: 'rare'
+  },
+  // Set 3: Gilded Scarab Carapace (Lv.68, 3pc)
+  scarab_carapace_plate: {
+    id: 'scarab_carapace_plate',
+    name: 'Gilded Scarab Carapace',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 68,
+    baseStats: { attack: 50, magic: 50, defense: 104, maxHp: 590, maxMp: 140, critChance: 7 },
+    icon: 'armor',
+    description: 'Iridescent chitin-and-gold armor harvested from the Scarab Vault Broodmother.',
+    sellValue: 980,
+    stackable: false,
+    setId: 'scarab_carapace',
+    defaultRarity: 'epic'
+  },
+  scarab_carapace_helm: {
+    id: 'scarab_carapace_helm',
+    name: 'Gilded Scarab Cresthelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 68,
+    baseStats: { attack: 38, magic: 38, defense: 74, maxHp: 350, critChance: 7 },
+    icon: 'helm',
+    description: 'Horned golden scarab visor prized by desert frontline tanks.',
+    sellValue: 890,
+    stackable: false,
+    setId: 'scarab_carapace',
+    defaultRarity: 'epic'
+  },
+  scarab_carapace_greaves: {
+    id: 'scarab_carapace_greaves',
+    name: 'Gilded Scarab Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 68,
+    baseStats: { attack: 32, magic: 32, defense: 66, maxHp: 310, speed: 8 },
+    icon: 'boots',
+    description: 'Articulated golden chitin greaves anchored against desert shockwaves.',
+    sellValue: 860,
+    stackable: false,
+    setId: 'scarab_carapace',
+    defaultRarity: 'epic'
+  },
+  // Set 4: Mirage Cistern Weaver (Lv.72, 3pc)
+  mirage_weaver_robe: {
+    id: 'mirage_weaver_robe',
+    name: 'Mirage Cistern Shroud',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 72,
+    baseStats: { attack: 62, magic: 68, defense: 90, maxHp: 560, maxMp: 280, critChance: 9 },
+    icon: 'armor',
+    description: 'Shimmering oasis-silk vestments woven in the hidden Mirage Cistern.',
+    sellValue: 1120,
+    stackable: false,
+    setId: 'mirage_weaver',
+    defaultRarity: 'epic'
+  },
+  mirage_weaver_veil: {
+    id: 'mirage_weaver_veil',
+    name: 'Mirage Prism Diadem',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 72,
+    baseStats: { attack: 46, magic: 52, defense: 62, maxHp: 340, maxMp: 210, critChance: 9 },
+    icon: 'helm',
+    description: 'Crystalline turquoise circlet refracting heat haze into sharp spell precision.',
+    sellValue: 1020,
+    stackable: false,
+    setId: 'mirage_weaver',
+    defaultRarity: 'epic'
+  },
+  mirage_weaver_wrists: {
+    id: 'mirage_weaver_wrists',
+    name: 'Mirage Prism Cuffs',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 72,
+    baseStats: { attack: 44, magic: 48, defense: 50, maxHp: 280, maxMp: 165, critChance: 9, speed: 9 },
+    icon: 'gloves',
+    description: 'Runed mirage silk wristbands accelerating arcane and ranged cadence.',
+    sellValue: 960,
+    stackable: false,
+    setId: 'mirage_weaver',
+    defaultRarity: 'epic'
+  },
+  // Set 5: Starloom Obelisk Warden (Lv.74, 3pc)
+  obelisk_warden_cuirass: {
+    id: 'obelisk_warden_cuirass',
+    name: 'Starloom Obelisk Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 74,
+    baseStats: { attack: 68, magic: 68, defense: 112, maxHp: 645, maxMp: 220, critChance: 9 },
+    icon: 'armor',
+    description: 'Sandstone-gilded cuirass etched with active Anchor #4 Starloom glyphs.',
+    sellValue: 1220,
+    stackable: false,
+    setId: 'obelisk_warden',
+    defaultRarity: 'epic'
+  },
+  obelisk_warden_crown: {
+    id: 'obelisk_warden_crown',
+    name: 'Starloom Obelisk Circlet',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 74,
+    baseStats: { attack: 50, magic: 50, defense: 76, maxHp: 390, maxMp: 170, critChance: 9 },
+    icon: 'helm',
+    description: 'Azure-and-gold Starloom helm recovered from the Sunken Obelisk Basin.',
+    sellValue: 1140,
+    stackable: false,
+    setId: 'obelisk_warden',
+    defaultRarity: 'epic'
+  },
+  obelisk_warden_amulet: {
+    id: 'obelisk_warden_amulet',
+    name: 'Starloom Anchor Pendant',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 74,
+    baseStats: { attack: 52, magic: 52, defense: 48, maxHp: 360, maxMp: 190, critChance: 10 },
+    icon: 'amulet',
+    description: 'Humming prism pendant attuned to Anchor #4 beneath the Sunken Obelisk Basin.',
+    sellValue: 1150,
+    stackable: false,
+    setId: 'obelisk_warden',
+    defaultRarity: 'epic'
+  },
+  // Set 6: Sandstorm Stalker (Lv.76, 3pc)
+  sandstorm_stalker_jerkin: {
+    id: 'sandstorm_stalker_jerkin',
+    name: 'Sandstorm Stalker Brigandine',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 76,
+    baseStats: { attack: 74, magic: 72, defense: 106, maxHp: 640, speed: 12, critChance: 11 },
+    icon: 'armor',
+    description: 'Wind-cut desert scale brigandine forged for rapid Sunspire skirmishes.',
+    sellValue: 1320,
+    stackable: false,
+    setId: 'sandstorm_stalker',
+    defaultRarity: 'epic'
+  },
+  sandstorm_stalker_hood: {
+    id: 'sandstorm_stalker_hood',
+    name: 'Sandstorm Stalker Cowl',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 76,
+    baseStats: { attack: 54, magic: 52, defense: 72, maxHp: 380, speed: 10, critChance: 11 },
+    icon: 'helm',
+    description: 'Goggled crimson-sand hood engineered to track prey through blinding dust storms.',
+    sellValue: 1210,
+    stackable: false,
+    setId: 'sandstorm_stalker',
+    defaultRarity: 'epic'
+  },
+  sandstorm_stalker_boots: {
+    id: 'sandstorm_stalker_boots',
+    name: 'Sandstorm Gale-Runners',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 76,
+    baseStats: { attack: 48, magic: 46, defense: 66, maxHp: 345, speed: 13, critChance: 10 },
+    icon: 'boots',
+    description: 'Featherlight desert storm boots prized by Starlight Marksmen and Pathfinders.',
+    sellValue: 1180,
+    stackable: false,
+    setId: 'sandstorm_stalker',
+    defaultRarity: 'epic'
+  },
+  // Set 7: Sunspire Templar (Lv.77, 3pc)
+  sunspire_templar_plate: {
+    id: 'sunspire_templar_plate',
+    name: 'Sunspire Templar Aegis-Plate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 77,
+    baseStats: { attack: 74, magic: 74, defense: 124, maxHp: 720, maxMp: 210, critChance: 10 },
+    icon: 'armor',
+    description: 'Consecrated solar-gold bastion armor forged for Lv.70+ 3rd Job raid vanguards.',
+    sellValue: 1420,
+    stackable: false,
+    setId: 'sunspire_templar',
+    defaultRarity: 'epic'
+  },
+  sunspire_templar_gauntlets: {
+    id: 'sunspire_templar_gauntlets',
+    name: 'Sunspire Templar Vambraces',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 77,
+    baseStats: { attack: 54, magic: 54, defense: 78, maxHp: 390, critChance: 10 },
+    icon: 'gloves',
+    description: 'Heavy gilded gauntlets consecrated beneath the Sunspire pyramid braziers.',
+    sellValue: 1280,
+    stackable: false,
+    setId: 'sunspire_templar',
+    defaultRarity: 'epic'
+  },
+  sunspire_templar_signet: {
+    id: 'sunspire_templar_signet',
+    name: 'Sunspire Templar Seal',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 77,
+    baseStats: { attack: 56, magic: 56, defense: 58, maxHp: 380, maxMp: 185, critChance: 11 },
+    icon: 'ring',
+    description: 'Radiant solar band empowering frontline raid defenses.',
+    sellValue: 1320,
+    stackable: false,
+    setId: 'sunspire_templar',
+    defaultRarity: 'epic'
+  },
+  // Set 8: Sunspire Archon (Lv.78 8-Player Guild Raid #2 Flagship Set, 4pc)
+  sunspire_archon_crown: {
+    id: 'sunspire_archon_crown',
+    name: 'Sunspire Archon Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 78,
+    baseStats: { attack: 64, magic: 64, defense: 86, maxHp: 490, maxMp: 235, critChance: 12 },
+    icon: 'helm',
+    description: 'Pinnacle Era 4 8-Player Raid solar diadem claimed from Sunspire Archon Solarius.',
+    sellValue: 1750,
+    stackable: false,
+    setId: 'sunspire_archon',
+    defaultRarity: 'epic'
+  },
+  sunspire_archon_plate: {
+    id: 'sunspire_archon_plate',
+    name: 'Sunspire Archon Warplate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 78,
+    baseStats: { attack: 82, magic: 82, defense: 132, maxHp: 780, maxMp: 260, critChance: 11 },
+    icon: 'armor',
+    description: 'Masterwork solar-gold raid cuirass forged with the Heart of the Sunspire Archon.',
+    sellValue: 1880,
+    stackable: false,
+    setId: 'sunspire_archon',
+    defaultRarity: 'epic'
+  },
+  sunspire_archon_mantle: {
+    id: 'sunspire_archon_mantle',
+    name: 'Sunspire Archon Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 78,
+    baseStats: { attack: 60, magic: 60, defense: 68, maxHp: 460, maxMp: 210, critChance: 11, speed: 10 },
+    icon: 'cape',
+    description: 'Gilded solar-silk raid cape trailing golden starlight embers of Sunspire Vault.',
+    sellValue: 1640,
+    stackable: false,
+    setId: 'sunspire_archon',
+    defaultRarity: 'epic'
+  },
+  sunspire_archon_signet: {
+    id: 'sunspire_archon_signet',
+    name: 'Sunspire Archon Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 78,
+    baseStats: { attack: 62, magic: 62, defense: 54, maxHp: 420, maxMp: 225, critChance: 12, speed: 9 },
+    icon: 'ring',
+    description: 'Masterwork 8-player raid signet sealed with a shard of Anchor #4.',
+    sellValue: 1620,
+    stackable: false,
+    setId: 'sunspire_archon',
+    defaultRarity: 'epic'
+  },
+  // 3 Signature Lv.78 8-Player Sunspire Vault Raid Masterwork Weapons (3rd Job Tier 3!)
+  sunspire_solarblade: {
+    id: 'sunspire_solarblade',
+    name: 'Sunspire Solarblade',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 3,
+    minLevel: 78,
+    baseStats: { attack: 188, defense: 48, maxHp: 430, critChance: 16 },
+    icon: 'sword',
+    description: '8-Player Sunspire Vault Raid Masterwork greatsword forged for awakened 3rd Job Knights.',
+    sellValue: 2150,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sunspire_prismstaff: {
+    id: 'sunspire_prismstaff',
+    name: 'Sunspire Prism-Archon Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 3,
+    minLevel: 78,
+    baseStats: { magic: 202, defense: 32, maxMp: 440, critChance: 17, speed: 7 },
+    icon: 'staff',
+    description: '8-Player Sunspire Vault Raid Masterwork staff focusing solar starlight for awakened Archmages.',
+    sellValue: 2150,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sunspire_miragebow: {
+    id: 'sunspire_miragebow',
+    name: 'Sunspire Mirage Recurve',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 3,
+    minLevel: 78,
+    baseStats: { attack: 184, speed: 16, maxHp: 310, critChance: 20 },
+    icon: 'bow',
+    description: '8-Player Sunspire Vault Raid Masterwork warbow crafted for awakened Marksmen & Pathfinders.',
+    sellValue: 2150,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // 5 New Era 4 Zone Diary Epic Capes (completing 6/6 Era 4 Diaries alongside dunes_diary_cape!)
+  oasis_haven_diary_cape: {
+    id: 'oasis_haven_diary_cape',
+    name: 'Sunspire Oasis Sanctuary Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 62,
+    baseStats: { attack: 42, magic: 42, defense: 48, maxHp: 340, maxMp: 150, speed: 8 },
+    icon: 'cape',
+    description: 'Awarded for completing the Sunspire Oasis Zone Diary. Woven in cool turquoise oasis silk.',
+    sellValue: 960,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  caravan_road_diary_cape: {
+    id: 'caravan_road_diary_cape',
+    name: 'Caravan Outrider Banner Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 66,
+    baseStats: { attack: 46, magic: 46, defense: 50, maxHp: 365, critChance: 8, speed: 9 },
+    icon: 'cape',
+    description: 'Awarded for completing the Dune Caravan Road Zone Diary. Bears the golden spice-guild emblem.',
+    sellValue: 1040,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  mirage_canyon_diary_cape: {
+    id: 'mirage_canyon_diary_cape',
+    name: 'Mirage Canyon Prism Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 71,
+    baseStats: { attack: 50, magic: 50, defense: 54, maxHp: 390, maxMp: 175, critChance: 9 },
+    icon: 'cape',
+    description: 'Awarded for completing the Mirage Canyon Zone Diary. Shimmers like desert heat at noon.',
+    sellValue: 1160,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  obelisk_basin_diary_cape: {
+    id: 'obelisk_basin_diary_cape',
+    name: 'Sunken Obelisk Starloom Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 74,
+    baseStats: { attack: 54, magic: 54, defense: 58, maxHp: 420, maxMp: 195, critChance: 10 },
+    icon: 'cape',
+    description: 'Awarded for completing the Sunken Obelisk Basin Zone Diary. Stitched with Anchor #4 runes.',
+    sellValue: 1280,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sunspire_approaches_diary_cape: {
+    id: 'sunspire_approaches_diary_cape',
+    name: 'Sunspire Zenith Sovereign Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 77,
+    baseStats: { attack: 58, magic: 58, defense: 62, maxHp: 455, maxMp: 205, critChance: 11, speed: 9 },
+    icon: 'cape',
+    description: 'Awarded for completing the Sunspire Approaches Zone Diary. Crowned with gilded pyramid filigree.',
+    sellValue: 1440,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // Era 4 Desert Meals, Herblore Elixirs & Gear-Imbue Runes (Lv.64–76)
+  oasis_spiced_tagine: {
+    id: 'oasis_spiced_tagine',
+    name: 'Oasis Saffron & Koi Tagine',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description:
+      'Fragrant Desert Saffron & Oasis Koi stew from the Oasis Spice Hall. Heals 420 HP & 180 MP + Oasis Resilience (+34 ATK/MAG, +30 DEF, +22 HP/2s Regen for 15 min).',
+    sellValue: 260,
+    stackable: true,
+    healHp: 420,
+    healMp: 180,
+    foodBuff: {
+      id: 'oasis_tagine_buff',
+      name: 'Oasis Resilience',
+      durationMs: 15 * 60 * 1000,
+      attackBonus: 34,
+      magicBonus: 34,
+      defenseBonus: 30,
+      hpRegenPerTick: 22
+    },
+    defaultRarity: 'rare'
+  },
+  sunspire_raid_feast: {
+    id: 'sunspire_raid_feast',
+    name: 'Sunspire Archon Banquet Platter',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description:
+      'Pinnacle Era 4 8-Player Raid feast crafted at the Oasis Spice Hall. Heals 520 HP & 240 MP + Sunspire Feast (+42 ATK/MAG, +36 DEF, +14% Crit, +26 HP/2s Regen for 20 min).',
+    sellValue: 390,
+    stackable: true,
+    healHp: 520,
+    healMp: 240,
+    foodBuff: {
+      id: 'sunspire_feast_buff',
+      name: 'Sunspire Raid Feast',
+      durationMs: 20 * 60 * 1000,
+      attackBonus: 42,
+      magicBonus: 42,
+      defenseBonus: 36,
+      critBonus: 14,
+      hpRegenPerTick: 26
+    },
+    defaultRarity: 'epic'
+  },
+  oasis_mirage_tonic: {
+    id: 'oasis_mirage_tonic',
+    name: 'Oasis Mirage Velocity Tonic',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description:
+      'Cooling desert apothecary draught brewed with Desert Saffron. Grants +24% Move Speed, +14% Crit & +24% Gather Speed for 14 min.',
+    sellValue: 290,
+    stackable: true,
+    foodBuff: {
+      id: 'oasis_mirage_tonic_buff',
+      name: 'Mirage Velocity',
+      durationMs: 14 * 60 * 1000,
+      moveSpeedBonus: 0.24,
+      critBonus: 14,
+      gatherSpeedBonus: 0.24
+    },
+    defaultRarity: 'rare'
+  },
+  sunspire_raid_elixir: {
+    id: 'sunspire_raid_elixir',
+    name: 'Sunspire Zenith Raid Elixir',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description:
+      'Pinnacle Era 4 8-Player Raid battle draught. Grants +40 ATK/MAG, +30 DEF, +16% Crit & 360 HP Shield for 16 min!',
+    sellValue: 380,
+    stackable: true,
+    foodBuff: {
+      id: 'sunspire_raid_elixir_buff',
+      name: 'Sunspire Zenith Might',
+      durationMs: 16 * 60 * 1000,
+      attackBonus: 40,
+      magicBonus: 40,
+      defenseBonus: 30,
+      critBonus: 16,
+      shieldHp: 360
+    },
+    defaultRarity: 'epic'
+  },
+  sunspire_raid_imbue_rune: {
+    id: 'sunspire_raid_imbue_rune',
+    name: 'Sunspire Solar Imbue Rune',
+    kind: 'material',
+    minLevel: 74,
+    baseStats: {},
+    icon: 'rune',
+    description:
+      'Socket into any equipment piece at a Forge (Enchanting Lv.74) for +28 ATK, +28 MAG, +22 DEF, +10% Crit & +150 Max HP.',
+    sellValue: 740,
+    stackable: true,
+    defaultRarity: 'epic'
   }
 };
 
@@ -10950,6 +11696,14 @@ export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
     color: '#f43f5e',
     stats: { attack: 20, magic: 20, defense: 16, critChance: 8, maxHp: 110 },
     summary: '+20 ATK, +20 MAG, +16 DEF, +8% Crit, +110 HP'
+  },
+  sunspire_raid_imbue_rune: {
+    templateId: 'sunspire_raid_imbue_rune',
+    name: 'Sunspire Zenith Imbue',
+    reqRunecraftingLevel: 75,
+    color: '#fbbf24',
+    stats: { attack: 28, magic: 28, defense: 22, critChance: 10, maxHp: 160, maxMp: 95 },
+    summary: '+28 ATK, +28 MAG, +22 DEF, +10% Crit, +160 HP, +95 MP'
   }
 };
 

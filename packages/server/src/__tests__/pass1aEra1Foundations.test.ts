@@ -31,7 +31,7 @@ import {
 
 describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgrade & Quest Log Sweep)', () => {
   it('enforces XP + Gold only across ALL 7 Tutorial & Era Hub Task Boards (Local Requests, Daily Contracts & 3/3 Daily Bonus) with zero item handouts', () => {
-    expect(Object.keys(TOWN_QUEST_BOARDS)).toHaveLength(8);
+    expect(Object.keys(TOWN_QUEST_BOARDS)).toHaveLength(9);
     expect(TOWN_QUEST_BOARDS.board_starfall_harbor).toBeDefined();
     expect(TOWN_QUEST_BOARDS.board_valenhold).toBeDefined();
     expect(TOWN_QUEST_BOARDS.board_meadows).toBeUndefined();

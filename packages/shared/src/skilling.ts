@@ -97,7 +97,12 @@ export function getCookingStationTier(nodeId?: string | null, tierId?: string | 
   if (tierId === 'kitchen_t4' || nodeId === 'campfire_starlight_cove' || (nodeId && nodeId.endsWith('_hearth'))) {
     return 4;
   }
-  if (tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || nodeId === 'kitchen_vanguard_mess') {
+  if (
+    tierId === 'kitchen_t3' ||
+    nodeId === 'kitchen_valenhold_tavern' ||
+    nodeId === 'kitchen_vanguard_mess' ||
+    nodeId === 'kitchen_oasis_spice_hall'
+  ) {
     return 3;
   }
   if (tierId === 'campfire_t1' || nodeId === 'tutorial_campfire_1' || nodeId === 'campfire_goblin_outpost') {
@@ -111,6 +116,7 @@ export function isIndoorCookingStation(nodeId?: string | null, tierId?: string |
     tierId === 'kitchen_t3' ||
     nodeId === 'kitchen_valenhold_tavern' ||
     nodeId === 'kitchen_vanguard_mess' ||
+    nodeId === 'kitchen_oasis_spice_hall' ||
     Boolean(nodeId && nodeId.endsWith('_hearth'))
   );
 }
@@ -124,6 +130,7 @@ export function isGrandKitchenNode(nodeId?: string | null): boolean {
     nodeId === 'campfire_starlight_cove' ||
     nodeId === 'kitchen_valenhold_tavern' ||
     nodeId === 'kitchen_vanguard_mess' ||
+    nodeId === 'kitchen_oasis_spice_hall' ||
     nodeId.endsWith('_hearth')
   );
 }
@@ -880,6 +887,34 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 295 HP & 80 MP + Golden Feast (+22 ATK/MAG, +16 DEF, +8% Crit for 12m).'
   },
   {
+    id: 'cook_oasis_spiced_tagine',
+    outputTemplateId: 'oasis_spiced_tagine',
+    reqLevel: 64,
+    reqStationTier: 3,
+    cookDurationMs: 9800,
+    xp: 390,
+    ingredients: [
+      { templateId: 'raw_oasis_koi', quantity: 2 },
+      { templateId: 'desert_saffron', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 1 }
+    ],
+    summary: 'Era 4 Oasis Spice Hall specialty: restores 320 HP & 110 MP + Desert Warmth (+24 ATK/MAG, +18 DEF for 12m).'
+  },
+  {
+    id: 'cook_sunspire_raid_feast',
+    outputTemplateId: 'sunspire_raid_feast',
+    reqLevel: 74,
+    reqStationTier: 3,
+    cookDurationMs: 10600,
+    xp: 485,
+    ingredients: [
+      { templateId: 'raw_oasis_koi', quantity: 3 },
+      { templateId: 'desert_saffron', quantity: 2 },
+      { templateId: 'golden_honeycomb', quantity: 1 }
+    ],
+    summary: '8-Player Sunspire Raid Feast: restores 380 HP & 160 MP + Solar Zenith (+30 ATK/MAG, +22 DEF, +10% Crit for 15m).'
+  },
+  {
     id: 'cook_starlight_feast_platter',
     outputTemplateId: 'starlight_feast_platter',
     reqLevel: 96,
@@ -1076,7 +1111,8 @@ export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'warlord_ironfang_core',
   'archlich_phylactery_core',
   'ashen_titan_core',
-  'ashen_citadel_raid_core'
+  'ashen_citadel_raid_core',
+  'sunspire_vault_raid_core'
 ]);
 
 export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
@@ -2450,6 +2486,74 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     summary: '8-Player Raid Masterwork Lv.58 Emberforged Sovereign Warplate (4pc Raid Set — Tier 3 Foundry!).'
   },
   {
+    id: 'smith_sunspire_solarblade',
+    category: 'forge',
+    outputTemplateId: 'sunspire_solarblade',
+    reqLevel: 76,
+    xp: 1620,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 7 },
+      { templateId: 'starlight_bar', quantity: 5 },
+      { templateId: 'sunspire_vault_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.78 Tier-3 Knight Sunspire Solarblade (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_sunspire_prismstaff',
+    category: 'forge',
+    outputTemplateId: 'sunspire_prismstaff',
+    reqLevel: 76,
+    xp: 1620,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 6 },
+      { templateId: 'starlight_bar', quantity: 5 },
+      { templateId: 'pure_rune_essence', quantity: 6 },
+      { templateId: 'sunspire_vault_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.78 Tier-3 Wizard Sunspire Prismstaff (Arcane Altar!).'
+  },
+  {
+    id: 'smith_sunspire_miragebow',
+    category: 'forge',
+    outputTemplateId: 'sunspire_miragebow',
+    reqLevel: 76,
+    xp: 1620,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 6 },
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'starlight_bar', quantity: 4 },
+      { templateId: 'sunspire_vault_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.78 Tier-3 Ranger Sunspire Miragebow (Fletching Bench!).'
+  },
+  {
+    id: 'smith_sunspire_archon_crown',
+    category: 'forge',
+    outputTemplateId: 'sunspire_archon_crown',
+    reqLevel: 77,
+    xp: 1700,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 6 },
+      { templateId: 'starlight_bar', quantity: 5 },
+      { templateId: 'sunspire_vault_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.78 Sunspire Archon Crown (4pc Raid Set — Tier 3 Foundry!).'
+  },
+  {
+    id: 'smith_sunspire_archon_plate',
+    category: 'forge',
+    outputTemplateId: 'sunspire_archon_plate',
+    reqLevel: 78,
+    xp: 1820,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 8 },
+      { templateId: 'starlight_bar', quantity: 5 },
+      { templateId: 'ember_fleece', quantity: 4 },
+      { templateId: 'sunspire_vault_raid_core', quantity: 1 }
+    ],
+    summary: '8-Player Raid Masterwork Lv.78 Sunspire Archon Warplate (4pc Raid Set — Tier 3 Foundry!).'
+  },
+  {
     id: 'smith_ashen_sovereign_blade',
     category: 'forge',
     outputTemplateId: 'ashen_sovereign_blade',
@@ -2685,6 +2789,7 @@ const FLETCHING_MIGRATED_IDS = new Set<string>([
   'smith_citadel_recurve',
   'smith_ashen_sovereign_bow',
   'smith_sovereign_basalt_bow',
+  'smith_sunspire_miragebow',
   'smith_aurora_greatbow',
   'smith_astral_tidebow',
   'smith_sunsteel_longbow',
@@ -2737,6 +2842,7 @@ const RUNECRAFTING_MIGRATED_IDS = new Set<string>([
   'smith_citadel_spellstaff',
   'smith_ashen_sovereign_staff',
   'smith_sovereign_cinderstaff',
+  'smith_sunspire_prismstaff',
   'smith_glacier_longstaff',
   'smith_astral_tidestaff',
   'smith_sunsteel_staff',
@@ -4660,6 +4766,32 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'golden_honeycomb', quantity: 1 }
     ],
     summary: 'Brew 2 Windstride Trail Tonics (+18% Move Speed, +16% Gather Speed, +10% XP for 8m).'
+  },
+  {
+    id: 'brew_oasis_mirage_tonic',
+    outputTemplateId: 'oasis_mirage_tonic',
+    outputQuantity: 2,
+    reqLevel: 66,
+    xp: 310,
+    ingredients: [
+      { templateId: 'desert_saffron', quantity: 2 },
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 }
+    ],
+    summary: 'Brew 2 Oasis Mirage Tonics (+22 ATK/MAG, +16 DEF, +8% Crit & +12% Move Speed for 10m).'
+  },
+  {
+    id: 'brew_sunspire_raid_elixir',
+    outputTemplateId: 'sunspire_raid_elixir',
+    outputQuantity: 2,
+    reqLevel: 76,
+    xp: 435,
+    ingredients: [
+      { templateId: 'desert_saffron', quantity: 3 },
+      { templateId: 'emberroot', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 2 }
+    ],
+    summary: 'Brew 2 Sunspire Zenith Elixirs (+32 ATK/MAG, +24 DEF, +12% Crit & +10% Speed for 15m).'
   }
 ];
 
@@ -5020,6 +5152,19 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'cut_diamond', quantity: 1 }
     ],
     summary: 'Attune an Obsidian Sovereign Imbue Rune (socket into gear at Lv.55 for +20 ATK, +20 MAG, +16 DEF, +8% Crit & +110 HP).'
+  },
+  // Era 4 Sunscorched Desert Raid Gear-Imbue Rune (Lv.75)
+  {
+    id: 'craft_sunspire_raid_imbue',
+    outputTemplateId: 'sunspire_raid_imbue_rune',
+    reqLevel: 75,
+    xp: 940,
+    ingredients: [
+      { templateId: 'pure_rune_essence', quantity: 6 },
+      { templateId: 'desert_saffron', quantity: 4 },
+      { templateId: 'cut_diamond', quantity: 2 }
+    ],
+    summary: 'Attune a Sunspire Zenith Imbue Rune (socket into gear at Lv.75 for +28 ATK, +28 MAG, +22 DEF, +10% Crit, +160 HP & +95 MP).'
   }
 ];
 
@@ -6809,6 +6954,62 @@ export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
     location: 'Foundry Viaduct',
     summary: 'High-stakes grappling line soaring east across the glowing basalt viaduct chasm!'
   },
+  wayfare_oasis_1: {
+    nodeId: 'wayfare_oasis_1',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Palm Circuit I',
+    actionVerb: 'vaulted the Oasis Courtyard Wall',
+    reqLevel: 62,
+    xp: 360,
+    markChance: 0.64,
+    destX: 15,
+    destY: 20,
+    circuitIndex: 1,
+    location: 'Sunspire Oasis • Palm Circuit (Circuit 1/3)',
+    summary: 'Start of the Lv.62 Sunspire Oasis Palm Circuit — dash east across the sandstone colonnade.'
+  },
+  wayfare_oasis_2: {
+    nodeId: 'wayfare_oasis_2',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Palm Circuit II',
+    actionVerb: 'hurdled the Spice Caravan Awning',
+    reqLevel: 62,
+    xp: 380,
+    markChance: 0.68,
+    destX: 29,
+    destY: 20,
+    circuitIndex: 2,
+    location: 'Sunspire Oasis • Palm Circuit (Circuit 2/3)',
+    summary: 'Second post of the Sunspire Oasis Palm Circuit — bound across the caravan market flank.'
+  },
+  wayfare_oasis_3: {
+    nodeId: 'wayfare_oasis_3',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Palm Circuit III',
+    actionVerb: 'scaled the Sunspire Oasis Terrace',
+    reqLevel: 62,
+    xp: 405,
+    lapBonusXp: 520,
+    markChance: 0.76,
+    destX: 31,
+    destY: 9,
+    circuitIndex: 3,
+    location: 'Sunspire Oasis • Palm Circuit (Circuit 3/3)',
+    summary: 'Finish the 3-post Sunspire Oasis Palm Circuit in order for +520 Lap Bonus XP & guaranteed Wayfarer Mark!'
+  },
+  wayfare_aqueduct_span: {
+    nodeId: 'wayfare_aqueduct_span',
+    zoneId: 'dune_caravan_road',
+    name: 'Aqueduct Span Leap',
+    actionVerb: 'vaulted the Broken Sandstone Aqueduct',
+    reqLevel: 68,
+    xp: 445,
+    markChance: 0.74,
+    destX: 25,
+    destY: 11,
+    location: 'Dune Caravan Road',
+    summary: 'Soaring sandstone arch leap over the Caravan Road aqueduct ravine!'
+  },
   wayfare_dunes_glider: {
     nodeId: 'wayfare_dunes_glider',
     zoneId: 'sunscorched_dunes',
@@ -7044,6 +7245,13 @@ export const FARM_PLOT_CATALOG: Record<string, FarmPlotDef> = {
     reqLevel: 45,
     location: 'Sunscorched Dunes'
   },
+  farm_oasis_terrace: {
+    plotId: 'farm_oasis_terrace',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Saffron Terrace',
+    reqLevel: 62,
+    location: 'Sunspire Oasis'
+  },
   farm_frostpeak_hothouse: {
     plotId: 'farm_frostpeak_hothouse',
     zoneId: 'frostpeak_summit',
@@ -7278,6 +7486,13 @@ export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
     name: 'Cinder Flats Highland Paddock',
     reqLevel: 48,
     location: 'Cinder Flats'
+  },
+  ranch_oasis_stables: {
+    penId: 'ranch_oasis_stables',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Camel Stables',
+    reqLevel: 64,
+    location: 'Sunspire Oasis'
   },
   ranch_frostpeak_alpaca: {
     penId: 'ranch_frostpeak_alpaca',

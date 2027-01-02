@@ -427,6 +427,61 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Sunblade Corsair'
   },
   {
+    monsterTemplateId: 'dune_hyena',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    minHeroLevel: 61,
+    minSlayerLevel: 28,
+    minCount: 7,
+    maxCount: 11,
+    xpPerKill: 710,
+    superiorName: 'Alpha Sand-Fang Matriarch'
+  },
+  {
+    monsterTemplateId: 'sun_scarab',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    minHeroLevel: 63,
+    minSlayerLevel: 30,
+    minCount: 7,
+    maxCount: 11,
+    xpPerKill: 745,
+    superiorName: 'Gilded Sun-Scarab Matron'
+  },
+  {
+    monsterTemplateId: 'caravan_brigand',
+    zoneId: 'dune_caravan_road',
+    zoneName: 'Dune Caravan Road',
+    minHeroLevel: 65,
+    minSlayerLevel: 31,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 790,
+    superiorName: 'Red-Sash Caravan Captain'
+  },
+  {
+    monsterTemplateId: 'sandstone_automaton',
+    zoneId: 'dune_caravan_road',
+    zoneName: 'Dune Caravan Road',
+    minHeroLevel: 67,
+    minSlayerLevel: 32,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 825,
+    superiorName: 'Gilded Aqueduct Colossus'
+  },
+  {
+    monsterTemplateId: 'dune_flameweaver',
+    zoneId: 'dune_caravan_road',
+    zoneName: 'Dune Caravan Road',
+    minHeroLevel: 69,
+    minSlayerLevel: 34,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 860,
+    superiorName: 'Sirocco Flame-Caller'
+  },
+  {
     monsterTemplateId: 'sand_djinn',
     zoneId: 'sunscorched_dunes',
     zoneName: 'Sunscorched Dunes',
@@ -438,6 +493,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Mirage Vizier Djinn'
   },
   {
+    monsterTemplateId: 'canyon_wyvern',
+    zoneId: 'mirage_canyon',
+    zoneName: 'Mirage Canyon',
+    minHeroLevel: 72,
+    minSlayerLevel: 36,
+    minCount: 6,
+    maxCount: 9,
+    xpPerKill: 905,
+    superiorName: 'Crimson Gorge Sky-Wyvern'
+  },
+  {
+    monsterTemplateId: 'mirage_siren',
+    zoneId: 'mirage_canyon',
+    zoneName: 'Mirage Canyon',
+    minHeroLevel: 73,
+    minSlayerLevel: 37,
+    minCount: 6,
+    maxCount: 9,
+    xpPerKill: 925,
+    superiorName: 'Prism-Song Mirage Sovereign'
+  },
+  {
     monsterTemplateId: 'mirage_stalker',
     zoneId: 'mirage_canyon',
     zoneName: 'Mirage Canyon',
@@ -447,6 +524,61 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 9,
     xpPerKill: 940,
     superiorName: 'Phantom Mirage Stalker'
+  },
+  {
+    monsterTemplateId: 'obelisk_sentinel',
+    zoneId: 'sunken_obelisk_basin',
+    zoneName: 'Sunken Obelisk Basin',
+    minHeroLevel: 74,
+    minSlayerLevel: 38,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 955,
+    superiorName: 'Gilded Monolith Warden'
+  },
+  {
+    monsterTemplateId: 'solar_acolyte',
+    zoneId: 'sunken_obelisk_basin',
+    zoneName: 'Sunken Obelisk Basin',
+    minHeroLevel: 75,
+    minSlayerLevel: 39,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 975,
+    superiorName: 'High Cantor of the Sunspire'
+  },
+  {
+    monsterTemplateId: 'sandstorm_elemental',
+    zoneId: 'sunspire_approaches',
+    zoneName: 'Sunspire Approaches',
+    minHeroLevel: 77,
+    minSlayerLevel: 40,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 1005,
+    superiorName: 'Haboob Tempest Sovereign'
+  },
+  {
+    monsterTemplateId: 'sunspire_anubis_guard',
+    zoneId: 'sunspire_approaches',
+    zoneName: 'Sunspire Approaches',
+    minHeroLevel: 78,
+    minSlayerLevel: 41,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 1030,
+    superiorName: 'Jackal-Crowned Sunspire Champion'
+  },
+  {
+    monsterTemplateId: 'sunspire_pyromancer',
+    zoneId: 'sunspire_approaches',
+    zoneName: 'Sunspire Approaches',
+    minHeroLevel: 79,
+    minSlayerLevel: 42,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 1055,
+    superiorName: 'Zenith Solar Magus'
   },
   // Era 5: Frostpeak Reaches (Lv.81–100)
   {

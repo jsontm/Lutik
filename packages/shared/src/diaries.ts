@@ -143,7 +143,20 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'cinder_flats_diary_cape',
       'foundry_approach_diary_cape',
       'slag_trenches_diary_cape',
-      'ashen_citadel_raid_core'
+      'ashen_citadel_raid_core',
+      'oasis_haven_diary_cape',
+      'caravan_road_diary_cape',
+      'mirage_canyon_diary_cape',
+      'obelisk_basin_diary_cape',
+      'sunspire_approaches_diary_cape',
+      'sunspire_vault_raid_core',
+      'sunspire_solarblade',
+      'sunspire_prismstaff',
+      'sunspire_miragebow',
+      'sunspire_archon_crown',
+      'sunspire_archon_plate',
+      'sunspire_archon_mantle',
+      'sunspire_archon_signet'
     ]
   },
   {
@@ -323,6 +336,11 @@ export type DiaryPerkId =
   | 'trench_siege_resolve'
   | 'citadel_siege_prowess'
   | 'dunes_desert_bounty'
+  | 'oasis_sanctuary_vigor'
+  | 'caravan_stride'
+  | 'mirage_focus'
+  | 'obelisk_resonance'
+  | 'sunspire_radiance'
   | 'frostpeak_crit_mastery'
   | 'caldera_endgame_fortune';
 
@@ -1159,10 +1177,198 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Defeat 12 Desert foes across Sunscorched Dunes or Mirage Canyon',
         goal: 12,
         current: (p) =>
+          (p.bestiaryKills?.dune_hyena ?? 0) +
           (p.bestiaryKills?.dune_scorpion ?? 0) +
+          (p.bestiaryKills?.sun_scarab ?? 0) +
           (p.bestiaryKills?.desert_raider ?? 0) +
           (p.bestiaryKills?.sand_djinn ?? 0) +
           (p.bestiaryKills?.mirage_stalker ?? 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_oasis_haven',
+    zoneId: 'oasis_haven',
+    name: 'Sunspire Oasis Diary',
+    color: '#facc15',
+    perkId: 'oasis_sanctuary_vigor',
+    perkLabel: '+45 Max HP, +35 Max MP & +10% Cooking/Herblore XP permanently',
+    rewardGold: 1950,
+    rewardXp: 8600,
+    rewardCapeTemplateId: 'oasis_haven_diary_cape',
+    tasks: [
+      {
+        id: 'oh_discover',
+        label: 'Discover Sunspire Oasis & visit the Caravanserai, Sunforge, or Spice Hall',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('oasis_haven') ? 1 : 0) +
+          ((p.discoveredZones ?? []).some((z) =>
+            z === 'oasis_caravanserai' || z === 'oasis_sunforge' || z === 'oasis_spice_hall'
+          )
+            ? 1
+            : 0)
+      },
+      {
+        id: 'oh_quest',
+        label: 'Complete Act 4 Chapter 1 ("Sanctuary of the Sunspire Palms")',
+        goal: 1,
+        current: (p) => (p.quests?.quest_e4_ch1_oasis_sanctuary?.status === 'completed' ? 1 : 0)
+      },
+      {
+        id: 'oh_skills',
+        label: 'Reach Lv.60 in Cooking, Herblore, or Smithing',
+        goal: 60,
+        current: (p) =>
+          Math.max(
+            p.skills?.cooking?.level ?? 1,
+            p.skills?.herblore?.level ?? 1,
+            p.skills?.smithing?.level ?? 1
+          )
+      }
+    ]
+  },
+  {
+    id: 'diary_dune_caravan_road',
+    zoneId: 'dune_caravan_road',
+    name: 'Dune Caravan Road Diary',
+    color: '#fb923c',
+    perkId: 'caravan_stride',
+    perkLabel: '+4% Permanent Move Speed & +12% Wayfaring/Mining XP',
+    rewardGold: 2050,
+    rewardXp: 9200,
+    rewardCapeTemplateId: 'caravan_road_diary_cape',
+    tasks: [
+      {
+        id: 'dcr_discover',
+        label: 'Chart Dune Caravan Road',
+        goal: 1,
+        current: (p) => ((p.discoveredZones ?? []).includes('dune_caravan_road') ? 1 : 0)
+      },
+      {
+        id: 'dcr_slay',
+        label: 'Defeat 12 Caravan Brigands, Sandstone Automatons, or Dune Flameweavers',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.caravan_brigand ?? 0) +
+          (p.bestiaryKills?.sandstone_automaton ?? 0) +
+          (p.bestiaryKills?.dune_flameweaver ?? 0)
+      },
+      {
+        id: 'dcr_quest',
+        label: 'Complete Act 4 Chapter 2 ("Ambush on the Aqueduct")',
+        goal: 1,
+        current: (p) => (p.quests?.quest_e4_ch2_caravan_ambush?.status === 'completed' ? 1 : 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_mirage_canyon',
+    zoneId: 'mirage_canyon',
+    name: 'Mirage Canyon Diary',
+    color: '#fbbf24',
+    perkId: 'mirage_focus',
+    perkLabel: '+3% Permanent Crit Chance & +4% Crit Damage',
+    rewardGold: 2150,
+    rewardXp: 9800,
+    rewardCapeTemplateId: 'mirage_canyon_diary_cape',
+    tasks: [
+      {
+        id: 'mc_level',
+        label: 'Reach Character Level 70 & Awaken Your 3rd Job',
+        goal: 70,
+        current: (p) => (p.thirdJob ? p.level : Math.min(69, p.level))
+      },
+      {
+        id: 'mc_slay',
+        label: 'Defeat 12 Canyon Wyverns, Mirage Sirens, or Mirage Stalkers',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.canyon_wyvern ?? 0) +
+          (p.bestiaryKills?.mirage_siren ?? 0) +
+          (p.bestiaryKills?.mirage_stalker ?? 0)
+      },
+      {
+        id: 'mc_lair',
+        label: 'Delve into Sunken Mirage Cistern & slay the Cistern Leviathan (or 15 Canyon foes)',
+        goal: 1,
+        current: (p) =>
+          (p.bestiaryKills?.cistern_leviathan ?? 0) > 0 ||
+          (p.bestiaryKills?.canyon_wyvern ?? 0) +
+            (p.bestiaryKills?.mirage_siren ?? 0) +
+            (p.bestiaryKills?.mirage_stalker ?? 0) >=
+            15
+            ? 1
+            : 0
+      }
+    ]
+  },
+  {
+    id: 'diary_sunken_obelisk_basin',
+    zoneId: 'sunken_obelisk_basin',
+    name: 'Sunken Obelisk Basin Diary',
+    color: '#eab308',
+    perkId: 'obelisk_resonance',
+    perkLabel: '+45 Max MP, +6 ATK/MAG & +12% Enchanting XP permanently',
+    rewardGold: 2250,
+    rewardXp: 10500,
+    rewardCapeTemplateId: 'obelisk_basin_diary_cape',
+    tasks: [
+      {
+        id: 'sob_discover',
+        label: 'Discover Sunken Obelisk Basin',
+        goal: 1,
+        current: (p) => ((p.discoveredZones ?? []).includes('sunken_obelisk_basin') ? 1 : 0)
+      },
+      {
+        id: 'sob_slay',
+        label: 'Defeat 12 Obelisk Sentinels, Solar Acolytes, or Sandstorm Elementals',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.obelisk_sentinel ?? 0) +
+          (p.bestiaryKills?.solar_acolyte ?? 0) +
+          (p.bestiaryKills?.sandstorm_elemental ?? 0)
+      },
+      {
+        id: 'sob_quest',
+        label: 'Complete Act 4 Chapter 4 ("Monoliths of the Buried Sun")',
+        goal: 1,
+        current: (p) => (p.quests?.quest_e4_ch4_sunken_obelisks?.status === 'completed' ? 1 : 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_sunspire_approaches',
+    zoneId: 'sunspire_approaches',
+    name: 'Sunspire Approaches Diary',
+    color: '#f97316',
+    perkId: 'sunspire_radiance',
+    perkLabel: '+55 Max HP, +6% Crit Damage & +12% Boss Drop Luck permanently',
+    rewardGold: 2450,
+    rewardXp: 11800,
+    rewardCapeTemplateId: 'sunspire_approaches_diary_cape',
+    tasks: [
+      {
+        id: 'sa_level',
+        label: 'Reach Character Level 76',
+        goal: 76,
+        current: (p) => p.level
+      },
+      {
+        id: 'sa_slay',
+        label: 'Defeat 12 Sunspire Anubis Guards, Sunspire Pyromancers, or Sandstorm Elementals',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.sunspire_anubis_guard ?? 0) +
+          (p.bestiaryKills?.sunspire_pyromancer ?? 0) +
+          (p.bestiaryKills?.sandstorm_elemental ?? 0)
+      },
+      {
+        id: 'sa_raid',
+        label: 'Clear the 8-Player Sunspire Vault Raid or defeat the Dune Colossus',
+        goal: 1,
+        current: (p) =>
+          (p.pqClearsById?.sunspire_vault_raid ?? 0) > 0 || (p.bestiaryKills?.wb_dune_colossus ?? 0) > 0 ? 1 : 0
       }
     ]
   },

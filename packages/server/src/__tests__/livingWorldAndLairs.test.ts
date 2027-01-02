@@ -60,7 +60,7 @@ describe('Living World Overhaul — Natural Borders, Mixed Choppable Trees, 7 Mi
 
   it('validates all 10 enterable micro-lairs (7 Era 1 + 3 Era 2) for reachable entrances, walkable interiors, zero bounce-back, and modest resource balance', () => {
     const lairEntries = Object.entries(LAIR_BLUEPRINTS);
-    expect(lairEntries.length).toBe(13);
+    expect(lairEntries.length).toBe(16);
 
     for (const [lairId, lairBp] of lairEntries) {
       const parentId = LAIR_PARENT_ZONE[lairId];

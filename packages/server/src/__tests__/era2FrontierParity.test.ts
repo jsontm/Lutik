@@ -304,7 +304,7 @@ describe('Era 2 Frontier & Crypts Content Parity (#159, #160, #161)', () => {
     expect(ITEM_TEMPLATES[frontierDiary!.rewardCapeTemplateId]).toBeDefined();
 
     // Expanded Era 2 Hub Task Board while preserving 7 regional boards invariant
-    expect(TOWN_BOARD_LIST.length).toBe(8);
+    expect(TOWN_BOARD_LIST.length).toBe(9);
     const e2Board = TOWN_QUEST_BOARDS.board_goblin_outpost;
     expect(e2Board.contracts.length).toBe(12);
     expect((e2Board.localRequests ?? []).length).toBe(14);

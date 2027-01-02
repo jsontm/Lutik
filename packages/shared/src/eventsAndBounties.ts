@@ -209,6 +209,32 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusCallout: 'THERMAL BLOOM!'
   },
   {
+    id: 'caravan_spice_surge',
+    name: 'Caravan Spice & Starlight Surge',
+    icon: '🐪',
+    description: 'Golden trade winds sweep Dune Caravan Road: +100% Mining & Herblore XP plus bonus Saffron & Starlight ore!',
+    zoneId: 'dune_caravan_road',
+    zoneName: 'Dune Caravan Road',
+    skill: 'mining',
+    bonusXpPct: 100,
+    doubleYieldChance: 0.65,
+    accentColor: '#f59e0b',
+    bonusCallout: 'SPICE SURGE!'
+  },
+  {
+    id: 'sunspire_solar_eclipse',
+    name: 'Sunspire Solar Eclipse',
+    icon: '☀️',
+    description: 'A blazing solar halo crowns Sunspire Approaches: +50% Combat XP & +35% Gold/Drop Luck from Era 4 foes!',
+    zoneId: 'sunspire_approaches',
+    zoneName: 'Sunspire Approaches',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#fbbf24',
+    bonusCallout: 'SOLAR ECLIPSE!'
+  },
+  {
     id: 'starlight_tide_surge',
     name: 'Starlight Tide Surge',
     icon: '🌊',

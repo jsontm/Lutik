@@ -120,6 +120,7 @@ import {
   createPqMapTemplate,
   createWarfrontStageMap,
   createAshenRaidStageMap,
+  createSunspireRaidStageMap,
   createThirdJobMirrorTrialMap,
   distanceToPortal,
   findBestResourceGatherSpot,
@@ -617,7 +618,13 @@ const INSTANCE_EMPTY_GRACE_MS = 75_000;
 
 const FRONTIER_EXPEDITION_ZONES = new Set<string>([
   'sunscorched_dunes',
+  'dune_caravan_road',
   'mirage_canyon',
+  'sunken_obelisk_basin',
+  'sunspire_approaches',
+  'lair_scarab_vault',
+  'lair_mirage_cistern',
+  'lair_sunspire_crypt',
   'frostpeak_summit',
   'glacier_ridge',
   'obsidian_caldera',
@@ -5611,7 +5618,8 @@ export class GameWorld {
     if (
       (mon.templateId === 'brass_automaton_captain' ||
         mon.templateId === 'ironfang_siege_captain' ||
-        mon.templateId === 'raid_crucible_warden') &&
+        mon.templateId === 'raid_crucible_warden' ||
+        mon.templateId === 'raid_solar_sentinel') &&
       zone.pq?.isMultiZone &&
       zone.obelisks.some((o) => o.kind === 'pylon' && !o.activated)
     ) {
@@ -5892,17 +5900,18 @@ export class GameWorld {
         }
       }
     } else if (
-      // Raid Final Boss Phase 3 Enrage @ <=25% HP: secondary Crucible Ward, reinforcement wave & Cataclysmic Meltdown!
+      // Raid Final Boss Phase 3 Enrage @ <=25% HP: secondary Ward, reinforcement wave & Cataclysmic Meltdown / Zenith Supernova!
       remainingDamage > 0 &&
       mon.hp > 0 &&
       !mon.isTrainingDummy &&
       zone.pq?.def.isRaid &&
       mon.isBoss &&
-      mon.templateId === 'raid_ignis_sovereign' &&
+      (mon.templateId === 'raid_ignis_sovereign' || mon.templateId === 'raid_sunspire_archon') &&
       mon.bossPhase === 2 &&
       mon.hp <= mon.maxHp * 0.25
     ) {
       mon.bossPhase = 3;
+      const isSolarius = mon.templateId === 'raid_sunspire_archon';
       const wardAmount = Math.max(120, Math.round(mon.maxHp * 0.15));
       mon.eliteShieldHp = (mon.eliteShieldHp ?? 0) + wardAmount;
       mon.telegraph = {
@@ -5911,10 +5920,10 @@ export class GameWorld {
         radius: 4.8,
         innerRadius: 1.65,
         shape: 'ring',
-        color: '#ef4444',
+        color: isSolarius ? '#f59e0b' : '#ef4444',
         startedAt: nowMs,
         triggersAt: nowMs + 3400,
-        label: 'Cataclysmic Meltdown',
+        label: isSolarius ? 'Zenith Solar Supernova' : 'Cataclysmic Meltdown',
         interruptible: true
       };
       this.emitEffect(zone.id, {
@@ -5923,8 +5932,8 @@ export class GameWorld {
         fromY: mon.y,
         toX: mon.x,
         toY: mon.y - 0.7,
-        text: `PHASE 3 ENRAGE! +${wardAmount} WARD`,
-        color: '#ef4444',
+        text: isSolarius ? `PHASE 3 ZENITH! +${wardAmount} SOLAR WARD` : `PHASE 3 ENRAGE! +${wardAmount} WARD`,
+        color: isSolarius ? '#f59e0b' : '#ef4444',
         timestamp: nowMs
       });
       let liveCount = 0;
@@ -7366,6 +7375,7 @@ export class GameWorld {
     const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
     const fortressBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'ironfang_fortress_conqueror') ? 1.1 : 1;
     const citadelBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'citadel_siege_prowess') ? 1.1 : 1;
+    const sunspireBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'sunspire_radiance') ? 1.12 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
       baseGold *
@@ -7399,6 +7409,7 @@ export class GameWorld {
       blightwoodBossLuckMult *
       fortressBossLuckMult *
       citadelBossLuckMult *
+      sunspireBossLuckMult *
       combatEventLootMult;
     for (const entry of tpl.drops) {
       const itemTpl = ITEM_TEMPLATES[entry.templateId];
@@ -7524,7 +7535,8 @@ export class GameWorld {
             stage.kind === 'defeat_miniboss' &&
             (mon.templateId === 'brass_automaton_captain' ||
               mon.templateId === 'ironfang_siege_captain' ||
-              mon.templateId === 'raid_crucible_warden')
+              mon.templateId === 'raid_crucible_warden' ||
+              mon.templateId === 'raid_solar_sentinel')
           ) {
             sr.progress = 1;
             this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
@@ -7628,7 +7640,13 @@ export class GameWorld {
         zone.id === 'ruins' ||
         zone.id === 'ashen_citadel' ||
         zone.id === 'sunscorched_dunes' ||
+        zone.id === 'dune_caravan_road' ||
         zone.id === 'mirage_canyon' ||
+        zone.id === 'sunken_obelisk_basin' ||
+        zone.id === 'sunspire_approaches' ||
+        zone.id === 'lair_scarab_vault' ||
+        zone.id === 'lair_mirage_cistern' ||
+        zone.id === 'lair_sunspire_crypt' ||
         zone.id === 'frostpeak_summit' ||
         zone.id === 'glacier_ridge' ||
         zone.id === 'obsidian_caldera' ||
@@ -13460,12 +13478,13 @@ export class GameWorld {
       const stage = zone.pq.def.stages[zone.pqStageIdx];
       if (!sr || !stage) return;
 
-      // Stage 2: Reliquary Caskets / Munitions Crates / Cinder Reliquaries (5 Keys/Passes/Detonators, 3 Traps)
+      // Stage 2: Reliquary Caskets / Munitions Crates / Cinder Reliquaries / Solar Urns (5 Keys/Passes/Detonators, 3 Traps)
       if (stage.kind === 'search_reliquaries' && obelisk.kind === 'reliquary') {
         if (obelisk.activated || sr.cleared) return;
         obelisk.activated = true;
         const isWarfront = zone.pq.def.id === 'ironfang_warfront';
         const isAshenRaid = zone.pq.def.id === 'ashen_citadel_raid';
+        const isSunspireRaid = zone.pq.def.id === 'sunspire_vault_raid';
         const outcome = sr.reliquaryRewards?.[obelisk.id] ?? 'pass';
         if (outcome === 'pass') {
           obelisk.stateTag = 'correct';
@@ -13476,21 +13495,25 @@ export class GameWorld {
             fromY: obelisk.y,
             toX: sp.state.x,
             toY: sp.state.y,
-            text: isAshenRaid
-              ? `IGNIS SEAL FOUND! (${sr.progress}/${stage.goal})`
-              : isWarfront
-                ? `DETONATOR FOUND! (${sr.progress}/${stage.goal})`
-                : `PASS FOUND! (${sr.progress}/${stage.goal})`,
+            text: isSunspireRaid
+              ? `SOLAR SEAL FOUND! (${sr.progress}/${stage.goal})`
+              : isAshenRaid
+                ? `IGNIS SEAL FOUND! (${sr.progress}/${stage.goal})`
+                : isWarfront
+                  ? `DETONATOR FOUND! (${sr.progress}/${stage.goal})`
+                  : `PASS FOUND! (${sr.progress}/${stage.goal})`,
             color: '#fde047',
             timestamp: nowMs
           });
           this.broadcastZoneToast(
             zone.id,
-            isAshenRaid
-              ? `✦ ${sp.state.name} cracked ${obelisk.label} and claimed an Ignis Seal Key (${sr.progress}/${stage.goal})!`
-              : isWarfront
-                ? `✦ ${sp.state.name} raided ${obelisk.label} and recovered a Siege Detonator (${sr.progress}/${stage.goal})!`
-                : `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
+            isSunspireRaid
+              ? `✦ ${sp.state.name} unsealed ${obelisk.label} and claimed a Solar Seal Key (${sr.progress}/${stage.goal})!`
+              : isAshenRaid
+                ? `✦ ${sp.state.name} cracked ${obelisk.label} and claimed an Ignis Seal Key (${sr.progress}/${stage.goal})!`
+                : isWarfront
+                  ? `✦ ${sp.state.name} raided ${obelisk.label} and recovered a Siege Detonator (${sr.progress}/${stage.goal})!`
+                  : `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
             'success'
           );
           if (sr.progress >= stage.goal) {
@@ -13499,7 +13522,13 @@ export class GameWorld {
         } else {
           obelisk.stateTag = 'wrong';
           const hpScale = getGroupHpMultiplier(zone.pq.participantCount);
-          const ambushTpl = isAshenRaid ? 'cinder_pyromancer' : isWarfront ? 'warfront_sapper' : 'belfry_specter';
+          const ambushTpl = isSunspireRaid
+            ? 'sunspire_anubis_guard'
+            : isAshenRaid
+              ? 'cinder_pyromancer'
+              : isWarfront
+                ? 'warfront_sapper'
+                : 'belfry_specter';
           const s1 = this.spawnMonsterInZone(zone, ambushTpl, Math.max(2, obelisk.x - 1), obelisk.y + 1, { hpScale });
           const s2 = this.spawnMonsterInZone(zone, ambushTpl, Math.min(zone.map.width - 3, obelisk.x + 1), obelisk.y + 1, { hpScale });
           if (s1) this.addMonsterThreat(s1, sp, 50, nowMs, zone);
@@ -13511,30 +13540,33 @@ export class GameWorld {
             toX: obelisk.x,
             toY: obelisk.y,
             radius: 2.0,
-            text: isAshenRaid ? 'CHOIR AMBUSH!' : isWarfront ? 'RIGGED TRAP!' : 'MIMIC TRAP!',
-            color: isAshenRaid || isWarfront ? '#f97316' : '#a855f7',
+            text: isSunspireRaid ? 'ANUBIS AMBUSH!' : isAshenRaid ? 'CHOIR AMBUSH!' : isWarfront ? 'RIGGED TRAP!' : 'MIMIC TRAP!',
+            color: isSunspireRaid || isAshenRaid || isWarfront ? '#f97316' : '#a855f7',
             timestamp: nowMs
           });
           this.broadcastZoneToast(
             zone.id,
-            isAshenRaid
-              ? `⚠ ${obelisk.label} was trapped! Choir Cinder-Pyromancers ambushed ${sp.state.name}!`
-              : isWarfront
-                ? `⚠ ${obelisk.label} was rigged! Ironfang Saboteurs ambushed ${sp.state.name}!`
-                : `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
+            isSunspireRaid
+              ? `⚠ ${obelisk.label} was warded! Sunspire Anubis Guards ambushed ${sp.state.name}!`
+              : isAshenRaid
+                ? `⚠ ${obelisk.label} was trapped! Choir Cinder-Pyromancers ambushed ${sp.state.name}!`
+                : isWarfront
+                  ? `⚠ ${obelisk.label} was rigged! Ironfang Saboteurs ambushed ${sp.state.name}!`
+                  : `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
             'warning'
           );
         }
         return;
       }
 
-      // Stage 3: Twin Shield / Aegis / Crucible Pylons (shattering both breaks the miniboss's 60% barrier!)
+      // Stage 3: Twin Shield / Aegis / Crucible / Solar Prism Pylons (shattering both breaks the miniboss's 60% barrier!)
       if (stage.kind === 'defeat_miniboss' && obelisk.kind === 'pylon') {
         if (obelisk.activated || sr.cleared) return;
         obelisk.activated = true;
         obelisk.stateTag = 'shattered';
         const isWarfront = zone.pq.def.id === 'ironfang_warfront';
         const isAshenRaid = zone.pq.def.id === 'ashen_citadel_raid';
+        const isSunspireRaid = zone.pq.def.id === 'sunspire_vault_raid';
         const remaining = zone.obelisks.filter((o) => o.kind === 'pylon' && !o.activated).length;
         this.emitEffect(zone.id, {
           kind: 'aoe',
@@ -13552,17 +13584,20 @@ export class GameWorld {
             if (
               (mon.templateId === 'brass_automaton_captain' ||
                 mon.templateId === 'ironfang_siege_captain' ||
-                mon.templateId === 'raid_crucible_warden') &&
+                mon.templateId === 'raid_crucible_warden' ||
+                mon.templateId === 'raid_solar_sentinel') &&
               mon.hp > 0
             ) {
               mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + 4500);
             }
           }
-          const bossLabel = isAshenRaid
-            ? 'Crucible Warden Kael-Vorn'
-            : isWarfront
-              ? 'Siege-Captain Grak'
-              : 'Brass Automaton Captain';
+          const bossLabel = isSunspireRaid
+            ? 'Solar Sentinel Khepri'
+            : isAshenRaid
+              ? 'Crucible Warden Kael-Vorn'
+              : isWarfront
+                ? 'Siege-Captain Grak'
+                : 'Brass Automaton Captain';
           sr.hint = `Shield SHATTERED — burn down ${bossLabel}!`;
           this.broadcastZoneToast(
             zone.id,
@@ -13570,7 +13605,7 @@ export class GameWorld {
             'success'
           );
         } else {
-          sr.hint = `${remaining} Shield Pylon remaining — shatter it to break the Captain’s barrier!`;
+          sr.hint = `${remaining} Shield Pylon remaining — shatter it to break the guardian’s barrier!`;
           this.broadcastZoneToast(
             zone.id,
             `${sp.state.name} shattered ${obelisk.label}! (${remaining} pylon left)`,
@@ -17382,8 +17417,9 @@ export class GameWorld {
       this.addItemToInventory(sp.state, inst);
 
       const dunesHerbBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
+      const oasisHerbBonus = hasDiaryPerk(sp.state, 'oasis_sanctuary_vigor') ? 0.1 : 0;
       const hallHerbBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
-      const totalXp = Math.round(recipe.xp * (brewStats.gatherXpMultiplier + dunesHerbBonus + hallHerbBonus));
+      const totalXp = Math.round(recipe.xp * (brewStats.gatherXpMultiplier + dunesHerbBonus + oasisHerbBonus + hallHerbBonus));
       this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
       this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
       this.tryRollPetDrop(sp, zone, 'dewdrop_frog', PET_DROP_CHANCES.herblore, nowMs);
@@ -17484,8 +17520,9 @@ export class GameWorld {
       this.addItemToInventory(sp.state, inst);
 
       const dunesRcBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
+      const obeliskRcBonus = hasDiaryPerk(sp.state, 'obelisk_resonance') ? 0.12 : 0;
       const hallRcBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
-      const totalXp = Math.round(recipe.xp * (rcStats.gatherXpMultiplier + dunesRcBonus + hallRcBonus));
+      const totalXp = Math.round(recipe.xp * (rcStats.gatherXpMultiplier + dunesRcBonus + obeliskRcBonus + hallRcBonus));
       this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
       this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
       this.tryRollPetDrop(sp, zone, 'rune_owl', PET_DROP_CHANCES.runecrafting, nowMs);
@@ -19224,9 +19261,11 @@ export class GameWorld {
           sr.reliquaryRewards = rewards;
         } else if (st.kind === 'defeat_miniboss') {
           sr.hint =
-            def.id === 'ashen_citadel_raid'
-              ? '2 Crucible Pylons active — shatter both to break Crucible Warden Kael-Vorn’s 60% shield!'
-              : '2 Aegis Pylons active — shatter both to break the Captain’s 60% shield!';
+            def.id === 'sunspire_vault_raid'
+              ? '2 Solar Prism Pylons active — shatter both to break Solar Sentinel Khepri’s 60% shield!'
+              : def.id === 'ashen_citadel_raid'
+                ? '2 Crucible Pylons active — shatter both to break Crucible Warden Kael-Vorn’s 60% shield!'
+                : '2 Aegis Pylons active — shatter both to break the Captain’s 60% shield!';
         } else if (st.kind === 'lantern_hunt') {
           sr.lanternsLit = 0;
           sr.shadowKills = 0;
@@ -19284,11 +19323,13 @@ export class GameWorld {
         const nextZId = idx + 1 < def.stages.length ? stageZoneIds[idx + 1]! : null;
         const nextRoomLabel = idx + 1 < def.stages.length ? def.stages[idx + 1]?.roomName : undefined;
         const bp =
-          def.mapTemplateId === 'pq_ashen_citadel_raid'
-            ? createAshenRaidStageMap(idx, zId, nextZId, nextRoomLabel)
-            : def.mapTemplateId === 'pq_warfront'
-              ? createWarfrontStageMap(idx, zId, nextZId, nextRoomLabel)
-              : createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
+          def.mapTemplateId === 'pq_sunspire_vault_raid'
+            ? createSunspireRaidStageMap(idx, zId, nextZId, nextRoomLabel)
+            : def.mapTemplateId === 'pq_ashen_citadel_raid'
+              ? createAshenRaidStageMap(idx, zId, nextZId, nextRoomLabel)
+              : def.mapTemplateId === 'pq_warfront'
+                ? createWarfrontStageMap(idx, zId, nextZId, nextRoomLabel)
+                : createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
         if (idx === 0) entryBp = bp;
         const stageRuntimeZone: ZoneRuntime = {
           id: zId,
@@ -19420,6 +19461,12 @@ export class GameWorld {
   private handlePqLeave(sp: ServerPlayer): void {
     const zone = this.getZoneForPlayer(sp);
     if (!zone.pq) return;
+    if (zone.pq.def.id === 'sunspire_vault_raid' && OVERWORLD_BLUEPRINTS.oasis_haven) {
+      const oasis = OVERWORLD_BLUEPRINTS.oasis_haven.map;
+      this.teleportPlayer(sp, 'oasis_haven', oasis.spawnX, oasis.spawnY);
+      sp.send({ type: 'toast', text: 'Returned to Sunspire Oasis.', tone: 'info' });
+      return;
+    }
     if (zone.pq.def.id === 'ashen_citadel_raid' && OVERWORLD_BLUEPRINTS.vanguard_camp) {
       const camp = OVERWORLD_BLUEPRINTS.vanguard_camp.map;
       this.teleportPlayer(sp, 'vanguard_camp', camp.spawnX, camp.spawnY);
@@ -19529,7 +19576,12 @@ export class GameWorld {
         x,
         y,
         opened: false,
-        label: run.def.isRaid ? `Obsidian Raid Chest #${idx + 1}` : `Gilded Vault Chest #${idx + 1}`
+        label:
+          run.def.id === 'sunspire_vault_raid'
+            ? `Gilded Sunspire Raid Chest #${idx + 1}`
+            : run.def.isRaid
+              ? `Obsidian Raid Chest #${idx + 1}`
+              : `Gilded Vault Chest #${idx + 1}`
       }));
     } else {
       // Spawn 6 45s Bonus Treasure Room Golden Chests!
@@ -19646,9 +19698,11 @@ export class GameWorld {
       });
 
       const bonusPrompt = run.isMultiZone
-        ? run.def.isRaid
-          ? `Enter the North Ash-Vault Portal for the 60s Raid Treasury (${bonusZone.pqBonusChests.length} Chests)!`
-          : `Enter the North Golden Vault Portal for the 45s Bonus Room (${bonusZone.pqBonusChests.length} Chests)!`
+        ? run.def.id === 'sunspire_vault_raid'
+          ? `Enter the North Gilded Treasury Portal for the 60s Sunspire Raid Treasury (${bonusZone.pqBonusChests.length} Chests)!`
+          : run.def.isRaid
+            ? `Enter the North Ash-Vault Portal for the 60s Raid Treasury (${bonusZone.pqBonusChests.length} Chests)!`
+            : `Enter the North Golden Vault Portal for the 45s Bonus Room (${bonusZone.pqBonusChests.length} Chests)!`
         : `45s Bonus Treasure Room open — tap the ${bonusZone.pqBonusChests.length} Golden Chests!`;
 
       let milestoneNote = '';
@@ -24745,23 +24799,27 @@ export class GameWorld {
         if (zone.id === leadZoneId) {
           const runZoneIds = zone.pq.stageZoneIds;
           const runZoneSet = new Set(runZoneIds);
+          const isSunspireExpiry = zone.pq.def.id === 'sunspire_vault_raid' && Boolean(OVERWORLD_BLUEPRINTS.oasis_haven);
+          const returnHubLabel = isSunspireExpiry ? 'Sunspire Oasis' : 'Valenhold';
           if (!zone.pq.completed && !zone.pq.failed && nowMs >= zone.pq.expiresAt) {
             zone.pq.failed = true;
             zone.pq.returnAt = nowMs + 4000;
             for (const zId of runZoneIds) {
-              this.broadcastZoneToast(zId, 'Time expired! Returning to Valenhold...', 'danger');
+              this.broadcastZoneToast(zId, `Time expired! Returning to ${returnHubLabel}...`, 'danger');
             }
           } else if (zone.pq.completed && !zone.pq.returnAt && nowMs >= zone.pq.expiresAt) {
             zone.pq.returnAt = nowMs + 4000;
             for (const zId of runZoneIds) {
-              this.broadcastZoneToast(zId, 'Vault window closed! Returning to Valenhold...', 'info');
+              this.broadcastZoneToast(zId, `Vault window closed! Returning to ${returnHubLabel}...`, 'info');
             }
           }
           if (zone.pq.returnAt && nowMs >= zone.pq.returnAt) {
-            const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+            const returnZoneId = isSunspireExpiry ? 'oasis_haven' : 'valenhold';
+            const returnMap = OVERWORLD_BLUEPRINTS[returnZoneId].map;
+            const returnY = returnZoneId === 'valenhold' ? 5 : returnMap.spawnY;
             for (const sp of this.players.values()) {
               if (runZoneSet.has(sp.state.zoneId)) {
-                this.teleportPlayer(sp, 'valenhold', town.spawnX, 5, nowMs);
+                this.teleportPlayer(sp, returnZoneId, returnMap.spawnX, returnY, nowMs);
               }
             }
             for (const zId of runZoneIds) {
@@ -26529,7 +26587,12 @@ export class GameWorld {
             bossName: activeRaidBoss?.name,
             bossPhase: activeRaidBoss?.bossPhase,
             bossMaxPhases:
-              activeRaidBoss?.templateId === 'raid_ignis_sovereign' ? 3 : activeRaidBoss ? 2 : undefined,
+              activeRaidBoss?.templateId === 'raid_ignis_sovereign' ||
+              activeRaidBoss?.templateId === 'raid_sunspire_archon'
+                ? 3
+                : activeRaidBoss
+                  ? 2
+                  : undefined,
             bossShieldHp: activeRaidBoss ? Math.max(0, Math.round(activeRaidBoss.eliteShieldHp ?? 0)) : undefined,
             weeklyCoreAvailable: viewerSp
               ? !isRaidWeeklyCoreClaimed(viewerSp.state.raidWeeklyClears, zone.pq.def.id, nowMs)
@@ -26550,12 +26613,19 @@ export class GameWorld {
           : zone.pq.def.id === 'ironfang_warfront'
             ? 'Warfront Cleared!'
             : 'Belfry Cleared!';
-        const bonusChestLabel = isRaidInst ? 'Obsidian Raid Chests' : 'Gilded Vault Chests';
-        const clearedObjective = isRaidInst
-          ? 'Sovereign Malakor vanquished! Step through the North Ash-Vault Portal for 10 Obsidian Raid Chests!'
-          : zone.pq.def.id === 'ironfang_warfront'
-            ? 'Warfront conquered! Step through the North Bonus Vault Portal for 10 Vault Chests!'
-            : 'Horologium defeated! Step through the North Golden Vault Portal for 10 Bonus Chests!';
+        const isSunspireRaidInst = zone.pq.def.id === 'sunspire_vault_raid';
+        const bonusChestLabel = isSunspireRaidInst
+          ? 'Gilded Sunspire Raid Chests'
+          : isRaidInst
+            ? 'Obsidian Raid Chests'
+            : 'Gilded Vault Chests';
+        const clearedObjective = isSunspireRaidInst
+          ? 'Archon Solarius vanquished! Step through the North Gilded Treasury Portal for 10 Sunspire Raid Chests!'
+          : isRaidInst
+            ? 'Sovereign Malakor vanquished! Step through the North Ash-Vault Portal for 10 Obsidian Raid Chests!'
+            : zone.pq.def.id === 'ironfang_warfront'
+              ? 'Warfront conquered! Step through the North Bonus Vault Portal for 10 Vault Chests!'
+              : 'Horologium defeated! Step through the North Golden Vault Portal for 10 Bonus Chests!';
         pq = {
           instanceId: zone.pq.instanceId,
           pqId: zone.pq.def.id,

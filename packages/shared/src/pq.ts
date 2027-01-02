@@ -932,6 +932,139 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         spawns: []
       }
     ]
+  },
+  sunspire_vault_raid: {
+    id: 'sunspire_vault_raid',
+    name: 'Sunspire Vault Guild Raid',
+    minLevel: 75,
+    recommendedLevelRange: 'Lv.75–80',
+    recommendedParty: '1–8 Players (Multi-Party & Guild Raid)',
+    isRaid: true,
+    maxPlayers: 8,
+    weeklyLockoutMs: 7 * 24 * 60 * 60 * 1000,
+    raidMasterworkCoreTemplateId: 'sunspire_vault_raid_core',
+    weeklyBonusTokens: 10,
+    durationMs: 32 * 60 * 1000,
+    mapTemplateId: 'pq_sunspire_vault_raid',
+    multiZone: true,
+    description:
+      'Lutik’s Second 8-Player Multi-Party Guild Raid (Lv.75–80): muster up to 8 guildmates and party allies across 6 gilded pyramid chambers — Sunspire Outer Colonnade, Hall of Solar Urns, Twin Solar Prism Pylons & Solar Sentinel Khepri, Obelisk Prism Sanctum, 3-Phase Sunspire Archon Solarius, and the 60s Gilded Sunspire Treasury! First clear each week (resets Monday 00:00 UTC) guarantees a Heart of the Sunspire Archon Raid Core + 10 bonus Raid Tokens.',
+    rewardXp: 132000,
+    rewardGold: 3600,
+    rewardStones: 10,
+    rewardTokens: 16,
+    guaranteedMinRarity: 'epic',
+    milestones: [
+      {
+        id: 'sunspire_raid_signet_3',
+        requiredClears: 3,
+        templateId: 'sunspire_archon_signet',
+        title: '3 Raid Clears — Sunspire Archon Signet',
+        note: 'Lv.78 Epic Raid Ring (Sunspire Archon Set — 2pc +62 ATK/MAG +360 HP, 3pc +12% Crit & +15% Boss DMG!)'
+      },
+      {
+        id: 'sunspire_raid_mantle_10',
+        requiredClears: 10,
+        repeatableEvery: 10,
+        templateId: 'sunspire_archon_mantle',
+        title: '10 Raid Clears — Sunspire Archon Mantle',
+        note: 'Lv.78 Epic Raid Cape (+54 DEF, +560 HP, +44 ATK/MAG, +5% Crit — Repeatable every 10 clears!)'
+      },
+      {
+        id: 'sunspire_raid_crown_25',
+        requiredClears: 25,
+        templateId: 'sunspire_archon_crown',
+        title: '25 Raid Clears — Sunspire Archon Crown',
+        note: 'Lv.78 Legendary-Tier Raid Crown (+60 DEF, +620 HP, +48 ATK/MAG, +6% Crit — Flagship Era 4 Raid Trophy!)'
+      }
+    ],
+    stages: [
+      {
+        title: 'Chamber 1: Sunspire Outer Colonnade',
+        roomName: 'Sunspire Outer Colonnade (1/6)',
+        objectiveText: 'Breach the gilded colonnade and defeat 12 Sunspire Vault Defenders',
+        kind: 'kill_count',
+        goal: 12,
+        spawns: [
+          { templateId: 'obelisk_sentinel', x: 5, y: 11 },
+          { templateId: 'obelisk_sentinel', x: 8, y: 10 },
+          { templateId: 'solar_acolyte', x: 17, y: 10 },
+          { templateId: 'solar_acolyte', x: 20, y: 11 },
+          { templateId: 'sunspire_anubis_guard', x: 6, y: 7 },
+          { templateId: 'sunspire_anubis_guard', x: 19, y: 7 },
+          { templateId: 'sunspire_pyromancer', x: 11, y: 6 },
+          { templateId: 'sunspire_pyromancer', x: 14, y: 6 },
+          { templateId: 'sandstorm_elemental', x: 12, y: 9 },
+          { templateId: 'sandstorm_elemental', x: 14, y: 9 },
+          { templateId: 'sunspire_anubis_guard', x: 11, y: 4 },
+          { templateId: 'sunspire_anubis_guard', x: 14, y: 4 },
+          { templateId: 'sunspire_pyromancer', x: 6, y: 4 },
+          { templateId: 'sunspire_pyromancer', x: 19, y: 4 }
+        ]
+      },
+      {
+        title: 'Chamber 2: Hall of Solar Urns',
+        roomName: 'Hall of Solar Urns (2/6)',
+        objectiveText: 'Unseal the 8 gilded Solar Urns to recover 5 Solar Seal Keys (watch for Anubis ambush traps!)',
+        kind: 'search_reliquaries',
+        goal: 5,
+        spawns: [
+          { templateId: 'obelisk_sentinel', x: 11, y: 9 },
+          { templateId: 'obelisk_sentinel', x: 14, y: 9 }
+        ]
+      },
+      {
+        title: 'Chamber 3: Chamber of the Solar Sentinel',
+        roomName: 'Chamber of the Solar Sentinel (3/6)',
+        objectiveText: 'Shatter the Twin Solar Prism Pylons to break his 60% solar shield, then defeat Solar Sentinel Khepri!',
+        kind: 'defeat_miniboss',
+        goal: 1,
+        spawns: [
+          { templateId: 'raid_solar_sentinel', x: 14, y: 6 },
+          { templateId: 'obelisk_sentinel', x: 7, y: 9 },
+          { templateId: 'obelisk_sentinel', x: 20, y: 9 },
+          { templateId: 'solar_acolyte', x: 11, y: 10 },
+          { templateId: 'solar_acolyte', x: 17, y: 10 }
+        ]
+      },
+      {
+        title: 'Chamber 4: Obelisk Prism Sanctum',
+        roomName: 'Obelisk Prism Sanctum (4/6)',
+        objectiveText: 'Align all 3 Solar Mirror Obelisks while holding off Anubis Guards, Pyromancers & Sandstorm Elementals!',
+        kind: 'activate_obelisks',
+        goal: 3,
+        spawns: [
+          { templateId: 'sunspire_pyromancer', x: 6, y: 9 },
+          { templateId: 'sunspire_pyromancer', x: 21, y: 9 },
+          { templateId: 'sandstorm_elemental', x: 11, y: 6 },
+          { templateId: 'sandstorm_elemental', x: 17, y: 6 },
+          { templateId: 'solar_acolyte', x: 14, y: 10 },
+          { templateId: 'sunspire_anubis_guard', x: 14, y: 7 }
+        ]
+      },
+      {
+        title: 'Chamber 5: Apex Sanctuary of Solarius (Final Raid Boss)',
+        roomName: 'Apex Sanctuary of Solarius (5/6)',
+        objectiveText: 'Vanquish Sunspire Archon Solarius to stabilize Anchor #4 and open the 60s Gilded Sunspire Treasury!',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'raid_sunspire_archon', x: 15, y: 7 },
+          { templateId: 'sunspire_anubis_guard', x: 9, y: 10 },
+          { templateId: 'sunspire_anubis_guard', x: 21, y: 10 },
+          { templateId: 'sunspire_pyromancer', x: 11, y: 12 },
+          { templateId: 'sunspire_pyromancer', x: 19, y: 12 }
+        ]
+      },
+      {
+        title: 'Chamber 6: Gilded Sunspire Treasury (60s Bonus)',
+        roomName: 'Gilded Sunspire Treasury (6/6)',
+        objectiveText: 'Plunder as many Gilded Sunspire Raid Chests as your guild can crack before the 60s timer expires!',
+        kind: 'bonus_room',
+        goal: 10,
+        spawns: []
+      }
+    ]
   }
 };
 
@@ -944,6 +1077,7 @@ export const PQ_LIST: PqDefinition[] = [
   PQ_DEFINITIONS.ashen_bastion,
   PQ_DEFINITIONS.ashen_citadel_raid,
   PQ_DEFINITIONS.desert_temple,
+  PQ_DEFINITIONS.sunspire_vault_raid,
   PQ_DEFINITIONS.glacier_citadel,
   PQ_DEFINITIONS.obsidian_crucible
 ];

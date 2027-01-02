@@ -22,11 +22,12 @@ import {
 
 describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () => {
   it('places all 7 Tutorial & Era Hub Task Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
-    expect(TOWN_BOARD_LIST.length).toBe(8);
+    expect(TOWN_BOARD_LIST.length).toBe(9);
     expect(TOWN_BOARD_LIST.map((b) => b.id).sort()).toEqual([
       'board_caldera',
       'board_frostpeak',
       'board_goblin_outpost',
+      'board_oasis_haven',
       'board_ruins',
       'board_starfall_harbor',
       'board_sunscorched_dunes',

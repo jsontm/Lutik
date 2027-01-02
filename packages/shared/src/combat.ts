@@ -205,6 +205,11 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const hasIronfangFortressDiary = claimedDiaries.includes('diary_ironfang_fortress');
   const hasAshenRuinsDiary = claimedDiaries.includes('diary_ruins');
   const hasSlagTrenchesDiary = claimedDiaries.includes('diary_slag_trenches');
+  const hasOasisHavenDiary = claimedDiaries.includes('diary_oasis_haven');
+  const hasCaravanRoadDiary = claimedDiaries.includes('diary_dune_caravan_road');
+  const hasMirageCanyonDiary = claimedDiaries.includes('diary_mirage_canyon');
+  const hasObeliskBasinDiary = claimedDiaries.includes('diary_sunken_obelisk_basin');
+  const hasSunspireApproachesDiary = claimedDiaries.includes('diary_sunspire_approaches');
 
   // Core stat allocation bonuses (scaled from points invested above base 4)
   const strPts = Math.max(0, core.str - DEFAULT_CORE_STATS.str);
@@ -238,16 +243,40 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
       (hasBlightwoodDiary ? 20 : 0) +
       (hasBarrowsDiary ? 25 : 0) +
       (hasAshenRuinsDiary ? 35 : 0) +
-      (hasSlagTrenchesDiary ? 40 : 0)
+      (hasSlagTrenchesDiary ? 40 : 0) +
+      (hasOasisHavenDiary ? 45 : 0) +
+      (hasSunspireApproachesDiary ? 55 : 0)
   );
-  const maxMp = Math.round(cls.baseMp * beginnerVitalMult + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
+  const maxMp = Math.round(
+    cls.baseMp * beginnerVitalMult +
+      lvlDelta * cls.mpPerLevel +
+      bonusMp +
+      apMp +
+      talents.maxMpFlat +
+      (hasOasisHavenDiary ? 35 : 0) +
+      (hasObeliskBasinDiary ? 45 : 0)
+  );
 
   // Combat skill training steadily scales offense & defense
   const skillPowerBonus = (primarySkill.level - 1) * 1.15;
   const skillDefenseBonus = (defSkill.level - 1) * 0.95;
 
-  const rawAttack = cls.baseAttack * beginnerOffenseMult + lvlDelta * 1.5 + skillPowerBonus + bonusAttack + apAttack + talents.attackFlat;
-  const rawMagic = cls.baseMagic * beginnerOffenseMult + lvlDelta * 1.65 + skillPowerBonus + bonusMagic + apMagic + talents.magicFlat;
+  const rawAttack =
+    cls.baseAttack * beginnerOffenseMult +
+    lvlDelta * 1.5 +
+    skillPowerBonus +
+    bonusAttack +
+    apAttack +
+    talents.attackFlat +
+    (hasObeliskBasinDiary ? 6 : 0);
+  const rawMagic =
+    cls.baseMagic * beginnerOffenseMult +
+    lvlDelta * 1.65 +
+    skillPowerBonus +
+    bonusMagic +
+    apMagic +
+    talents.magicFlat +
+    (hasObeliskBasinDiary ? 6 : 0);
   const attackPower = Math.round(rawAttack * (1 + talents.attackPct));
   const magicPower = Math.round(rawMagic * (1 + talents.magicPct));
   const defense = Math.round(
@@ -260,6 +289,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     apCrit +
     talents.critFlat +
     Math.floor(primarySkill.level / 5) +
+    (hasMirageCanyonDiary ? 3 : 0) +
     (hasFrostpeakDiary ? 4 : 0);
   // Diminishing returns above 35% so early buffs feel full-strength while stacked late gear soft-caps at 65%
   const effectiveCrit = rawCrit <= 35 ? rawCrit : 35 + (rawCrit - 35) * 0.3;
@@ -288,7 +318,9 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     buffCritDamage +
     (hasFrostpeakDiary ? 0.08 : 0) +
     (hasIronfangFortressDiary ? 0.04 : 0) +
-    (hasSlagTrenchesDiary ? 0.05 : 0);
+    (hasSlagTrenchesDiary ? 0.05 : 0) +
+    (hasMirageCanyonDiary ? 0.04 : 0) +
+    (hasSunspireApproachesDiary ? 0.06 : 0);
   const critDmgCap = player.thirdJob || buffCritDamage > 0 ? 2.3 : 2.15;
   const critDamageMultiplier = Number(Math.min(critDmgCap, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
@@ -332,6 +364,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
       setBonus.moveSpeedBonus +
       (petPerk?.moveSpeedBonus ?? 0) +
       (hasMeadowsDiary ? 0.05 : 0) +
+      (hasCaravanRoadDiary ? 0.04 : 0) +
       milestones.moveSpeedBonusPct,
     gatherXpMultiplier: Number(
       (1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus + (hasIronpeakDepthsDiary ? 0.1 : 0)).toFixed(2)

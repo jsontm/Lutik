@@ -275,6 +275,7 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
       'board_caldera',
       'board_frostpeak',
       'board_goblin_outpost',
+      'board_oasis_haven',
       'board_ruins',
       'board_starfall_harbor',
       'board_sunscorched_dunes',
