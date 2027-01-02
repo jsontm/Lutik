@@ -138,13 +138,16 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     title: 'Radiant Bulwark',
     color: '#ffe07a',
     badge: 'PLD',
-    description: 'Sacred guardian who anchors party quests with unbreakable wards and soothing Holy Aura.',
+    description: 'Sacred guardian who anchors party quests with unbreakable wards, consecrated steel, and soothing Holy Aura.',
     perks: [
-      '+25% Shield & +20% Heal Power',
-      '+12 DEF, +65 Max HP & Holy Aura (+6 HP/2s)',
+      '+20% Attack Power, +6% Crit & -12% Cooldowns',
+      '+25% Shield, +20% Heal Power, +12 DEF, +65 Max HP & +6 HP/2s',
       'Exclusive Abilities: Smite, Sanctuary & Purify (Lv.34)'
     ],
     bonuses: {
+      attackPct: 0.2,
+      critFlat: 6,
+      cooldownReduction: 0.12,
       shieldPowerPct: 0.25,
       healPowerPct: 0.2,
       defenseFlat: 12,
@@ -161,15 +164,15 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     badge: 'BSK',
     description: 'Relentless vanguard trading cautious defense for devastating sword crits and battle haste.',
     perks: [
-      '+22% Attack Power & +12% Crit (+25% Crit Dmg)',
-      '+10% Attack Speed & +8% Move Speed',
+      '+32% Attack Power & +12% Crit (+25% Crit Dmg)',
+      '+14% Attack Speed & +8% Move Speed',
       'Exclusive Abilities: Frenzy, Whirl & Rend (Lv.34)'
     ],
     bonuses: {
-      attackPct: 0.22,
+      attackPct: 0.32,
       critFlat: 12,
       critDamageBonus: 0.25,
-      speedFlat: 10,
+      speedFlat: 14,
       moveSpeedBonus: 0.08
     }
   },
@@ -182,15 +185,15 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     badge: 'FIRE',
     description: 'Pyromancer Archmage who superheats abilities into scorching Meteors and solar auras.',
     perks: [
-      '+22% Magic Power & +12% Crit (+25% Crit Dmg)',
-      '-10% All Ability Cooldowns',
+      '+16% Magic Power & +6% Crit (+18% Crit Dmg)',
+      '-8% All Ability Cooldowns',
       'Exclusive Abilities: Meteor, Mantle & Nova (Lv.34)'
     ],
     bonuses: {
-      magicPct: 0.22,
-      critFlat: 12,
-      critDamageBonus: 0.25,
-      cooldownReduction: 0.1
+      magicPct: 0.16,
+      critFlat: 6,
+      critDamageBonus: 0.18,
+      cooldownReduction: 0.08
     }
   },
   cryomancer: {
@@ -1780,7 +1783,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     icon: 'sword',
     maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +8 Attack Power and +12% Heal Power per rank.'
+    description: 'Passive: +10 Attack Power and +12% Heal Power per rank.'
   },
 
   // Paladin — Divine Sanctuary
@@ -1823,7 +1826,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     reqBranchPoints: 1,
     exclusiveGroup: 'pld_aegis_mut',
     spellId: 'paladin_divine_aegis',
-    description: 'Rune: Summoning Sanctuary blasts foes inside for 180% ATK holy damage.'
+    description: 'Rune: Upgrades Sanctuary consecration blast to 215% ATK holy damage.'
   },
   {
     id: 'pld_pass_bulwark',
@@ -1988,7 +1991,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     reqBranchPoints: 1,
     exclusiveGroup: 'pyro_meteor_mut',
     spellId: 'pyro_inferno_meteor',
-    description: 'Rune: Meteor deals +25% bonus damage and restores +22 MP on cast.'
+    description: 'Rune: Meteor deals +12% bonus damage and restores +22 MP on cast.'
   },
   {
     id: 'pyro_pass_cinder',
@@ -2000,7 +2003,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     icon: 'staff',
     maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +10 Magic Power and +14% Crit Damage per rank.'
+    description: 'Passive: +8 Magic Power and +8% Crit Damage per rank.'
   },
 
   // Fire Mage (Pyromancer) — Blazing Mantle
@@ -2208,7 +2211,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     reqBranchPoints: 1,
     exclusiveGroup: 'snp_deadeye_mut',
     spellId: 'sniper_deadeye_shot',
-    description: 'Rune: Snipe bursts a 2.0-tile shockwave around every foe pierced.'
+    description: 'Rune: Snipe triggers a 2.3-tile concussive shockwave around every foe pierced while dealing full damage to the pierced target.'
   },
   {
     id: 'snp_pass_precision',
@@ -2428,7 +2431,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     reqBranchPoints: 1,
     exclusiveGroup: 'pld_purify_mut',
     spellId: 'paladin_aegis_consecration',
-    description: 'Rune: Casting Purify unleashes a 170% ATK holy shockwave knocking back nearby enemies.'
+    description: 'Rune: Upgrades Purify radiant blast to a 205% ATK holy shockwave knocking back nearby enemies.'
   },
   {
     id: 'pld_pass_vanguard',
@@ -2440,7 +2443,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     icon: 'shield',
     maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +10 Defense, +10% Shield Power, and +50 Max HP per rank.'
+    description: 'Passive: +6 Attack Power, +10 Defense, +10% Shield Power, and +50 Max HP per rank.'
   },
 
   // Berserker (Lv.34) — Crimson Rend
@@ -2538,7 +2541,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     reqBranchPoints: 1,
     exclusiveGroup: 'pyro_nova_mut',
     spellId: 'pyro_cinder_nova',
-    description: 'Rune: Casting Nova restores +22 MP and trims Meteor cooldown by 2.0s.'
+    description: 'Rune: Casting Nova restores +22 MP and trims Meteor cooldown by 1.2s.'
   },
   {
     id: 'pyro_pass_inferno',
@@ -2550,7 +2553,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     icon: 'meteor',
     maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +12 Magic Power and +14% Crit Damage per rank.'
+    description: 'Passive: +10 Magic Power and +8% Crit Damage per rank.'
   },
 
   // Ice Mage (Lv.34) — Shatter Lance
@@ -3463,7 +3466,7 @@ export function computeTalentModifiers(
   // 2nd Job passives
   const pldLight = getSkillRank(player, 'pld_pass_light');
   if (pldLight > 0) {
-    mods.attackFlat += pldLight * 8;
+    mods.attackFlat += pldLight * 10;
     mods.healPowerPct += pldLight * 0.12;
   }
   const pldBulwark = getSkillRank(player, 'pld_pass_bulwark');
@@ -3483,8 +3486,8 @@ export function computeTalentModifiers(
   }
   const pyroCinder = getSkillRank(player, 'pyro_pass_cinder');
   if (pyroCinder > 0) {
-    mods.magicFlat += pyroCinder * 10;
-    mods.critDamageBonus += pyroCinder * 0.14;
+    mods.magicFlat += pyroCinder * 8;
+    mods.critDamageBonus += pyroCinder * 0.08;
   }
   const pyroIgnite = getSkillRank(player, 'pyro_pass_ignite');
   if (pyroIgnite > 0) {
@@ -3523,6 +3526,7 @@ export function computeTalentModifiers(
   }
   const pldVanguard = getSkillRank(player, 'pld_pass_vanguard');
   if (pldVanguard > 0) {
+    mods.attackFlat += pldVanguard * 6;
     mods.defenseFlat += pldVanguard * 10;
     mods.shieldPowerPct += pldVanguard * 0.1;
     mods.maxHpFlat += pldVanguard * 50;
@@ -3534,8 +3538,8 @@ export function computeTalentModifiers(
   }
   const pyroInferno = getSkillRank(player, 'pyro_pass_inferno');
   if (pyroInferno > 0) {
-    mods.magicFlat += pyroInferno * 12;
-    mods.critDamageBonus += pyroInferno * 0.14;
+    mods.magicFlat += pyroInferno * 10;
+    mods.critDamageBonus += pyroInferno * 0.08;
   }
   const cryoPermafrost = getSkillRank(player, 'cryo_pass_permafrost');
   if (cryoPermafrost > 0) {

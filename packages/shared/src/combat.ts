@@ -89,9 +89,15 @@ export function xpForNextLevel(level: number): number {
   if (level <= 10) {
     return Math.round(220 * Math.pow(level, 1.62) + 80 * level);
   }
-  const lv10Base = Math.round(220 * Math.pow(10, 1.62) + 80 * 10); // 9,975
-  const over = level - 10;
-  return Math.round(lv10Base + over * 1050 + Math.pow(over, 1.38) * 140);
+  const lv10Base = Math.round(220 * Math.pow(10, 1.62) + 80 * 10); // 9,971
+  if (level < 20) {
+    const over = level - 10;
+    return Math.round(lv10Base + over * 1050 + Math.pow(over, 1.38) * 140);
+  }
+  // Era 2+ (Lv.20–200): smoothly stretched (~2.33x across Lv.20→40) for ~30–50h Era 2 runway while preserving Lv.1→20 (193,563 XP)
+  const lv19Base = Math.round(lv10Base + 9 * 1050 + Math.pow(9, 1.38) * 140); // 22,325
+  const over20 = level - 19;
+  return Math.round(lv19Base + over20 * 4400 + Math.pow(over20, 1.48) * 620);
 }
 
 export function skillXpForNext(skillLevel: number): number {

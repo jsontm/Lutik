@@ -1065,14 +1065,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 820,
-      xp: 2800,
+      xp: 7500,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'health_potion', quantity: 6 }
       ],
       summaryLines: [
-        '2 Quest Points & 2,800 Hero XP',
+        '2 Quest Points & 7,500 Hero XP',
         '4× Starlight Stone & 1× Warding Charm',
         '6× Crimson Potion & 820 Gold'
       ]
@@ -1152,14 +1152,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 3,
       gold: 1250,
-      xp: 4600,
+      xp: 12500,
       items: [
         { templateId: 'pq_guardian_ring', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 4,600 Hero XP',
+        '3 Quest Points & 12,500 Hero XP',
         'Rare Crypt Guardian Ring (PQ Champion Ring)',
         '5× Starlight Stone, 1× Warding Charm & 1,250 Gold'
       ]
@@ -2495,14 +2495,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 3,
       gold: 1100,
-      xp: 3200,
+      xp: 9000,
       items: [
         { templateId: 'ascendant_signet', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 3,200 Hero XP',
+        '3 Quest Points & 9,000 Hero XP',
         'Epic Lv.30 Ascendant Mastery Signet (Ring)',
         '3× Starlight Stone, 1× Warding Charm & 1,100 Gold'
       ]
@@ -2558,12 +2558,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 520,
-      xp: 1450,
+      xp: 4000,
       items: [
         { templateId: 'cutthroat_bandana', quantity: 1 },
         { templateId: 'health_potion', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 1,450 Hero XP', 'Lv.22 Cutthroat Bandana (Set Piece)', '4× Crimson Potion & 520 Gold']
+      summaryLines: ['2 Quest Points & 4,000 Hero XP', 'Lv.22 Cutthroat Bandana (Set Piece)', '4× Crimson Potion & 520 Gold']
     },
     completionSummary: 'You broke the Goblin Outpost raid and claimed a Cutthroat Bandana!'
   },
@@ -2615,12 +2615,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 780,
-      xp: 2650,
+      xp: 7200,
       items: [
         { templateId: 'emerald_band', quantity: 1 },
         { templateId: 'cleanse_draught', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 2,650 Hero XP', 'Rare Emerald Signet Band', '3× Purity Cleanse Draught & 780 Gold']
+      summaryLines: ['2 Quest Points & 7,200 Hero XP', 'Rare Emerald Signet Band', '3× Purity Cleanse Draught & 780 Gold']
     },
     completionSummary: 'You restored the wards of Sunken Catacombs and received the Emerald Signet Band!'
   },
@@ -3375,12 +3375,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1320,
-      xp: 4100,
+      xp: 11000,
       items: [
         { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 4,100 Hero XP', '5× Starlight Stone & 1× 60% Weapon Scroll', '1,320 Gold Bounty']
+      summaryLines: ['2 Quest Points & 11,000 Hero XP', '5× Starlight Stone & 1× 60% Weapon Scroll', '1,320 Gold Bounty']
     },
     completionSummary: 'You crushed 50 Goblin Outpost raiders from the Valenhold Quest Board, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
   },
@@ -3435,13 +3435,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1950,
-      xp: 6800,
+      xp: 18500,
       items: [
         { templateId: 'starlight_stone', quantity: 6 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'scroll_60_armor', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 6,800 Hero XP', '6× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,950 Gold Bounty']
+      summaryLines: ['2 Quest Points & 18,500 Hero XP', '6× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,950 Gold Bounty']
     },
     completionSummary: 'You completed the 60-kill Undead Crusade from the Valenhold Quest Board, powering your Frontier campaign!'
   },
@@ -4144,12 +4144,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1150,
-      xp: 4800,
+      xp: 13000,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 4,800 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '1,150 Gold Bounty']
+      summaryLines: ['2 Quest Points & 13,000 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '1,150 Gold Bounty']
     },
     completionSummary: 'You broke the Goblin Outpost stockade push and claimed the Outpost Bounty Board warrant!'
   },
@@ -6017,12 +6017,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 620,
-      xp: 2200,
+      xp: 6000,
       items: [
         { templateId: 'ironfang_vanguard_helm', quantity: 1 },
         { templateId: 'health_potion', quantity: 5 }
       ],
-      summaryLines: ['2 Quest Points & 2,200 Hero XP', 'Lv.25 Ironfang Vanguard Greathelm (Set Piece)', '5× Crimson Potion & 620 Gold']
+      summaryLines: ['2 Quest Points & 6,000 Hero XP', 'Lv.25 Ironfang Vanguard Greathelm (Set Piece)', '5× Crimson Potion & 620 Gold']
     },
     completionSummary: 'You delivered Dren’s dispatch to Marshal Vance and secured Frontier Bastion’s gates!'
   },
@@ -6082,10 +6082,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 680,
-      xp: 2550,
+      xp: 6800,
       skillXp: { woodcutting: 360 },
       items: [{ templateId: 'timberland_stalker_treads', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 2,550 Hero XP', '+360 Woodcutting XP', 'Lv.27 Timberland Stalker Treads & 680 Gold']
+      summaryLines: ['2 Quest Points & 6,800 Hero XP', '+360 Woodcutting XP', 'Lv.27 Timberland Stalker Treads & 680 Gold']
     },
     completionSummary: 'You cleared the Ironfang Timberlands hunting lanes for Tracker Halen!'
   },
@@ -6141,12 +6141,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 720,
-      xp: 2850,
+      xp: 7600,
       items: [
         { templateId: 'cutthroat_signet', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 2 }
       ],
-      summaryLines: ['2 Quest Points & 2,850 Hero XP', 'Lv.22 Cutthroat Lucky Signet (Set Piece)', '2× Starlight Stone & 720 Gold']
+      summaryLines: ['2 Quest Points & 7,600 Hero XP', 'Lv.22 Cutthroat Lucky Signet (Set Piece)', '2× Starlight Stone & 720 Gold']
     },
     completionSummary: 'You uncovered and cleared the hidden Goblin War-Tunnel beneath Goblin Outpost!'
   },
@@ -6206,10 +6206,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 740,
-      xp: 2600,
+      xp: 7000,
       skillXp: { mining: 420, smithing: 480 },
       items: [{ templateId: 'frontier_artisan_hood', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 2,600 Hero XP', '+420 Mining & +480 Smithing XP', 'Lv.24 Frontier Artisan Hood (Skilling Set) & 740 Gold']
+      summaryLines: ['2 Quest Points & 7,000 Hero XP', '+420 Mining & +480 Smithing XP', 'Lv.24 Frontier Artisan Hood (Skilling Set) & 740 Gold']
     },
     completionSummary: 'You stocked Forgemaster Kora’s Field Foundry and earned the Frontier Artisan Hood!'
   },
@@ -6269,13 +6269,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 780,
-      xp: 2950,
+      xp: 8000,
       skillXp: { herblore: 500 },
       items: [
         { templateId: 'hexweave_hood', quantity: 1 },
         { templateId: 'cleanse_draught', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 2,950 Hero XP', '+500 Herblore XP', 'Lv.26 Hexweave Cowl (Set Piece) & 3× Purity Cleanse']
+      summaryLines: ['2 Quest Points & 8,000 Hero XP', '+500 Herblore XP', 'Lv.26 Hexweave Cowl (Set Piece) & 3× Purity Cleanse']
     },
     completionSummary: 'You broke the Ironfang Hex-Shaman coven and supplied Sister Lydia’s Bastion infirmary!'
   },
@@ -6325,13 +6325,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 3,
       gold: 960,
-      xp: 4200,
+      xp: 11500,
       items: [
         { templateId: 'siegebreaker_gauntlets', quantity: 1 },
         { templateId: 'pq_token', quantity: 6 },
         { templateId: 'starlight_stone', quantity: 3 }
       ],
-      summaryLines: ['3 Quest Points & 4,200 Hero XP', 'Lv.30 Warfront Siegebreaker Gauntlets (Epic Set Piece)', '6× PQ Token, 3× Starlight Stone & 960 Gold']
+      summaryLines: ['3 Quest Points & 11,500 Hero XP', 'Lv.30 Warfront Siegebreaker Gauntlets (Epic Set Piece)', '6× PQ Token, 3× Starlight Stone & 960 Gold']
     },
     completionSummary: 'You led the assault through all 6 chambers of the Ironfang Warfront PQ!'
   },
@@ -6387,10 +6387,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 840,
-      xp: 3400,
+      xp: 9200,
       skillXp: { mining: 450 },
       items: [{ templateId: 'timberland_stalker_quiver', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 3,400 Hero XP', '+450 Mining XP', 'Lv.27 Timberland Stalker Quiver & 840 Gold']
+      summaryLines: ['2 Quest Points & 9,200 Hero XP', '+450 Mining XP', 'Lv.27 Timberland Stalker Quiver & 840 Gold']
     },
     completionSummary: 'You cleared the Collapsed Ironfang Drift lair for Frontier Bastion’s miners!'
   },
@@ -6450,10 +6450,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 820,
-      xp: 3100,
+      xp: 8400,
       skillXp: { fishing: 480, cooking: 520 },
       items: [{ templateId: 'frontier_artisan_coat', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 3,100 Hero XP', '+480 Fishing & +520 Cooking XP', 'Lv.24 Frontier Timberland Coat (Skilling Set) & 820 Gold']
+      summaryLines: ['2 Quest Points & 8,400 Hero XP', '+480 Fishing & +520 Cooking XP', 'Lv.24 Frontier Timberland Coat (Skilling Set) & 820 Gold']
     },
     completionSummary: 'You restocked the Iron Mug Mess Hall and earned the Frontier Timberland Coat!'
   },
@@ -6509,9 +6509,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 940,
-      xp: 3900,
+      xp: 10500,
       items: [{ templateId: 'ironfang_vanguard_plate', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 3,900 Hero XP', 'Lv.25 Ironfang Vanguard Cuirass (Set Piece)', '940 Gold']
+      summaryLines: ['2 Quest Points & 10,500 Hero XP', 'Lv.25 Ironfang Vanguard Cuirass (Set Piece)', '940 Gold']
     },
     completionSummary: 'You scouted Ironfang Fortress and broke the Ironfang Siegebreaker line!'
   },
@@ -6567,12 +6567,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1040,
-      xp: 4550,
+      xp: 12500,
       items: [
         { templateId: 'barrowbound_mask', quantity: 1 },
         { templateId: 'cleanse_draught', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 4,550 Hero XP', 'Lv.34 Barrowbound Deathmask (Epic Set Piece)', '3× Purity Cleanse & 1,040 Gold']
+      summaryLines: ['2 Quest Points & 12,500 Hero XP', 'Lv.34 Barrowbound Deathmask (Epic Set Piece)', '3× Purity Cleanse & 1,040 Gold']
     },
     completionSummary: 'You quieted the Barrow Ghouls and Bonechill Wraiths for Gravewarden Orla!'
   },
@@ -6626,10 +6626,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1120,
-      xp: 4950,
+      xp: 13500,
       skillXp: { runecrafting: 580 },
       items: [{ templateId: 'barrowbound_band', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 4,950 Hero XP', '+580 Enchanting XP', 'Lv.34 Barrowbound Soulband (Epic Set Piece) & 1,120 Gold']
+      summaryLines: ['2 Quest Points & 13,500 Hero XP', '+580 Enchanting XP', 'Lv.34 Barrowbound Soulband (Epic Set Piece) & 1,120 Gold']
     },
     completionSummary: 'You silenced the Pale Choir’s Crypt Necromancers and delivered Rune Essence to Archivist Mira!'
   },
@@ -6679,12 +6679,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1180,
-      xp: 5300,
+      xp: 14500,
       items: [
         { templateId: 'barrowbound_shroud', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 5,300 Hero XP', 'Lv.34 Barrowbound Revenant Shroud (Epic Set Piece)', '3× Starlight Stone & 1,180 Gold']
+      summaryLines: ['2 Quest Points & 14,500 Hero XP', 'Lv.34 Barrowbound Revenant Shroud (Epic Set Piece)', '3× Starlight Stone & 1,180 Gold']
     },
     completionSummary: 'You conquered the Sunken Sanctum PQ and banished the Abyssal Archlich!'
   },
@@ -6740,12 +6740,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1280,
-      xp: 5800,
+      xp: 15500,
       items: [
         { templateId: 'barrowbound_greaves', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 5,800 Hero XP', 'Lv.34 Barrowbound Greaves (Epic Set Piece)', '3× Starlight Stone & 1,280 Gold']
+      summaryLines: ['2 Quest Points & 15,500 Hero XP', 'Lv.34 Barrowbound Greaves (Epic Set Piece)', '3× Starlight Stone & 1,280 Gold']
     },
     completionSummary: 'You uncovered and purged the Sealed Bone Reliquary beneath Sunken Catacombs!'
   },
@@ -6801,9 +6801,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1360,
-      xp: 6350,
+      xp: 17000,
       items: [{ templateId: 'siegebreaker_helm', quantity: 1 }],
-      summaryLines: ['2 Quest Points & 6,350 Hero XP', 'Lv.30 Warfront Siegebreaker Helm (Epic Set Piece)', '1,360 Gold']
+      summaryLines: ['2 Quest Points & 17,000 Hero XP', 'Lv.30 Warfront Siegebreaker Helm (Epic Set Piece)', '1,360 Gold']
     },
     completionSummary: 'You breached the inner courtyard of Ironfang Fortress for Siege-Breaker Garrik!'
   },
@@ -6857,13 +6857,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 3,
       gold: 1680,
-      xp: 7800,
+      xp: 21000,
       items: [
         { templateId: 'warlord_ironfang_mantle', quantity: 1 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 4 }
       ],
-      summaryLines: ['3 Quest Points & 7,800 Hero XP', "Lv.38 Warlord's Ironfang Mantle (Epic Set Piece)", '1× Warding Charm, 4× Starlight Stone & 1,680 Gold']
+      summaryLines: ['3 Quest Points & 21,000 Hero XP', "Lv.38 Warlord's Ironfang Mantle (Epic Set Piece)", '1× Warding Charm, 4× Starlight Stone & 1,680 Gold']
     },
     completionSummary: 'You broke the Ironfang Fortress honor guard and proved the fall of the Ironfang Sovereign!'
   },
@@ -6923,13 +6923,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 1520,
-      xp: 6900,
+      xp: 18500,
       skillXp: { mining: 680, smithing: 820 },
       items: [
         { templateId: 'frontier_prospector_ring', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 6,900 Hero XP', '+680 Mining & +820 Smithing XP', "Lv.24 Frontier Prospector's Ring (Set Piece) & 4× Starlight Stone"]
+      summaryLines: ['2 Quest Points & 18,500 Hero XP', '+680 Mining & +820 Smithing XP', "Lv.24 Frontier Prospector's Ring (Set Piece) & 4× Starlight Stone"]
     },
     completionSummary: 'You mastered Era 2 Mithril metallurgy at Forgemaster Kora’s Ironfang Field Foundry!'
   },
