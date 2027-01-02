@@ -405,8 +405,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 26.2, y: 27.4 },
     { kind: 'brazier', x: 43.2, y: 22.4 },
     { kind: 'brazier', x: 43.2, y: 27.4 },
-    { kind: 'brazier', x: 66.2, y: 32.2 },
-    { kind: 'brazier', x: 66.2, y: 37.2 }
+    { kind: 'brazier', x: 56.2, y: 46.2 },
+    { kind: 'brazier', x: 61.2, y: 46.2 }
   ],
   sunbrook_crossing: [
     // Northern Copper & Iron Bluff Quarry Amphitheater mining gear (46..64, 4..10)
@@ -774,7 +774,9 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'barrel_cluster', x: 32.2, y: 21.6 },
     { kind: 'waymarker', x: 35.8, y: 24.4 },
     { kind: 'weapon_rack', x: 38.6, y: 20.4 },
-    // Lanterns marking Whisperwood Silver Stream (x=43..45) footbridges
+    // Lanterns marking Whisperwood Silver Stream (x=43..45) footbridges & NE Deep Mines trailhead
+    { kind: 'brazier', x: 50.2, y: 3.2 },
+    { kind: 'brazier', x: 55.2, y: 3.2 },
     { kind: 'brazier', x: 41.8, y: 25.2 },
     { kind: 'brazier', x: 46.8, y: 25.2 },
     { kind: 'brazier', x: 41.8, y: 11.2 },

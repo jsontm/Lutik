@@ -106,17 +106,17 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ironpeak',
         label: 'Mountain Lift → Frostpeak',
         arrow: '↑',
-        x: 32.0,
-        y: 7.5
+        x: 45.5,
+        y: 9.5
       },
       {
         targetRegionId: 'starlight_sea',
         targetZoneId: 'starlight_cove',
         fromZoneId: 'mirrorlake',
         label: 'Charter Boat → Starlight Sea',
-        arrow: '←',
-        x: 10.0,
-        y: 70.5,
+        arrow: '↙',
+        x: 13.0,
+        y: 88.5,
         isSea: true
       },
       {
@@ -125,8 +125,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'briarwood_chapel_grounds',
         label: 'Frontier Gate → Era 2',
         arrow: '↓',
-        x: 68.5,
-        y: 92.0
+        x: 70.5,
+        y: 90.5
       }
     ]
   },
@@ -514,8 +514,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 24,
     mapY: 34,
-    regionX: 19.5,
-    regionY: 17.5,
+    regionX: 31.5,
+    regionY: 13.0,
     activities: ['Mining (Copper → Obsidian) & Rune Monoliths', 'Blast Smelter, Quarry Forge & Gemcutter', 'Mountain Lift → Frostpeak & East Tunnel → Deep Mines']
   },
   {
@@ -530,9 +530,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 35,
     mapY: 33,
-    regionX: 36.5,
-    regionY: 24.5,
-    activities: ['Deep Mithril, Iron & Starlight Crystal Vaults', 'Crystal Pool Spear Fishing & 2 Rune Monoliths', 'Loops SE back to Whisperwood Edge']
+    regionX: 47.5,
+    regionY: 25.5,
+    activities: ['Deep Mithril, Iron & Starlight Crystal Vaults', 'Crystal Pool Spear Fishing & 2 Rune Monoliths', 'South Cavern Trail Loops Back to Whisperwood Edge']
   },
   {
     id: 'highland_watch',
@@ -546,8 +546,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 29,
     mapY: 41,
-    regionX: 24.0,
-    regionY: 37.0,
+    regionX: 28.0,
+    regionY: 32.5,
     activities: ['Alpine Birch, Oak & Willow Timberline', 'Cascade Creek & Ridge Iron Veins', 'Wild Boars, Beetles, Swoopers & Wolves (Lv.5–12)']
   },
   {
@@ -562,8 +562,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 46,
     mapY: 34,
-    regionX: 51.0,
-    regionY: 21.0,
+    regionX: 21.5,
+    regionY: 49.0,
     activities: ['Safe Woodcutting (Oak → Ancient Elderwood)', 'Silver Stream Fly Fishing & Forest Herbs', 'North Pass → Highland Watch & East → Sunbrook']
   },
   {
@@ -578,8 +578,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 60,
     mapY: 36,
-    regionX: 60.0,
-    regionY: 39.5,
+    regionX: 49.5,
+    regionY: 55.5,
     activities: ['Sunbrook Hamlet, Waterfall & 3 Timber Bridges', 'North Copper/Iron Bluff & Goblin Raider Hut', 'Links West Meadows, Bronze Quarry, Whisperwood & Briarwood']
   },
 
@@ -596,8 +596,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 25,
     mapY: 51,
-    regionX: 24.5,
-    regionY: 66.5,
+    regionX: 9.0,
+    regionY: 68.0,
     activities: ['Starfall Caravel Landing & Warden Halden', '5 Fishing Piers & Barnaby’s Boathouse', 'South Charter Boat Pier → Starlight Cove']
   },
   {
@@ -612,8 +612,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 43,
     mapY: 49,
-    regionX: 44.0,
-    regionY: 53.0,
+    regionX: 22.5,
+    regionY: 69.5,
     activities: ['Indoor Smithy, Kitchen, Apothecary & Jeweler', 'SW Homestead Farming & Ranching Quarter', '3 Gates: West (Harbor), North (Woods), East (Meadows)']
   },
   {
@@ -628,8 +628,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 54,
     mapY: 47,
-    regionX: 60.5,
-    regionY: 60.5,
+    regionX: 35.0,
+    regionY: 64.5,
     activities: ['Slime Lagoon & Old Millhouse (Lv.1–5)', 'Heartland Agility Park (Lv.1 Wayfaring)', 'South Road → Bronze Quarry & East → Sunbrook']
   },
   {
@@ -644,8 +644,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 55,
     mapY: 55,
-    regionX: 52.5,
-    regionY: 85.0,
+    regionX: 39.0,
+    regionY: 88.5,
     activities: ['Dedicated Era 1 Copper & Iron Terraces', 'Foreman’s Shack & Hidden Mithril Pocket', 'Loops North to Meadows & East to Sunbrook']
   },
 
@@ -662,8 +662,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 70,
     mapY: 45,
-    regionX: 76.5,
-    regionY: 53.5,
+    regionX: 60.5,
+    regionY: 51.0,
     activities: ['Ranger Kaelen’s Camp & Shaded Woodland Spring', 'Briar Spiders (Lv.9) & Timber Wolves (Lv.12)', 'East King’s Road → Briarwood Chapel & Hollow']
   },
   {
@@ -678,8 +678,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 74,
     mapY: 53,
-    regionX: 73.5,
-    regionY: 74.5,
+    regionX: 70.5,
+    regionY: 64.0,
     activities: ['Briarwood Ruined Chapel & Spider Hollow Lair', 'South Guarded Frontier Gate → Era 2 Goblin Outpost', 'East Fen Trail → Blightwood Outskirts']
   },
   {
@@ -694,8 +694,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 82,
     mapY: 48,
-    regionX: 89.5,
-    regionY: 62.5,
+    regionX: 82.0,
+    regionY: 52.5,
     activities: ['Warden Sylvi’s Lantern Ward-Ring Camp', 'Fen Fishing, Twilight Elderwoods & Emberroot', 'Wolves, Moss Trolls & Spore Wardens (Lv.13–17)']
   },
   {
@@ -710,8 +710,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 91,
     mapY: 51,
-    regionX: 88.5,
-    regionY: 86.5,
+    regionX: 91.0,
+    regionY: 66.5,
     activities: ['Grand Fen Moat, 3 Bridges & Ancient Sanctum Island', 'Elderwood, Rare Ashen Timber & 2 Rune Monoliths', 'Blighted Root Cavern & Elderwood Sentinels (Lv.15–20)']
   },
 

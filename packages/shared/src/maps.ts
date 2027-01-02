@@ -2132,7 +2132,7 @@ function buildWhisperwood(): ZoneBlueprint {
   // Expansive sunlit woodland forest with mossy cliffs, waterfall Silver Stream, Rowan's Logging Camp & Highland North Trail!
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Winding woodland logging roads linking Valenhold (S), Highland Watch (N), Deep Mines (W) & Sunbrook Village (E)
+  // Winding woodland logging roads linking Valenhold (S), Highland Watch (N), Deep Mines (NE) & Sunbrook Village (E)
   paintWindingPath(
     tiles,
     [
@@ -2148,10 +2148,19 @@ function buildWhisperwood(): ZoneBlueprint {
   paintWindingPath(
     tiles,
     [
-      [0, 14],
-      [11, 15],
+      [11, 16],
       [22, 18],
       [31, 22]
+    ],
+    2,
+    'path'
+  );
+  paintWindingPath(
+    tiles,
+    [
+      [45, 9],
+      [51, 7],
+      [52, 0]
     ],
     2,
     'path'
@@ -2187,13 +2196,13 @@ function buildWhisperwood(): ZoneBlueprint {
   paintRect(tiles, 44, 24, 45, 25, 'bridge');
   paintRect(tiles, 43, 35, 44, 36, 'bridge');
 
-  // Open South (Valenhold), North (Highland Watch), West (Ironpeak Deep Mines) & East (Sunbrook Village) road mouths
+  // Open South (Valenhold), North (Highland Watch), North-East (Ironpeak Deep Mines) & East (Sunbrook Village) road mouths
   tiles[45][32] = 'path';
   tiles[45][33] = 'path';
   tiles[0][32] = 'path';
   tiles[0][33] = 'path';
-  tiles[14][0] = 'path';
-  tiles[15][0] = 'path';
+  tiles[0][52] = 'path';
+  tiles[0][53] = 'path';
   tiles[26][67] = 'path';
   tiles[27][67] = 'path';
 
@@ -2447,14 +2456,14 @@ function buildWhisperwood(): ZoneBlueprint {
         },
         {
           id: 'portal_whisperwood_depths',
-          x: 1,
-          y: 14,
+          x: 52,
+          y: 1,
           label: 'Ironpeak Deep Mines (Lv. 10–15)',
           targetZoneId: 'ironpeak_depths',
-          targetX: 69,
-          targetY: 34,
-          rect: { minX: 0, maxX: 0.9, minY: 13.9, maxY: 16.1 },
-          edge: 'west',
+          targetX: 58,
+          targetY: 47,
+          rect: { minX: 51.9, maxX: 54.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
           style: 'path'
         },
         {
@@ -4900,7 +4909,7 @@ function buildIronpeakDepths(): ZoneBlueprint {
   paintRect(tiles, 23, 5, 46, 44, 'stone'); // Central Crystal Pool Chamber
   paintRect(tiles, 50, 4, 68, 23, 'stone'); // NE Deep Mithril Vault
   paintRect(tiles, 50, 28, 68, 45, 'stone'); // SE Arcane Return Chamber
-  paintRect(tiles, 56, 34, 71, 35, 'path'); // SE Hillside Exit toward Whisperwood Edge
+  paintRect(tiles, 58, 42, 59, 49, 'path'); // South Hillside Exit toward Whisperwood Edge
 
   // Subterranean Crystal Pool in Central Chamber crossed by sturdy timber mine bridge
   paintOrganicEllipse(tiles, 34.5, 24.5, 7.2, 8.0, 'water');
@@ -4914,11 +4923,11 @@ function buildIronpeakDepths(): ZoneBlueprint {
   tiles[41][55] = 'lava_crack';
   tiles[38][14] = 'lava_crack';
 
-  // Open West tunnel mouth (Ironpeak Foothills) & Southeast hillside cave mouth (Whisperwood Edge)
+  // Open West tunnel mouth (Ironpeak Foothills) & South hillside cave mouth (Whisperwood Edge)
   tiles[24][0] = 'path';
   tiles[25][0] = 'path';
-  tiles[34][71] = 'path';
-  tiles[35][71] = 'path';
+  tiles[49][58] = 'path';
+  tiles[49][59] = 'path';
 
   return {
     map: {
@@ -5170,14 +5179,14 @@ function buildIronpeakDepths(): ZoneBlueprint {
         },
         {
           id: 'portal_depths_whisperwood',
-          x: 70,
-          y: 34,
+          x: 58,
+          y: 48,
           label: 'Whisperwood Edge (Timberlands)',
           targetZoneId: 'whisperwood',
-          targetX: 2,
-          targetY: 14,
-          rect: { minX: 71.1, maxX: 72, minY: 33.9, maxY: 36.1 },
-          edge: 'east',
+          targetX: 52,
+          targetY: 2,
+          rect: { minX: 57.9, maxX: 60.1, minY: 49.1, maxY: 50 },
+          edge: 'south',
           style: 'path'
         }
       ]

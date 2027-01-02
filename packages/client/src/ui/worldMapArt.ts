@@ -146,33 +146,37 @@ export function renderParchmentWorldMapBackdrop(
 }
 
 /**
- * Minimal hand-inked cartographer mark rendered inside each antique map stud
- * so landmarks feel printed onto the parchment without covering the painted art.
+ * Bold hand-inked RPG atlas emblem rendered inside each World Map medallion
+ * so capital towns, skilling havens, combat zones, and regions stand out at a glance.
  */
 export function getWorldMapPinGlyphSvg(kind: 'town' | 'skilling' | 'combat' | 'region', id: string): string {
   if (kind === 'town' || id === 'valenhold' || id === 'heartland_valleys') {
-    // Classic 4-point capital compass star
-    return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-      <path d="M8 1.4L9.7 6.3L14.6 8L9.7 9.7L8 14.6L6.3 9.7L1.4 8L6.3 6.3Z" fill="currentColor" />
+    // Ornate 8-point royal compass-star crest
+    return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+      <path d="M10 1.2L12.1 7.2L18.8 10L12.1 12.8L10 18.8L7.9 12.8L1.2 10L7.9 7.2Z" fill="currentColor" />
+      <path d="M10 4.8L11.4 8.6L15.2 10L11.4 11.4L10 15.2L8.6 11.4L4.8 10L8.6 8.6Z" fill="#7c2d12" opacity="0.38" />
+      <circle cx="10" cy="10" r="2.1" fill="#fffbeb" />
     </svg>`;
   }
   if (kind === 'region') {
-    // Crisp antique cartographer compass diamond
-    return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-      <path d="M8 1.8L13.8 8L8 14.2L2.2 8Z" fill="none" stroke="currentColor" stroke-width="1.8" />
-      <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+    // Bold antique cartographer compass diamond crest
+    return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+      <path d="M10 1.6L18.4 10L10 18.4L1.6 10Z" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M10 4.5L12.2 7.8L15.5 10L12.2 12.2L10 15.5L7.8 12.2L4.5 10L7.8 7.8Z" fill="currentColor" />
     </svg>`;
   }
   if (kind === 'skilling') {
-    // Subtle antique diamond waystone mark
-    return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-      <path d="M8 2.4L13.6 8L8 13.6L2.4 8Z" fill="none" stroke="currentColor" stroke-width="2" />
-      <circle cx="8" cy="8" r="2" fill="currentColor" />
+    // Crisp faceted emerald-gold waystone diamond emblem
+    return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+      <path d="M10 2.2L17.4 10L10 17.8L2.6 10Z" fill="none" stroke="currentColor" stroke-width="2.1" />
+      <path d="M10 5.6L13.8 10L10 14.4L6.2 10Z" fill="currentColor" />
     </svg>`;
   }
-  // Crisp small ink cartographer dot
-  return `<svg viewBox="0 0 16 16" class="wm-stud-svg" aria-hidden="true">
-    <circle cx="8" cy="8" r="3.4" fill="currentColor" />
+  // Bold crossed-swords adventure emblem for combat zones
+  return `<svg viewBox="0 0 20 20" class="wm-stud-svg" aria-hidden="true">
+    <path d="M4.2 4.2L14.4 14.4M15.8 4.2L5.6 14.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M3.2 6.8L6.8 3.2M16.8 6.8L13.2 3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    <path d="M5.4 12.2L7.8 14.6M14.6 12.2L12.2 14.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
   </svg>`;
 }
 
