@@ -195,6 +195,22 @@ export function getRawPrepSpriteId(dishId?: string | null): string | null {
       return 'prime_ranch_cut';
     case 'starlight_feast_platter':
       return 'royal_ranch_feast_box';
+    case 'golden_wheat_flatbread':
+      return 'golden_wheat';
+    case 'pine_smoked_perch':
+      return 'raw_perch';
+    case 'sunberry_hearth_galette':
+      return 'sunberry_cluster';
+    case 'sweet_milk_berry_custard':
+      return 'fresh_milk';
+    case 'hunters_boar_egg_skillet':
+      return 'wild_boar_haunch';
+    case 'mirrorlake_trout_pie':
+      return 'raw_trout';
+    case 'shepherds_moonpetal_stew':
+      return 'savory_ranch_provisions';
+    case 'valenhold_anchor_loaf':
+      return 'golden_wheat';
     default:
       return dishId;
   }
@@ -491,6 +507,132 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
       { stage: 'skillet_baste', station: 'range', endFrac: 0.76, beatMs: 220, pillTemplate: 'Honey-glazing {dish}!', callout: 'SHIMMER!', badgeLabel: 'Glaze' },
       { stage: 'spice_dust', station: 'range', endFrac: 0.89, beatMs: 185, pillTemplate: 'Crowning with lotus petals!', callout: 'RADIANT!', badgeLabel: 'Garnish' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving {dish}!', callout: 'SOVEREIGN!', badgeLabel: 'Banquet' }
+    ]
+  },
+
+  // === Era 1 Homestead Buff Meals (8 Bespoke Culinary Choreographies) ===
+  golden_wheat_flatbread: {
+    styleId: 'flatbread_hearth',
+    ingredientColors: ['#fef08a', '#f59e0b', '#fef9c3', '#d97706'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#fef9c3'],
+    steamColor: '#fef9c3',
+    accentColor: '#facc15',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Kneading dough for {dish}', callout: 'KNEAD!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.3, beatMs: 255, pillTemplate: 'Kindling oak hearthstone!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.52, beatMs: 185, pillTemplate: 'Dusting golden flour onto {dish}', callout: 'DUST!', badgeLabel: 'Bake' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.84, beatMs: 240, pillTemplate: 'Hearth-baking {dish}!', callout: 'CRISP!', badgeLabel: 'Oven' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving warm {dish}!', callout: 'WARM!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  pine_smoked_perch: {
+    styleId: 'pine_smoke_perch',
+    ingredientColors: ['#e0f2fe', '#34d399', '#94a3b8', '#fde047'],
+    flameColors: ['#047857', '#10b981', '#f59e0b', '#fef9c3'],
+    steamColor: '#d1fae5',
+    accentColor: '#34d399',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.11, beatMs: 9999, pillTemplate: 'Laying out perch for {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.29, beatMs: 255, pillTemplate: 'Stacking fragrant Heartland Pine!', callout: 'PINE FIRE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.49, beatMs: 170, pillTemplate: 'Scoring perch fillets', callout: 'SCORE!', badgeLabel: 'Prep' },
+      { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.85, beatMs: 255, pillTemplate: 'Pine-smoking {dish}!', callout: 'SMOKED!', badgeLabel: 'Smoker' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating aromatic {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  sunberry_hearth_galette: {
+    styleId: 'orchard_galette',
+    ingredientColors: ['#fb7185', '#fef08a', '#f43f5e', '#fef9c3'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#ffe4e6'],
+    steamColor: '#ffe4e6',
+    accentColor: '#fb7185',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Rolling crust for {dish}', callout: 'ROLL!', badgeLabel: 'Pastry' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 255, pillTemplate: 'Firing pine oven embers!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.47, beatMs: 180, pillTemplate: 'Slicing fresh Sunberries', callout: 'SLICE!', badgeLabel: 'Orchard' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.72, beatMs: 245, pillTemplate: 'Baking golden {dish}!', callout: 'GOLDEN!', badgeLabel: 'Oven' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.88, beatMs: 195, pillTemplate: 'Glazing {dish} with berry syrup!', callout: 'SWEET!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'FRESH!', badgeLabel: 'Bakery' }
+    ]
+  },
+
+  sweet_milk_berry_custard: {
+    styleId: 'creamery_custard',
+    ingredientColors: ['#fffbeb', '#fde047', '#fb7185', '#e0f2fe'],
+    flameColors: ['#d97706', '#f59e0b', '#fef08a', '#ffffff'],
+    steamColor: '#fffbeb',
+    accentColor: '#fde047',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Whisking cream for {dish}', callout: 'WHISK!', badgeLabel: 'Dairy' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 255, pillTemplate: 'Banking gentle pine coals!', callout: 'SIMMER!', badgeLabel: 'Hearth' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.62, beatMs: 210, pillTemplate: 'Simmering velvety {dish}!', callout: 'SILKY!', badgeLabel: 'Simmer' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.86, beatMs: 190, pillTemplate: 'Folding Sunberry glaze into {dish}!', callout: 'FOLD!', badgeLabel: 'Finish' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving chilled {dish}!', callout: 'CREAMY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  hunters_boar_egg_skillet: {
+    styleId: 'boar_egg_skillet',
+    ingredientColors: ['#b91c1c', '#fef08a', '#4ade80', '#ffffff'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#fef9c3'],
+    steamColor: '#fef3c7',
+    accentColor: '#f97316',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Heating iron skillet for {dish}', callout: 'PREP!', badgeLabel: 'Butcher' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 255, pillTemplate: 'Blazing Heartland Pine coals!', callout: 'BLAZE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.46, beatMs: 165, pillTemplate: 'Dicing boar & cracking ranch eggs', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'flambe_sear', station: 'range', endFrac: 0.68, beatMs: 225, pillTemplate: 'Searing cast-iron {dish}!', callout: 'SIZZLE!', badgeLabel: 'Skillet' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Basting {dish} with Sunleaf!', callout: 'HEARTY!', badgeLabel: 'Baste' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving sizzling {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  mirrorlake_trout_pie: {
+    styleId: 'mirrorlake_potpie',
+    ingredientColors: ['#38bdf8', '#fef08a', '#fffbeb', '#fb7185'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#e0f2fe'],
+    steamColor: '#e0f2fe',
+    accentColor: '#38bdf8',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Shaping pastry for {dish}', callout: 'CRUST!', badgeLabel: 'Pastry' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 255, pillTemplate: 'Firing oven with pine timber!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.44, beatMs: 175, pillTemplate: 'Flaking Mirrorlake Brook Trout', callout: 'FLAKE!', badgeLabel: 'Prep' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.64, beatMs: 215, pillTemplate: 'Thickening cream filling!', callout: 'CREAM!', badgeLabel: 'Sauce' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.87, beatMs: 245, pillTemplate: 'Oven-browning {dish}!', callout: 'FLAKY!', badgeLabel: 'Oven' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Piping-hot {dish} ready!', callout: 'CATCH!', badgeLabel: 'Bakery' }
+    ]
+  },
+
+  shepherds_moonpetal_stew: {
+    styleId: 'moonpetal_tavern_stew',
+    ingredientColors: ['#7dd3fc', '#b91c1c', '#c084fc', '#fef08a'],
+    flameColors: ['#4f46e5', '#7c3aed', '#38bdf8', '#e0f2fe'],
+    steamColor: '#e0f2fe',
+    accentColor: '#a855f7',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Prepping kettle for {dish}', callout: 'KETTLE!', badgeLabel: 'Tavern' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Stoking Tavern Birch hearth!', callout: 'STOKE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 170, pillTemplate: 'Cubing provisions & Moonpetal', callout: 'CUBE!', badgeLabel: 'Prep' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.72, beatMs: 210, pillTemplate: 'Slow-simmering {dish}!', callout: 'SIMMER!', badgeLabel: 'Cauldron' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.88, beatMs: 195, pillTemplate: 'Infusing luminous Moonpetal!', callout: 'INFUSE!', badgeLabel: 'Spice' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling steaming {dish}!', callout: 'TAVERN!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  valenhold_anchor_loaf: {
+    styleId: 'valenhold_anchor_feast',
+    ingredientColors: ['#facc15', '#b91c1c', '#fb7185', '#fef9c3'],
+    flameColors: ['#dc2626', '#f59e0b', '#fde047', '#ffffff'],
+    steamColor: '#fef9c3',
+    accentColor: '#f59e0b',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Braiding feast loaf for {dish}', callout: 'BRAID!', badgeLabel: 'Banquet' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.24, beatMs: 255, pillTemplate: 'Roaring Silver Birch Tavern oven!', callout: 'ROAR!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.42, beatMs: 175, pillTemplate: 'Stuffing savory boar & Sunberries', callout: 'STUFF!', badgeLabel: 'Butcher' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 245, pillTemplate: 'Grand-baking {dish}!', callout: 'RISE!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Brushing golden Anchor glaze!', callout: 'GLAZE!', badgeLabel: 'Banquet' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Unveiling First Guild {dish}!', callout: 'BANQUET!', badgeLabel: 'Grand' }
     ]
   }
 };

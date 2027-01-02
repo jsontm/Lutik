@@ -98,7 +98,7 @@ function syncBlueprintRecord<T extends Record<string, ZoneBlueprint>>(record: T)
 
 function makeTreeNode(
   id: string,
-  tierId: 'oak_tree' | 'birch_tree' | 'willow_tree' | 'elderwood_tree' | 'ashen_tree',
+  tierId: 'oak_tree' | 'pine_tree' | 'birch_tree' | 'willow_tree' | 'elderwood_tree' | 'ashen_tree',
   x: number,
   y: number,
   customName?: string
@@ -1124,7 +1124,10 @@ function buildMeadows(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
-        }
+        },
+        makeTreeNode('tree_meadow_pine_1', 'pine_tree', 14, 2, 'Northfield Heartland Pine (Lv.6)'),
+        makeTreeNode('tree_meadow_pine_2', 'pine_tree', 20, 2, 'Clover Ridge Heartland Pine (Lv.6)'),
+        makeTreeNode('tree_meadow_pine_3', 'pine_tree', 41, 2, 'Acorn Trail Heartland Pine (Lv.6)')
       ],
       portals: [
         {
@@ -1681,7 +1684,46 @@ function buildMirrorlake(): ZoneBlueprint {
         makeTreeNode('tree_mirror_oak_3', 'oak_tree', 28, 3, 'East Terrace Oak (Lv.1)'),
         makeTreeNode('tree_mirror_oak_4', 'oak_tree', 29, 8, 'Trailhead Oak (Lv.1)'),
         makeTreeNode('tree_mirror_birch_1', 'birch_tree', 29, 4, 'Alpine Silver Birch (Lv.12)'),
-        makeTreeNode('tree_mirror_birch_2', 'birch_tree', 15, 20, 'Shore Silver Birch (Lv.12)')
+        makeTreeNode('tree_mirror_birch_2', 'birch_tree', 15, 20, 'Shore Silver Birch (Lv.12)'),
+        {
+          id: 'wayfare_mirrorlake_pier',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Mirrorlake Shore Pier Vault (Lv.5)',
+          x: 2,
+          y: 8,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'altar_mirrorlake',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Mirrorlake Starlight Altar',
+          x: 11,
+          y: 4,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'farm_mirrorlake_garden',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Mirrorlake Shore Garden (Lv.12)',
+          x: 14,
+          y: 18,
+          reqLevel: 12,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
       ],
       portals: [
         {
@@ -1949,6 +1991,60 @@ function buildWhisperwood(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 20_000
+        },
+        makeTreeNode('tree_whisper_pine_1', 'pine_tree', 14, 2, 'Whisperwood Heartland Pine (Lv.6)'),
+        makeTreeNode('tree_whisper_pine_2', 'pine_tree', 20, 2, 'Canopy Ridge Pine (Lv.6)'),
+        {
+          id: 'cauldron_whisperwood',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Whisperwood Herbal Cauldron',
+          x: 26,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_whisper_1',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Whisperwood Canopy Post I (Lv.12)',
+          x: 35,
+          y: 2,
+          reqLevel: 12,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_whisper_2',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Whisperwood Canopy Post II (Lv.12)',
+          x: 41,
+          y: 2,
+          reqLevel: 12,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_whisper_3',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Whisperwood Canopy Post III (Lv.12)',
+          x: 47,
+          y: 2,
+          reqLevel: 12,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
@@ -2660,6 +2756,45 @@ function buildIronpeak(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 20_000
+        },
+        {
+          id: 'ore_ironpeak_silver_1',
+          kind: 'ore_vein',
+          tierId: 'silver_vein',
+          name: 'Quarry Tin-Silver Seam (Lv.6)',
+          x: 2,
+          y: 4,
+          reqLevel: 6,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_ironpeak_silver_2',
+          kind: 'ore_vein',
+          tierId: 'silver_vein',
+          name: 'Quarry Tin-Silver Seam (Lv.6)',
+          x: 35,
+          y: 4,
+          reqLevel: 6,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'wayfare_ironpeak_handhold',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Ironpeak Switchback Handhold (Lv.10)',
+          x: 11,
+          y: 12,
+          reqLevel: 10,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
@@ -3662,6 +3797,47 @@ function buildBriarwoodThicket(): ZoneBlueprint {
           maxHp: 4,
           depletedUntil: 0,
           respawnMs: 20_000
+        },
+        makeTreeNode('tree_briar_pine_1', 'pine_tree', 5, 2, 'Briar Edge Heartland Pine (Lv.6)'),
+        makeTreeNode('tree_briar_pine_2', 'pine_tree', 11, 2, 'Thornridge Heartland Pine (Lv.6)'),
+        {
+          id: 'wayfare_briarwood_vine',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Briarwood Ridge Vine-Swing (Lv.15)',
+          x: 20,
+          y: 2,
+          reqLevel: 15,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'cauldron_briarwood',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Briarwood Ranger Cauldron',
+          x: 26,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_briarwood_glade',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Briarwood Glade Enclosure (Lv.16)',
+          x: 35,
+          y: 2,
+          reqLevel: 16,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
@@ -3953,6 +4129,45 @@ function buildIronpeakDepths(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 20_000
+        },
+        {
+          id: 'ore_depths_silver_1',
+          kind: 'ore_vein',
+          tierId: 'silver_vein',
+          name: 'Quarry Tin-Silver Seam (Lv.6)',
+          x: 2,
+          y: 4,
+          reqLevel: 6,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_depths_silver_2',
+          kind: 'ore_vein',
+          tierId: 'silver_vein',
+          name: 'Quarry Tin-Silver Seam (Lv.6)',
+          x: 8,
+          y: 4,
+          reqLevel: 6,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_depths_silver_3',
+          kind: 'ore_vein',
+          tierId: 'silver_vein',
+          name: 'Quarry Tin-Silver Seam (Lv.6)',
+          x: 20,
+          y: 4,
+          reqLevel: 6,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 18_000
         }
       ],
       portals: [
@@ -4215,6 +4430,47 @@ function buildSunbrookCrossing(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
+        },
+        makeTreeNode('tree_sunbrook_pine_1', 'pine_tree', 8, 2, 'Crossing Heartland Pine (Lv.6)'),
+        makeTreeNode('tree_sunbrook_pine_2', 'pine_tree', 14, 2, 'Sunbrook Ridge Pine (Lv.6)'),
+        {
+          id: 'farm_sunbrook_terrace',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Sunbrook Crossing Terrace (Lv.6)',
+          x: 23,
+          y: 2,
+          reqLevel: 6,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_sunbrook_coop',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Sunbrook Crossing Coop (Lv.6)',
+          x: 26,
+          y: 2,
+          reqLevel: 6,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ore_sunbrook_silver_1',
+          kind: 'ore_vein',
+          tierId: 'silver_vein',
+          name: 'Sunbrook Tin-Silver Seam (Lv.6)',
+          x: 47,
+          y: 2,
+          reqLevel: 6,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 18_000
         }
       ],
       portals: [
@@ -4464,6 +4720,19 @@ function buildBlightwoodGlade(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 18_000
+        },
+        {
+          id: 'altar_blightwood',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Blightwood Root Altar',
+          x: 5,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
@@ -4788,7 +5057,46 @@ function buildFrontierOutpost(): ZoneBlueprint {
         makeTreeNode('tree_frontier_birch_nw', 'birch_tree', 3, 4),
         makeTreeNode('tree_frontier_willow_ne', 'willow_tree', 32, 4),
         makeTreeNode('tree_frontier_birch_sw', 'birch_tree', 3, 19),
-        makeTreeNode('tree_frontier_willow_se', 'willow_tree', 32, 19)
+        makeTreeNode('tree_frontier_willow_se', 'willow_tree', 32, 19),
+        {
+          id: 'cauldron_frontier_outpost',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Bastion Field Cauldron',
+          x: 11,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'farm_frontier_allotment',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Frontier Outpost Allotment (Lv.24)',
+          x: 5,
+          y: 8,
+          reqLevel: 24,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_frontier_corral',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Frontier Outpost Corral (Lv.26)',
+          x: 29,
+          y: 6,
+          reqLevel: 26,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
       ],
       portals: [
         {
@@ -4994,6 +5302,19 @@ function buildIronfangTimberlands(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 20_000
+        },
+        {
+          id: 'wayfare_timberlands_river',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Ironfang Timber-Log Leap (Lv.24)',
+          x: 20,
+          y: 6,
+          reqLevel: 24,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
@@ -5156,7 +5477,20 @@ function buildBonechillBarrows(): ZoneBlueprint {
           respawnMs: 20_000
         },
         makeTreeNode('tree_barrows_willow_1', 'willow_tree', 31, 4),
-        makeTreeNode('tree_barrows_willow_2', 'willow_tree', 4, 21)
+        makeTreeNode('tree_barrows_willow_2', 'willow_tree', 4, 21),
+        {
+          id: 'altar_bonechill',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Barrow Leyline Altar',
+          x: 20,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
       ],
       portals: [
         {
@@ -6954,6 +7288,16 @@ function buildValenholdLibraryInterior(): ZoneBlueprint {
         sprite: 'npc_librarian',
         dialogue:
           'Step quietly, scholar! Consult my illuminated Monster Bestiary & Drop Rate Codex to study enemy loot tables, rarities, and species mastery bonuses.'
+      },
+      {
+        id: 'npc_vesper_cartographer',
+        name: 'Vesper, the Pale Cartographer',
+        role: 'explorer',
+        x: 4,
+        y: 8,
+        sprite: 'npc_librarian',
+        dialogue:
+          'Ah—another traveler fresh from the Mirrorlake crossing? Fascinating old charts in these stacks… especially the First Guild maps of the Heartland bells and the old Briarwood chapel.'
       }
     ]
   );
@@ -6977,7 +7321,7 @@ function buildValenholdHallInterior(): ZoneBlueprint {
     [
       {
         id: 'npc_tavern_chef_garrick',
-        name: 'Chef Garrick',
+        name: 'Chef Aldric',
         role: 'cook',
         x: 10,
         y: 3,

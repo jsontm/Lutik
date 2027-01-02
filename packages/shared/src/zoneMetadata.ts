@@ -322,7 +322,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Archives of Lutik • Speak with Archivist Aldous for Monster Bestiary & Drop Rates',
     isSafeZone: true,
     isInterior: true,
-    npcs: [{ id: 'npc_librarian', name: 'Archivist Aldous (Grand Librarian)', role: 'librarian' }]
+    npcs: [
+      { id: 'npc_librarian', name: 'Archivist Aldous (Grand Librarian)', role: 'librarian' },
+      { id: 'npc_vesper_cartographer', name: 'Vesper, the Pale Cartographer', role: 'explorer' }
+    ]
   },
   valenhold_hall: {
     id: 'valenhold_hall',
@@ -330,7 +333,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Indoor Grand Tavern Kitchen (Tier 3) • Multi-Station Culinary Wing & Banquet Hall',
     isSafeZone: true,
     isInterior: true,
-    npcs: [{ id: 'npc_tavern_chef_garrick', name: 'Chef Garrick', role: 'explorer' }]
+    npcs: [{ id: 'npc_tavern_chef_garrick', name: 'Chef Aldric', role: 'explorer' }]
   },
   valenhold_sanctuary: {
     id: 'valenhold_sanctuary',

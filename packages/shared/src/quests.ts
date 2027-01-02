@@ -6932,6 +6932,356 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['2 Quest Points & 6,900 Hero XP', '+680 Mining & +820 Smithing XP', "Lv.24 Frontier Prospector's Ring (Set Piece) & 4× Starlight Stone"]
     },
     completionSummary: 'You mastered Era 2 Mithril metallurgy at Forgemaster Kora’s Ironfang Field Foundry!'
+  },
+
+  // === Era 1 Starloom Main Storyline — Heartland Valleys Saga (Ch. 1, 2, 4, 5, 7; weaves with Ch. 3, 1st Job & Ch. 6 Belfry) ===
+  quest_e1_ch1_landfall_bell: {
+    id: 'quest_e1_ch1_landfall_bell',
+    order: 1.1,
+    name: 'Heartland Ch. 1: The Violet Scorch',
+    category: 'story',
+    difficulty: 'novice',
+    length: 'short',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_angler',
+    startNpcName: 'Old Barnaby the Angler',
+    startZoneId: 'mirrorlake',
+    startLocationHint: 'Mirrorlake Shores — Main Pier',
+    startHint: 'Speak to Old Barnaby on the Mirrorlake Shores pier after arriving from Starfall Isle.',
+    shortSummary:
+      'Inspect the strange violet scorch marks on Mirrorlake’s snapped Fog-Bell with Dockhand Finn, then carry Barnaby’s warning into Valenhold Haven to Lyra the Gatekeeper.',
+    requirements: { minLevel: 1 },
+    acceptDialogue: {
+      greeting:
+        'Fresh off the Starfall crossing, eh? Hear that quiet over the lake? When Mirrorlake’s Fog-Bell snapped in the gale, Dockhand Finn found purple scorch rings burned right into the iron mount. Go see Finn inside the Boathouse—then carry word straight to Lyra the Gatekeeper in Valenhold!',
+      acceptLabel: 'Accept: Heartland Ch. 1 — The Violet Scorch',
+      acceptedReply: 'Duck inside my Boathouse on the north shore to inspect the bell mount with Finn, then head east to Valenhold Haven!'
+    },
+    stages: [
+      {
+        id: 'speak_finn_bell',
+        journalEntry: 'Old Barnaby noticed violet scorch marks on Mirrorlake’s snapped Fog-Bell. I should check the bell mount with Dockhand Finn inside Barnaby’s Boathouse.',
+        objectiveLabel: 'Speak with Dockhand Finn inside Barnaby’s Boathouse',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_finn_boathouse',
+          buttonLabel: '[Story] Inspect the violet scorch marks on the Fog-Bell',
+          npcReply: 'Cold to the touch, like lightning that froze! And a soft-spoken stranger in a pale cloak was sketching the pier right before the storm hit. Take this rubbing straight to Lyra the Gatekeeper in Valenhold Haven!'
+        }
+      },
+      {
+        id: 'visit_valenhold_plaza',
+        journalEntry: 'Finn gave me a charcoal rubbing of the violet scorch marks and mentioned a pale-cloaked stranger. I should travel east into Valenhold Haven.',
+        objectiveLabel: 'Travel east to Valenhold Haven',
+        objective: { kind: 'visit_zone', zoneId: 'valenhold', zoneName: 'Valenhold Haven' }
+      },
+      {
+        id: 'report_lyra_scorch',
+        journalEntry: 'I reached Valenhold Haven! I should show Finn’s violet scorch rubbing to Lyra the Gatekeeper in the plaza.',
+        objectiveLabel: 'Report to Lyra the Gatekeeper in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Story] Show Lyra the violet scorch rubbing from Mirrorlake',
+          npcReply: 'Violet squalls off Aunt Lyra’s reef on Starfall, and now violet scorch marks on Mirrorlake’s Fog-Bell? That is no ordinary weather. Visit Archivist Aldous in our Grand Library—he is restoring the First Charter right now!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 180,
+      xp: 420,
+      skillXp: { fishing: 100 },
+      items: [
+        { templateId: 'health_potion', quantity: 3 },
+        { templateId: 'mana_potion', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 420 Hero XP', '+100 Fishing XP', '3× Crimson Potion & 3× Sapphire Potion', '180 Gold']
+    },
+    completionSummary: 'You linked Starfall’s violet squall to Mirrorlake’s scorched Fog-Bell and alerted Lyra the Gatekeeper in Valenhold!'
+  },
+
+  quest_e1_ch2_first_charter: {
+    id: 'quest_e1_ch2_first_charter',
+    order: 1.2,
+    name: 'Heartland Ch. 2: The Pale Cartographer',
+    category: 'story',
+    difficulty: 'novice',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_librarian',
+    startNpcName: 'Archivist Aldous (Grand Librarian)',
+    startZoneId: 'valenhold_library',
+    startLocationHint: 'Valenhold Grand Library',
+    startHint: 'Speak with Archivist Aldous inside Valenhold Grand Library (Lv. 3+).',
+    shortSummary:
+      'Meet the polite visiting scholar Vesper inside Valenhold Grand Library, clear storm-felled timber off the First Guild boundary cairn in Whisperwood Grove, and uncover the secret of the Starloom.',
+    requirements: { minLevel: 3 },
+    acceptDialogue: {
+      greeting:
+        'Lyra sent word about those violet scorch marks! I was just cross-referencing Valenhold’s First Charter with a remarkably polite visiting scholar—Vesper, over in the western alcove. Chat with Vesper first, then hike up to Whisperwood Grove to clear storm-fallen branches off our First Guild boundary cairn.',
+      acceptLabel: 'Accept: Heartland Ch. 2 — The Pale Cartographer',
+      acceptedReply: 'Say hello to Vesper by the western reading tables first, then head north to Whisperwood Grove!'
+    },
+    stages: [
+      {
+        id: 'meet_vesper_stacks',
+        journalEntry: 'Archivist Aldous introduced me to Vesper, a traveling cartographer studying First Guild maps in Valenhold Grand Library.',
+        objectiveLabel: 'Speak with Vesper, the Pale Cartographer in Valenhold Grand Library',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_vesper_cartographer',
+          buttonLabel: '[Story] Ask Vesper about the First Guild maps & Starloom',
+          npcReply: 'How delightful to meet a field explorer! The First Guilds anchored all of Lutik with seven tuning-pins—from Mirrorlake’s bells to the Fractured Belfry. Check the cairn in Whisperwood Grove, and do let me know if Briarwood’s old chapel hums at dusk.'
+        }
+      },
+      {
+        id: 'scout_whisperwood_arch',
+        journalEntry: 'Vesper told me about the First Guilds’ Seven Anchor-Pins. I should head north to Whisperwood Grove to check the boundary cairn.',
+        objectiveLabel: 'Visit Whisperwood Grove',
+        objective: { kind: 'visit_zone', zoneId: 'whisperwood', zoneName: 'Whisperwood Grove' }
+      },
+      {
+        id: 'gather_whisperwood_logs',
+        journalEntry: 'Storm-broken timber covers the old First Guild cairn in Whisperwood Grove. I should chop 4 trees in the grove to clear the leyline marker.',
+        objectiveLabel: 'Chop 4 trees in Whisperwood Grove',
+        objective: { kind: 'chop_tree', zoneId: 'whisperwood', count: 4, targetName: 'Whisperwood Trees' }
+      },
+      {
+        id: 'report_aldous_charter',
+        journalEntry: 'The First Guild cairn beneath Whisperwood is etched with seven anchor symbols—the Starloom! I should report back to Archivist Aldous.',
+        objectiveLabel: 'Return to Archivist Aldous in Valenhold Grand Library',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_librarian',
+          buttonLabel: '[Story] Report the Seven Anchor carvings beneath Whisperwood',
+          npcReply: 'Seven Anchor-Pins stitched across the continent—the Starloom isn’t myth after all! Someone is testing the Heartland’s first pin. Temper good steel with Orin and watch Briarwood Thicket closely!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 280,
+      xp: 720,
+      skillXp: { woodcutting: 150 },
+      items: [{ templateId: 'starlight_stone', quantity: 2 }],
+      summaryLines: ['2 Quest Points & 720 Hero XP', '+150 Woodcutting XP', '2× Starlight Stone & 280 Gold']
+    },
+    completionSummary: 'You met Vesper, cleared the Whisperwood First Guild cairn, and uncovered the ancient lore of the Starloom!'
+  },
+
+  quest_e1_ch4_briar_reckoning: {
+    id: 'quest_e1_ch4_briar_reckoning',
+    order: 3.35,
+    name: 'Heartland Ch. 4: Whispers in the Violet Mist',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_herbalist_maren',
+    startNpcName: 'Herbalist Maren',
+    startZoneId: 'valenhold_sanctuary',
+    startLocationHint: 'Valenhold Sanctuary Apothecary',
+    startHint: 'Speak with Herbalist Maren inside Valenhold Sanctuary Apothecary (Lv. 9+).',
+    shortSummary:
+      'Forage fresh herbs for Maren’s consecrated ward lantern, carry it to Ranger Kaelen in Briarwood Thicket, clear the mist-maddened spiders, and uncover a violet-wax survey seal.',
+    requirements: { minLevel: 9 },
+    acceptDialogue: {
+      greeting:
+        'A cold violet mist is seeping out of Briarwood’s old Ruined Chapel, driving the thicket wildlife into a frenzy! Forage 3 wild herbs so I can charge a ward lantern, carry it east to Ranger Kaelen, and help him find out who disturbed the chapel.',
+      acceptLabel: 'Accept: Heartland Ch. 4 — Whispers in the Violet Mist',
+      acceptedReply: 'Gather 3 wild herbs anywhere in the Heartland, then carry my ward lantern straight to Ranger Kaelen in Briarwood Thicket!'
+    },
+    stages: [
+      {
+        id: 'gather_briar_sunleaf',
+        journalEntry: 'Herbalist Maren needs 3 freshly foraged wild herbs to charge her consecrated Briarwood ward lantern.',
+        objectiveLabel: 'Forage 3 Wild Herb Patches anywhere in the Heartland',
+        objective: { kind: 'gather_herb', count: 3, targetName: 'Wild Herbs' }
+      },
+      {
+        id: 'brief_kaelen_briar',
+        journalEntry: 'The herbs are packed! I should carry Herbalist Maren’s ward lantern to Ranger Kaelen in Briarwood Thicket.',
+        objectiveLabel: 'Deliver Maren’s Ward Lantern to Ranger Kaelen in Briarwood Thicket',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_ranger_kaelen',
+          buttonLabel: '[Story] Deliver Maren’s Briarwood Ward Lantern',
+          npcReply: 'Bless Maren—this lantern cuts right through the chill! Just before dusk I spotted a polite traveler in a pale starlight cloak leaving the Ruined Chapel. Help thin 6 Briar Spiders crowding the chapel trail so we can search what they dropped!'
+        }
+      },
+      {
+        id: 'cull_briar_spiders',
+        journalEntry: 'Ranger Kaelen saw a pale-cloaked stranger near the Ruined Chapel! I need to clear 6 Briar Spiders along the thicket trail.',
+        objectiveLabel: 'Defeat 6 Briar Spiders in Briarwood Thicket',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'briar_spider', count: 6, targetName: 'Briar Spiders' }
+      },
+      {
+        id: 'report_kaelen_seal',
+        journalEntry: 'The chapel trail is clear and I spotted a wax survey seal stamped with a fractured bell! I should show it to Ranger Kaelen.',
+        objectiveLabel: 'Report back to Ranger Kaelen in Briarwood Thicket',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_ranger_kaelen',
+          buttonLabel: '[Story] Show Kaelen the Violet-Wax Survey Seal',
+          npcReply: 'A violet-wax bell seal—same crest as the scholar visiting Valenhold’s Library?! Somebody deliberately woke Briarwood’s mist. Earn your 1st Job promotion and warn Warden Sylvi in Blightwood Glade—the earth is trembling north toward Ironpeak!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 440,
+      xp: 1320,
+      skillXp: { herblore: 180 },
+      items: [
+        { templateId: 'elixir_might', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 2 }
+      ],
+      summaryLines: ['2 Quest Points & 1,320 Hero XP', '+180 Herblore XP', '2× Elixir of Might, 2× Starlight Stone & 440 Gold']
+    },
+    completionSummary: 'You traced the pale-cloaked stranger’s violet-wax seal in Briarwood Thicket and linked the chapel mist to Valenhold’s mysterious cartographer!'
+  },
+
+  quest_e1_ch5_blighted_root: {
+    id: 'quest_e1_ch5_blighted_root',
+    order: 3.38,
+    name: 'Heartland Ch. 5: Roots of the Tremor',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1 Story',
+    questPoints: 2,
+    startNpcId: 'npc_warden_sylvi',
+    startNpcName: 'Warden Sylvi',
+    startZoneId: 'blightwood_glade',
+    startLocationHint: 'Blightwood Glade — Elderwood Overlook',
+    startHint: 'Speak with Warden Sylvi in Blightwood Glade (Lv. 13+).',
+    shortSummary:
+      'Trace the Heartland’s subterranean violet pulse across Ironpeak Deep Shafts and Blightwood Glade, gather resonance-charged ore, and uncover Anchor #1: the Fractured Belfry.',
+    requirements: { minLevel: 13 },
+    acceptDialogue: {
+      greeting:
+        'Ranger Kaelen’s courier wasn’t exaggerating—the violet pulse running beneath these elderwoods is rattling stone all the way into Ironpeak Deep Shafts! Scout the Deep Shafts, calm 6 tremor-maddened Moss Trolls here in Blightwood, and mine 4 ore veins so we can triangulate the epicenter.',
+      acceptLabel: 'Accept: Heartland Ch. 5 — Roots of the Tremor',
+      acceptedReply: 'Check Ironpeak Deep Shafts, mine 4 ore veins, and quell 6 Moss Trolls in Blightwood Glade!'
+    },
+    stages: [
+      {
+        id: 'delve_ironpeak_depths',
+        journalEntry: 'Warden Sylvi asked me to trace the subterranean ley-tremor into Ironpeak Deep Shafts.',
+        objectiveLabel: 'Scout Ironpeak Deep Shafts',
+        objective: { kind: 'visit_zone', zoneId: 'ironpeak_depths', zoneName: 'Ironpeak Deep Shafts' }
+      },
+      {
+        id: 'mine_depths_ore',
+        journalEntry: 'The stone in Ironpeak hums with faint violet static! I should mine 4 ore veins to collect resonance samples for Warden Sylvi.',
+        objectiveLabel: 'Mine 4 Ore Veins (Ironpeak, Deep Shafts, or Sunbrook)',
+        objective: { kind: 'mine_ore', count: 4, targetName: 'Ore Veins' }
+      },
+      {
+        id: 'slay_moss_trolls',
+        journalEntry: 'I have the resonance samples. Next, I must calm 6 Moss Trolls driven berserk by the tremor in Blightwood Glade.',
+        objectiveLabel: 'Defeat 6 Moss Trolls in Blightwood Glade',
+        objective: { kind: 'kill_monster', monsterTemplateId: 'moss_troll', count: 6, targetName: 'Moss Trolls' }
+      },
+      {
+        id: 'report_sylvi_belfry_key',
+        journalEntry: 'The tremor radiates directly from the old clocktower Anchor! I should report back to Warden Sylvi in Blightwood Glade.',
+        objectiveLabel: 'Return to Warden Sylvi in Blightwood Glade',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_sylvi',
+          buttonLabel: '[Story] Deliver the resonance readings to Warden Sylvi',
+          npcReply: 'Just as Archivist Aldous feared—every ley-line points straight into Anchor #1: the Fractured Belfry! Hurry back to Lyra the Gatekeeper in Valenhold for Echoes of the Belfry and quiet Horologium before the whole valley splits!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 600,
+      xp: 1900,
+      skillXp: { mining: 220 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 1,900 Hero XP', '+220 Mining XP', '3× Starlight Stone, 1× Warding Charm & 600 Gold']
+    },
+    completionSummary: 'You triangulated the Heartland tremor to Anchor #1—the Fractured Belfry—setting the stage for the Era 1 climax!'
+  },
+
+  quest_e1_ch7_road_south: {
+    id: 'quest_e1_ch7_road_south',
+    order: 3.42,
+    name: 'Heartland Ch. 7: The Vanished Cartographer',
+    category: 'story',
+    difficulty: 'intermediate',
+    length: 'short',
+    regionLabel: 'Heartland Valleys • Era 1 Finale',
+    questPoints: 3,
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Central Plaza',
+    startHint: 'Speak with Lyra the Gatekeeper in Valenhold Haven at Lv. 18+ to conclude Era 1 and launch into Era 2.',
+    shortSummary:
+      'After steadying the Heartland against the violet tremor, confront Vesper inside Valenhold Grand Library—only to uncover a farewell cipher and a cracked Crypt Seal leading south into Era 2.',
+    requirements: { minLevel: 18 },
+    acceptDialogue: {
+      greeting:
+        'The Heartland’s ley-lines finally breathe easy again, champion—yet Kaelen’s wax seal still points straight to our polite visitor in the Grand Library. Go check on Archivist Aldous at once and see what Vesper has to say for himself!',
+      acceptLabel: 'Accept: Heartland Ch. 7 — The Vanished Cartographer',
+      acceptedReply: 'Hurry inside Valenhold Grand Library and speak with Archivist Aldous!'
+    },
+    stages: [
+      {
+        id: 'confront_aldous_vesper',
+        journalEntry: 'Lyra sent me to Valenhold Grand Library to confront Vesper about the violet-wax seal and the Belfry tremor.',
+        objectiveLabel: 'Speak with Archivist Aldous inside Valenhold Grand Library',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_librarian',
+          buttonLabel: '[Story] Ask Aldous where Vesper went',
+          npcReply: 'Gone before dawn! Vesper left only a neat thank-you card—and accidentally dropped this cracked Crypt Seal from the southern catacombs. He copied the map of Anchor #2! Warn Vex the Slayer Master outside right away!'
+        }
+      },
+      {
+        id: 'warn_vex_south',
+        journalEntry: 'Vesper vanished south with the First Charter’s map of Anchor #2! I must warn Vex the Slayer Master in Valenhold Haven.',
+        objectiveLabel: 'Warn Vex the Slayer Master in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slayer',
+          buttonLabel: '[Story] Show Vex the cracked southern Crypt Seal',
+          npcReply: 'That explains why Ironfang raiders suddenly flooded Goblin Outpost and why the Sunken Catacombs are crawling with bone-wraiths! Marshal Vance just raised Frontier Bastion east of the Outpost. Report back to Lyra—Era 2 is calling!'
+        }
+      },
+      {
+        id: 'finish_lyra_era1',
+        journalEntry: 'Vex confirmed the southern frontier is boiling over. I should report back to Lyra the Gatekeeper to claim my Heartland Steward honors.',
+        objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Story] Report Vesper’s flight south into Era 2',
+          npcReply: 'So Vesper—the Stitch-Breaker—is hunting every Anchor-Pin of the Starloom! You have defended the Heartland with distinction, Steward. March south past Briarwood into Goblin Outpost and Frontier Bastion, and stop whatever Vesper has woken in Era 2!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 900,
+      xp: 2650,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 2,650 Hero XP', '4× Starlight Stone & 1× Warding Charm', '900 Gold & Era 2 Frontier Handoff']
+    },
+    completionSummary: 'You unmasked Vesper’s trail south to Anchor #2 and completed the Era 1 Heartland Saga—onward to Frontier & Crypts!'
   }
 };
 

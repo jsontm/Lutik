@@ -6979,7 +6979,9 @@ export class WorldRenderer {
                 ? '#78e3ad'
                 : node.tierId === 'birch_tree'
                   ? '#e8f582'
-                  : '#a6e68a';
+                  : node.tierId === 'pine_tree'
+                    ? '#34d399'
+                    : '#a6e68a';
         const leafBurstCol =
           node.tierId === 'ashen_tree'
             ? '#fb923c'
@@ -6987,7 +6989,9 @@ export class WorldRenderer {
               ? '#c084fc'
               : node.tierId === 'birch_tree'
                 ? '#bef264'
-                : '#4ade80';
+                : node.tierId === 'pine_tree'
+                  ? '#10b981'
+                  : '#4ade80';
 
         const groundY = Math.round((node.y + 0.96) * ts);
         const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32) * treeScale) : ts;
@@ -7170,7 +7174,7 @@ export class WorldRenderer {
               ? 'ore_starlight'
               : node.tierId === 'mithril_vein'
                 ? 'ore_mithril'
-                : node.tierId === 'iron_vein'
+                : node.tierId === 'iron_vein' || node.tierId === 'silver_vein'
                   ? 'ore_iron'
                   : 'ore_copper';
         const oreVariantIdx = (hash2d(resourceMapSeed, oreBaseKey.length * 13, 307) + resourceTierIdx) % 3;
